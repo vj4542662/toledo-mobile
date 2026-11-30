@@ -60,4 +60,4 @@ function doGet() { return uit({ ok: true, wat: 'Toledo Mobile feedback werkt' })
 function uit(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /** Eenmalig uitvoeren in de editor (▶ Uitvoeren) zodat Google om toestemming vraagt. */
-function toestemming() { DriveApp.getRootFolder(); SpreadsheetApp.getActive; MailApp.getRemainingDailyQuota(); }
+function toestemming() { DriveApp.getRootFolder(); SpreadsheetApp.flush(); MailApp.getRemainingDailyQuota(); }
