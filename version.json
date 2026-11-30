@@ -1,11 +1,7 @@
 {
- "version": "4.34.0",
- "built": 1795684925001,
+ "version": "4.35.0",
+ "built": 1796060773843,
  "builds": [
-  {
-   "v": "4.29.2",
-   "built": 1795631024045
-  },
   {
    "v": "4.29.3",
    "built": 1795631672169
@@ -33,9 +29,18 @@
   {
    "v": "4.34.0",
    "built": 1795684925001
+  },
+  {
+   "v": "4.35.0",
+   "built": 1796060773843
   }
  ],
  "news": {
+  "4.35.0": [
+   "Quizzen en opdrachten in een vak openen nu in de app: deadline, punten, pogingen, of je al ingeleverd hebt en de instructies met bestanden. Met één knop start je de quiz in Blackboard, en de vakpagina loopt niet meer vast.",
+   "Agenda: tik op het pijltje of de les om naar het vak te gaan, en op het blauwe lokaal om naar de zaal te gaan. Lessen zonder lokaal tonen geen \"? ?\" meer.",
+   "Alma opent weer meteen, zonder lang te laden."
+  ],
   "4.34.0": [
    "Nieuw in Meer: Sport. Bekijk alle sessies van KU Leuven Sport per dag met de vrije plaatsen, zet een ster bij je eigen sporten, zie de vrije uren van padel, tennis en andere velden, en onder Mijn je sportkaart en je inschrijvingen."
   ],
@@ -73,9 +78,6 @@
   ],
   "4.28.6": [
    "Studieplek heeft een nieuw, duidelijker icoon."
-  ],
-  "4.28.5": [
-   "Groepswerken is eenvoudiger: per groep zie je de naam, het vak en de kleur van het vak, met Mail de groep en Groepsruimte boeken."
   ]
  }
 }

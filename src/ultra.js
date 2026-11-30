@@ -62,6 +62,7 @@
         if (t === 'f' && s[3]) { r.type = 'folder'; r.id = s[3]; }
         else if (t === 'd' && s[3]) { r.type = 'doc'; r.id = s[3]; }
         else if (t === 'item' && s[3]) { r.type = 'item'; r.id = s[3]; }
+        else if (t === 't' && s[3]) { r.type = 'task'; r.id = s[3]; }
         else { r.type = 'course'; r.tab = t === 'cijfers' ? 'cijfers' : (t === 'aankondigingen' || t === 'a') ? 'aankondigingen' : 'inhoud'; if (t === 'a') r.ann = s[3] || ''; }
       }
       return r;
@@ -126,7 +127,7 @@
       } else if (/x-bb-document/.test(h)) { it.k = 'doc'; const pd = parseDoc(bodyOf(x)); it.files = pd.files; it.x = pd.x; if (pd.sn) it.sn = pd.sn; }
       else if (/externallink/.test(h)) { it.k = 'link'; it.u = cd.url || (x.contentHandler && x.contentHandler.url) || ''; }
       else if (/blti|lti/.test(h)) it.k = 'lti';
-      else if (/asmt|assignment|assessment|test|survey|turnitin/.test(h)) it.k = 'task';
+      else if (/asmt|assignment|assessment|test|survey|turnitin/.test(h)) { it.k = 'task'; it.tk = taskInfo(x, cd); }
       else if (/forum|discussion|journal|blog|wiki|conversation/.test(h)) it.k = 'talk';
       else it.k = 'other';
       // Ultra's newer "Document" pages keep their text in child items called "ultraDocumentBody":
@@ -135,6 +136,23 @@
       U.items[it.id] = it;
       return it;
     }
+    // a quiz or assignment: what the app shows about it (Blackboard's own player does the taking/handing in)
+    function taskInfo(x, cd) {
+      const gc = cd.gradingColumn || {}, as = cd.assessment || {}, dep = (cd.test && cd.test.deploymentSettings) || {};
+      const sub = gc.assessmentSubtype || as.subtype || '';
+      const qn = Number(as.questionCount) || 0;
+      return {
+        q: sub !== 'Assignment' && qn > 0 ? 1 : 0,
+        due: Date.parse(gc.dueDate || (x.genericReadOnlyData && x.genericReadOnlyData.dueDate) || '') || 0,
+        poss: Number(gc.possible || as.totalPoints) || 0,
+        qn,
+        tl: Number(dep.timeLimit) || 0,
+        at: Number(dep.attemptCount) || 0,
+        col: gc.id || as.gradableItemId || '',
+        grp: x.isGroupContent ? 1 : 0,
+      };
+    }
+    const taskKind = (tk) => (tk && tk.q ? 'Quiz' : tk && tk.grp ? 'Groepsopdracht' : 'Opdracht');
     const kidsMem = new Map();
     function cachedKids(pk, id) {
       const k = `c:${pk}:${id}`;
@@ -158,6 +176,12 @@
       return once('i:' + pk + id, () => uget(`/learn/api/v1/courses/${pk}/contents/${id}`).then((x) => {
         const it = normItem(x);
         it.html = sanitize(bodyOf(x), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; });
+        if (it.k === 'task') {
+          const h = typeof x.contentHandler === 'string' ? x.contentHandler : (x.contentHandler && x.contentHandler.id) || '';
+          const as = ((x.contentDetail && x.contentDetail[h]) || {}).assessment || {};
+          const txt = (o) => (o && typeof o === 'object' ? o.displayText || o.rawText || '' : o || '');
+          it.ins = sanitize([txt(as.instructions), txt(as.description), bodyOf(x)].filter((v) => v && v.trim()).join(''), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; });
+        }
         store.set(`i:${pk}:${id}`, { ts: Date.now(), v: it });
         return it;
       }));
@@ -293,7 +317,11 @@
         }
         case 'lti': return row({ href: ltiUrl(pk, it.id), iconHtml: solid('play', '#8e5bd8'), title: it.t, sub: path != null ? path : 'Weblecture · speelt meteen af', external: true, dot });
         case 'link': return row({ href: it.u || deepLink(pk, it), iconHtml: solid('link', '#0a84ff'), title: it.t, sub: path != null ? path : hostOf(it.u) || 'Link', external: true, dot });
-        case 'task': return row({ href: deepLink(pk, it), iconHtml: solid('pencil', '#ff9500'), title: it.t, sub: path != null ? path : 'Opdracht · indienen in Blackboard', external: true, dot });
+        case 'task': {
+          const tk = it.tk;
+          const due = tk && tk.due ? ` · ${tk.due < Date.now() ? 'was ' : 'tot '}${dShort(tk.due)}` : '';
+          return row({ href: `#/c/${pk}/t/${it.id}`, attrs: ` data-nav="1" data-title="${esc(it.t)}"`, iconHtml: solid(tk && tk.q ? 'checks' : 'pencil', tk && tk.q ? '#5e5ce6' : '#ff9500'), title: it.t, sub: path != null ? path : taskKind(tk) + due, dot });
+        }
         case 'talk': return row({ href: deepLink(pk, it), iconHtml: solid('bubble', '#30b955'), title: it.t, sub: path != null ? path : 'Discussie · in Blackboard', external: true, dot });
         default: return row({ href: deepLink(pk, it), iconHtml: solid('globe', '#8e8e93'), title: it.t, sub: path != null ? path : 'Opent in Blackboard', external: true, dot });
       }
@@ -588,6 +616,95 @@
       return view;
     }
 
+
+    /* ---------------- quiz / assignment ----------------
+       What it is, until when, how many points and attempts, where you stand, and the instructions with their files.
+       Taking the quiz or handing in happens in Blackboard's own player (a full page load, so it can't get stuck). */
+    const takeUrl = (pk, id) => `${ULTRA}/ultra/courses/${pk}/assessment/${id}/overview?courseId=${pk}`;
+    function taskView(r) {
+      const pk = r.pk, id = r.id, el = section();
+      const known = U.items[id];
+      const st = { it: null, me: null, title: U.titles[id] || (known && known.t) || '', at: 0 };
+      el.innerHTML = `<div class="lt" style="${colorVars(meta(pk).color)}"><span class="lt-kicker" data-k="kind"></span><h1 data-k="title"></h1><p class="lt-sub" data-k="sub"></p></div><div data-k="body">${skGroup(3)}</div>`;
+      const SUBMITTED = /^(NeedsGrading|Completed|InProgressNeedsGrading)$/;
+      const draw = () => {
+        const it = st.it || known;
+        const tk = (it && it.tk) || {};
+        const kind = taskKind(it && it.tk);
+        $('[data-k="kind"]', el).textContent = it && it.tk ? kind : '';
+        const t = $('[data-k="title"]', el);
+        t.textContent = st.title || kind;
+        t.className = (st.title || '').length > 26 ? 'long' : '';
+        if (!st.it) return;
+        const now = Date.now();
+        const me = st.me;
+        // where you stand
+        let state = 'new', stateTxt = 'Nog niet gestart', stateSub = '', tone = '';
+        if (me) {
+          const atts = me.atts || [];
+          const done = atts.filter((a) => SUBMITTED.test(a.status || ''));
+          const g = gradeText(me.grade || {}, { score: { possible: tk.poss } });
+          if (g) { state = 'done'; stateTxt = 'Beoordeeld: ' + g; tone = 'green'; }
+          else if (done.length) {
+            state = 'done'; tone = 'green';
+            const a = done[done.length - 1];
+            const d = Date.parse((a.attemptReceipt && a.attemptReceipt.submissionDate) || a.created || '');
+            stateTxt = 'Ingeleverd';
+            stateSub = d ? `${cap(dLong(d))} om ${hhmm(d)} · wacht op beoordeling` : 'Wacht op beoordeling';
+          } else if (atts.length) { state = 'busy'; stateTxt = 'Bezig, nog niet ingeleverd'; tone = 'orange'; }
+          if (tk.at > 0) {
+            const left = Math.max(0, tk.at - done.length);
+            stateSub = [stateSub, left ? `nog ${left} poging${left === 1 ? '' : 'en'}` : 'geen pogingen meer'].filter(Boolean).join(' · ');
+          }
+        }
+        const late = tk.due && tk.due < now;
+        const dueTxt = tk.due ? `${cap(dLong(tk.due))} om ${hhmm(tk.due)}` : '';
+        const daysLeft = tk.due ? Math.ceil((tk.due - now) / 864e5) : 0;
+        const dueSub = !tk.due ? '' : late ? 'Deadline voorbij' : daysLeft <= 1 ? `Nog ${Math.max(1, Math.round((tk.due - now) / 36e5))} uur` : `Nog ${daysLeft} dagen`;
+        put($('[data-k="sub"]', el), esc(it.d || ''));
+        const facts = [
+          dueTxt ? row({ iconHtml: `<span class="ic soft" style="--c:${late && state !== 'done' ? 'var(--red)' : 'var(--accent)'}">${ico('calendar')}</span>`, title: dueTxt, sub: dueSub, chevron: false }) : '',
+          row({ iconHtml: `<span class="ic soft" style="--c:${tone === 'green' ? 'var(--green)' : tone === 'orange' ? 'var(--orange)' : 'var(--accent)'}">${ico(state === 'done' ? 'check' : 'pencil')}</span>`, title: me ? stateTxt : 'Je status laden…', sub: stateSub, chevron: false }),
+          (tk.poss || tk.qn || tk.tl) ? row({ iconHtml: `<span class="ic soft">${ico('info')}</span>`, title: [tk.poss ? `${num(tk.poss)} punten` : '', tk.qn ? `${tk.qn} vragen` : ''].filter(Boolean).join(' · ') || 'Info', sub: [tk.tl ? `${tk.tl} minuten tijd` : '', tk.at === 1 ? '1 poging' : tk.at > 1 ? `${tk.at} pogingen` : ''].filter(Boolean).join(' · '), chevron: false }) : '',
+        ].filter(Boolean).join('');
+        const label = state === 'done' ? (tk.q ? 'Bekijk je quiz' : 'Bekijk je inzending') : state === 'busy' ? 'Ga verder' : tk.q ? 'Start de quiz' : 'Open de opdracht';
+        const ins = (st.it.ins || '').trim();
+        put($('[data-k="body"]', el), `<div class="group">${facts}</div>
+          <div class="tk-go"><button type="button" class="btn" data-act="tgo">${esc(label)}${EXT}</button><p>${tk.q ? 'De quiz zelf' : 'Inleveren'} gaat in Blackboard. Met Terug of Sluiten kom je weer in de app.</p></div>
+          ${ins ? `<div class="day-title">Instructies</div><div class="doc rt">${ins}</div>` : ''}`);
+      };
+      const loadMe = () => {
+        const tk = st.it && st.it.tk;
+        if (!tk || !tk.col) { st.me = { atts: [], grade: {} }; draw(); return; }
+        getMe().then((me) => Promise.all([
+          uget(`/learn/api/public/v2/courses/${pk}/gradebook/columns/${tk.col}/users/${me.id}`).catch((e) => { if (e && e.auth) throw e; return {}; }),
+          uget(`/learn/api/public/v2/courses/${pk}/gradebook/columns/${tk.col}/attempts?userId=${me.id}&fields=id,status,created,attemptReceipt`).catch((e) => { if (e && e.auth) throw e; return { results: [] }; }),
+        ])).then(([grade, a]) => { st.me = { grade: grade || {}, atts: (a && a.results) || [] }; draw(); }, (e) => { if (e && e.auth) relogin(); else { st.me = { atts: [], grade: {} }; draw(); } });
+      };
+      const load = () => {
+        st.at = Date.now();
+        return fetchItem(pk, id).then((it) => {
+          st.it = it; st.title = it.t; draw(); loadMe();
+          if (U.cur === view) setNav(navFor(view));
+        }, (e) => {
+          if (e && e.auth) return relogin();
+          if (!st.it) put($('[data-k="body"]', el), `${errorBox()}<div class="tk-go"><a class="btn ghost" href="${esc(takeUrl(pk, id))}">Open in Blackboard</a></div>`);
+        });
+      };
+      const view = {
+        el,
+        title: () => st.title || 'Opdracht',
+        act(n) { if (n !== 'tgo') return false; goTo(takeUrl(pk, id)); return true; },
+        // back from Blackboard (handed in, started): show the new state
+        show() { if (st.it && Date.now() - st.at > 20e3) { st.at = Date.now(); loadMe(); } },
+        refresh: () => load(),
+      };
+      const c = store.get(`i:${pk}:${id}`);
+      if (c && c.v && c.v.k === 'task') { st.it = c.v; st.title = c.v.t; }
+      draw();
+      load();
+      return view;
+    }
 
     /* ---------------- all grades of this semester's courses (Meer > Cijfers) ---------------- */
     // The portal names the courses (?cs=pk~color~title!...): Blackboard's own grades page lists every course you ever had.
@@ -984,7 +1101,7 @@
       if (it.k === 'doc' && !it.x && it.files && it.files.length === 1) return it.files[0].u;
       if (it.k === 'lti') return ltiUrl(pk, it.id);
       if (it.k === 'link') return it.u || '';
-      if (it.k === 'task' || it.k === 'talk' || it.k === 'other') return deepLink(pk, it);
+      if (it.k === 'talk' || it.k === 'other') return deepLink(pk, it);
       return '';
     }
     function itemView(r) {
@@ -995,7 +1112,7 @@
         const target = directTarget(pk, it);
         if (target) { goTo(target, { replace: true }); return; }
         if (it.ub && it.p) { replaceRoute(`#/c/${pk}/f/${it.p}`); return; }
-        replaceRoute(it.k === 'folder' ? `#/c/${pk}/f/${id}` : it.k === 'doc' ? `#/c/${pk}/d/${id}` : `#/c/${pk}`);
+        replaceRoute(it.k === 'folder' ? `#/c/${pk}/f/${id}` : it.k === 'doc' ? `#/c/${pk}/d/${id}` : it.k === 'task' ? `#/c/${pk}/t/${id}` : `#/c/${pk}`);
       }, (e) => {
         if (e && e.auth) return relogin();
         el.innerHTML = `<div class="center">${ico('warn')}<b>Dit item kon niet geopend worden</b><a class="btn" href="${esc(deepLink(pk, { id }))}">Open in Blackboard</a></div>`;
@@ -1056,7 +1173,7 @@
       const key = keyOf(r);
       let v = U.views.get(key);
       if (!v) {
-        v = r.type === 'grades' ? gradesView(r) : r.type === 'groups' ? groupsView(r) : r.type === 'search' ? searchView(r) : r.type === 'agenda' ? agendaView() : r.type === 'course' ? courseView(r) : r.type === 'folder' ? folderView(r) : r.type === 'doc' ? docView(r) : itemView(r);
+        v = r.type === 'grades' ? gradesView(r) : r.type === 'groups' ? groupsView(r) : r.type === 'search' ? searchView(r) : r.type === 'agenda' ? agendaView() : r.type === 'course' ? courseView(r) : r.type === 'folder' ? folderView(r) : r.type === 'doc' ? docView(r) : r.type === 'task' ? taskView(r) : itemView(r);
         U.views.set(key, v);
         $('#tm-main').appendChild(v.el);
       } else if (v.route) v.route(r);
@@ -1205,7 +1322,19 @@
       }
       const ann = e.target.closest('.ann');
       if (ann && !e.target.closest('a')) { toggleAnn(ann); return; }
-      if (e.target.closest('a[href]')) saveScroll();
+      const a = e.target.closest('a[href]');
+      if (a) {
+        saveScroll();
+        // Blackboard's own app still runs underneath and catches links to its pages (/ultra/...): it then only
+        // rewrites the address and nothing opens. Load every link that leaves this page ourselves.
+        const h = a.getAttribute('href') || '';
+        if (h.startsWith('#') || a.hasAttribute('download') || (a.target && a.target !== '_self') || e.defaultPrevented) return;
+        const u = absU(h, location.href);
+        if (!/^https:/.test(u) || u.split('#')[0] === location.href.split('#')[0]) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        goTo(u);
+      }
     }, true);
 
     if (!history.state || !history.state.tm) history.replaceState({ tm: 1, d: 0 }, '', location.hash);

@@ -16,10 +16,7 @@
     else mode = 'none';
   } else if (SITE === 'alma') {
     // Alma's restaurant pages become the Alma app; the rest of alma.be (news, catering…) stays as it is
-    // ?tm=frame: opened inside the Toledo app (Meer > Alma), which shows it only once it is ready, so the original site never flashes
-    const inFrame = !TOP && params.get('tm') === 'frame';
-    mode = (TOP || inFrame) && PHONE && params.get('tm') !== 'orig' && /^\/(nl|en)\/restaurants(\/[a-z0-9-]+)?\/?$/.test(PATH) ? 'alma' : 'none';
-    W.__TM_FRAME__ = inFrame && mode === 'alma';
+    mode = TOP && PHONE && params.get('tm') !== 'orig' && /^\/(nl|en)\/restaurants(\/[a-z0-9-]+)?\/?$/.test(PATH) ? 'alma' : 'none';
   } else if (SITE === 'sport') {
     // KU Leuven Sport: the start address (or ?tm=app from Meer) becomes the Sport app; booking, paying and signing
     // in happen on the site's own pages, which stay untouched for that visit (sportOrig)
