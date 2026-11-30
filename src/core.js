@@ -2,7 +2,7 @@
   const W = window;
   const VERSION = '__VERSION__';
   const CHANNEL = '__BRANCH__'; // 'beta' = test version (only for testers), 'main' = for everyone
-  const SITE = { 'toledo.kuleuven.be': 'portal', 'ultra.edu.kuleuven.cloud': 'ultra', 'webwsp.aps.kuleuven.be': 'loket', 'idp.kuleuven.be': 'idp', 'icts-p-toledo-journey.cloud.icts.kuleuven.be': 'journey', 'kurt3.ghum.kuleuven.be': 'kurt', 'print.kuleuven.be': 'print', 'www.alma.be': 'alma', 'alma.be': 'alma', 'raw.githubusercontent.com': 'install' }[location.hostname];
+  const SITE = { 'toledo.kuleuven.be': 'portal', 'ultra.edu.kuleuven.cloud': 'ultra', 'webwsp.aps.kuleuven.be': 'loket', 'idp.kuleuven.be': 'idp', 'icts-p-toledo-journey.cloud.icts.kuleuven.be': 'journey', 'kurt3.ghum.kuleuven.be': 'kurt', 'print.kuleuven.be': 'print', 'www.alma.be': 'alma', 'alma.be': 'alma', 'usc.kuleuven.cloud': 'sport', 'raw.githubusercontent.com': 'install' }[location.hostname];
   const TOP = W.top === W;
   const TEST = !!W.__TM_TEST__;
   const PATH = W.__TM_PATH__ || location.pathname;
@@ -96,7 +96,9 @@
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return ''; } };
   const absU = (u, base = ULTRA + '/') => { try { const x = new URL(u, base); return /^(https?:|mailto:)$/.test(x.protocol) ? x.href : ''; } catch (_) { return ''; } };
   // room links (www.kuleuven.be/lokalen/<id>.htm) open the app's own room page on KU Loket
-  const roomHref = (u) => { const m = /^https?:\/\/www\.kuleuven\.be\/lokalen\/(\d{6,10})\.htm/.exec(String(u || '')); return m ? `${LOKET}?tm=room&id=${m[1]}` : u || ''; };
+  const roomHref = (u) => { const m = /^https?:\/\/www\.kuleuven\.be\/lokalen\/(\d{6,10})\.htm/.exec(String(u || '')); return m ? `${LOKET}?tm=room&id=${m[1]}` : /^https:\/\//.test(String(u || '')) ? u : ''; };
+  // KU Loket writes "? ?" when a lesson has no room yet
+  const realRoom = (r) => (/[a-z0-9]/i.test(String(r || '')) ? String(r).trim() : '');
   const put = (el, html) => { if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
 
   /* course colours (Toledo palette, 1-16) */

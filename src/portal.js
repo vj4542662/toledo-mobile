@@ -136,12 +136,12 @@
           const exam = /^(evaluation|evaluatie|examen|exam)\b\s*:?/i.test(l.t || '');
           let title = String(l.t || '').replace(/^(evaluation|evaluatie|examen|exam)\b\s*:?\s*/i, '');
           if (e && (!title || (title.length >= 26 && cleanTitle(e.title).startsWith(title)))) title = cleanTitle(e.title);
-          out.push({ start: st, end: en, title: title || 'Les', lu: e && e.learningUnitId, color: e ? e.color : 0, room: l.r, url: roomHref(l.u), form: exam ? 'Examen' : l.f, who: exam ? '' : l.p, exam });
+          out.push({ start: st, end: en, title: title || 'Les', lu: e && e.learningUnitId, color: e ? e.color : 0, room: realRoom(l.r), url: realRoom(l.r) ? roomHref(l.u) : '', form: exam ? 'Examen' : l.f, who: exam ? '' : l.p, exam });
         });
       } else {
         (P.upcoming || []).forEach((u) => {
           const loc = u.location || {}, src = u.source || {};
-          out.push({ start: u.start, end: u.end, title: u.name || 'Les', lu: src.learningUnitId, color: src.color, room: [loc.mnemonic, loc.roomNumber].filter(Boolean).join(' '), url: roomHref((loc.url || '').replace(/^http:/, 'https:')) });
+          out.push({ start: u.start, end: u.end, title: u.name || 'Les', lu: src.learningUnitId, color: src.color, room: realRoom([loc.mnemonic, loc.roomNumber].filter(Boolean).join(' ')), url: roomHref((loc.url || '').replace(/^http:/, 'https:')) });
         });
       }
       return out.sort((a, b) => a.start - b.start);
@@ -163,7 +163,7 @@
       const idx = byLu();
       return ((ag && ag.exams) || []).map((x) => {
         const e = idx.code[String(x.c || '').toLowerCase()];
-        return { start: fromYmd(x.d, x.s || '00:00'), time: x.s && x.s !== '00:00' ? x.s : '', end: x.e && x.e !== '00:00' ? x.e : '', title: String(x.t || '').replace(/^(evaluation|evaluatie)\s*:\s*/i, '') || (e ? cleanTitle(e.title) : 'Examen'), room: x.r, url: roomHref(x.u) || roomUrl(x.r), note: x.x, lu: e && e.learningUnitId, color: e ? e.color : 0 };
+        return { start: fromYmd(x.d, x.s || '00:00'), time: x.s && x.s !== '00:00' ? x.s : '', end: x.e && x.e !== '00:00' ? x.e : '', title: String(x.t || '').replace(/^(evaluation|evaluatie)\s*:\s*/i, '') || (e ? cleanTitle(e.title) : 'Examen'), room: realRoom(x.r), url: realRoom(x.r) ? roomHref(x.u) || roomUrl(x.r) : '', note: x.x, lu: e && e.learningUnitId, color: e ? e.color : 0 };
       }).sort((a, b) => a.start - b.start);
     }, () => [P.agenda, P.upcoming, P.enr]);
     const deadlines = (now = Date.now()) => P.events.filter((e) => e.subType === 'due' && !e.dismissed && e.date > now - 3600e3).sort((a, b) => a.date - b.date);
@@ -222,11 +222,11 @@
       const live = l.start <= now && l.end > now, past = l.end <= now;
       const href = l.lu ? courseHref(l.lu, from || P.tab) : '';
       const meta = [
-        l.room ? (l.url ? `<a href="${esc(l.url)}">${ico('pin')}${esc(l.room)}</a>` : `<span>${esc(l.room)}</span>`) : '',
+        l.room ? (l.url ? `<a class="room-go" href="${esc(l.url)}">${ico('pin')}${esc(l.room)}</a>` : `<span>${esc(l.room)}</span>`) : '',
         l.form ? `<span>${esc(l.form)}</span>` : '',
         l.who ? `<span>${esc(l.who)}</span>` : '',
       ].filter(Boolean).join('');
-      return `<div class="lesson${live ? ' now' : ''}${past ? ' past' : ''}${l.exam ? ' exam-l' : ''}"${href ? ` data-href="${esc(href)}" role="link"` : ''} style="${colorVars(l.color)}"><div class="tm"><b>${hhmm(l.start)}</b><span>${hhmm(l.end)}</span></div><div class="bar"></div><div class="main"><div class="t">${l.exam ? '<span class="exam-tag">EXAMEN</span>' : ''}${esc(l.title)}${live ? '<span class="now-tag">NU</span>' : ''}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>${href ? `<span class="end">${CHEV}</span>` : ''}</div>`;
+      return `<div class="lesson${live ? ' now' : ''}${past ? ' past' : ''}${l.exam ? ' exam-l' : ''}"${href ? ` data-href="${esc(href)}" role="link"` : ''} style="${colorVars(l.color)}"><div class="tm"><b>${hhmm(l.start)}</b><span>${hhmm(l.end)}</span></div><div class="bar"></div><div class="main"><div class="t">${l.exam ? '<span class="exam-tag">EXAMEN</span>' : ''}${esc(l.title)}${live ? '<span class="now-tag">NU</span>' : ''}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>${href ? `<a class="end to-vak" href="${esc(href)}" aria-label="Naar het vak">${CHEV}</a>` : ''}</div>`;
     }
     function dueLabel(t, now) {
       const m = Math.round((t - now) / 60e3);
@@ -666,8 +666,8 @@
         { n: 'Studievoortgang en punten', i: 'trend', c: '#34aadc', href: '#studie' },
         { n: 'Mijn ISP', i: 'idcard', c: '#00a79d', href: '#isp' },
         { n: 'LIMO', i: 'library', c: '#6e7f95', href: L.LIMO || 'https://limo.libis.be/index.html' },
-        { n: 'Alma', i: 'food', c: '#d9534f', href: 'https://www.alma.be/nl/restaurants#/?th=' + THEME, act: 'alma' },
-        { n: 'Sport', i: 'sport', c: '#2fb36b', act: 'soon' },
+        { n: 'Alma', i: 'food', c: '#d9534f', href: 'https://www.alma.be/nl/restaurants' + (store.get('alma:sync') ? '?s=' + encodeURIComponent(JSON.stringify(store.get('alma:sync'))) : '') + '#/?th=' + THEME },
+        { n: 'Sport', i: 'sport', c: '#2fb36b', href: 'https://usc.kuleuven.cloud/?tm=app#/?th=' + THEME },
         { n: 'Attesten', i: 'cert', c: '#8e5bd6', href: `${LOKET}?tm=attest&ma=${store.get('mailApp') === 'web' ? 'web' : 'app'}&th=${THEME}` },
         { n: 'Hulp', i: 'help', c: '#8a96a3', href: L['HELP-LEUVEN-STUDENT'] || 'https://associatie.kuleuven.be/toledo/nl/help_KULeuven_campus_Leuven_student' },
         { n: 'Instellingen', i: 'sliders', c: '#5d6b73', href: '#instellingen', badge: P.upd ? 1 : 0 },
@@ -895,8 +895,6 @@
         { label: 'Studievoortgangsdossier', href: 'https://kuleuven.be/kuloket/zr_1017?sap-language=NL' },
       ] }),
       login: () => { ss.set('tm4-login', '1'); location.reload(); },
-      soon: () => {}, // Sport: only an icon for now, the app itself comes later
-      alma: (el) => openAlma(el.getAttribute('href'), el),
       theme: (b) => {
         const t = b.dataset.id;
         saveTheme(t);
@@ -907,68 +905,6 @@
       reload: () => { ['p:events', 'p:enr', 'p:upcoming', 'p:mail'].forEach((k) => store.del(k)); toast('Bezig met vernieuwen…'); loadAll(true); refreshAgenda(true); },
       classic: () => sheet({ title: 'Klassieke Toledo openen?', msg: 'Je kan altijd terug naar de app via de knop onderaan.', actions: [{ label: 'Open klassieke Toledo', run: () => { ss.set('tm4-classic', '1'); history.replaceState(null, '', location.pathname + '#/home'); location.reload(); } }] }),
     };
-
-    /* ---------------- Alma inside the app ----------------
-       Alma's site loads in a hidden frame on top of the app and only slides in once its app screen stands,
-       so the original alma.be never flashes. The frame is removed again as soon as you leave Alma. */
-    let almaOpen = null;
-    function openAlma(href, tile) {
-      if (almaOpen) return;
-      // the notch and home bar: a frame doesn't know them, so pass them along
-      const probe = document.createElement('div');
-      probe.setAttribute('data-tm4', '');
-      probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
-      document.body.appendChild(probe);
-      const cs = getComputedStyle(probe);
-      const st = Math.round(parseFloat(cs.paddingTop) || 0), sb = Math.round(parseFloat(cs.paddingBottom) || 0);
-      probe.remove();
-      const seed = store.get('alma:sync') || {};
-      const url = 'https://www.alma.be/nl/restaurants?tm=frame&st=' + st + '&sb=' + sb + '&s=' + encodeURIComponent(JSON.stringify(seed)) + '#/?th=' + THEME;
-      const layer = document.createElement('div');
-      layer.id = 'tm-alma';
-      layer.setAttribute('data-tm4', '');
-      const f = document.createElement('iframe');
-      f.title = 'Alma';
-      f.setAttribute('data-tm4', '');
-      f.src = url;
-      layer.appendChild(f);
-      const busy = document.createElement('span');
-      busy.className = 'spin app-spin';
-      if (tile) (tile.querySelector('.ai') || tile).appendChild(busy);
-      let ready = false;
-      const st0 = { y: W.scrollY };
-      const done = () => { busy.remove(); };
-      const close = (tab) => {
-        if (!almaOpen) return;
-        W.removeEventListener('message', onMsg);
-        W.removeEventListener('popstate', onPop);
-        almaOpen = null;
-        done();
-        layer.classList.remove('on');
-        setTimeout(() => layer.remove(), 330);
-        if (tab && tab !== P.tab && (V[tab] || BUILD[tab])) show(tab);
-        else W.scrollTo(0, st0.y);
-      };
-      const onMsg = (e) => {
-        if (e.source !== f.contentWindow || !/^https:\/\/(www\.)?alma\.be$/.test(e.origin) || !e.data || e.data.tm4 !== 'alma') return;
-        if (e.data.save) store.set('alma:sync', e.data.save);
-        if (e.data.ready && !ready) {
-          ready = true;
-          done();
-          try { history.pushState({ tmAlma: 1 }, '', location.href); } catch (_) {}
-          layer.classList.add('on');
-        }
-        if (e.data.close) close(e.data.tab);
-      };
-      // the back swipe from Alma's first screen: back in the app
-      const onPop = () => { if (ready) close(); };
-      W.addEventListener('message', onMsg);
-      W.addEventListener('popstate', onPop);
-      almaOpen = { close };
-      document.body.appendChild(layer);
-      // Alma doesn't answer (offline, its site changed): open it the old way
-      setTimeout(() => { if (!ready && almaOpen) { close(); goTo(href); } }, 9000);
-    }
 
     W.addEventListener('click', (e) => {
       if (!e.target || !e.target.closest) return;

@@ -62,6 +62,7 @@
         if (t === 'f' && s[3]) { r.type = 'folder'; r.id = s[3]; }
         else if (t === 'd' && s[3]) { r.type = 'doc'; r.id = s[3]; }
         else if (t === 'item' && s[3]) { r.type = 'item'; r.id = s[3]; }
+        else if (t === 't' && s[3]) { r.type = 'task'; r.id = s[3]; }
         else { r.type = 'course'; r.tab = t === 'cijfers' ? 'cijfers' : (t === 'aankondigingen' || t === 'a') ? 'aankondigingen' : 'inhoud'; if (t === 'a') r.ann = s[3] || ''; }
       }
       return r;
@@ -110,6 +111,27 @@
       if (out.files.length && !rich && txt.length && txt.length < 200) { out.x = false; out.sn = txt; }
       return out;
     }
+    // files inside a text become file rows; a weblecture embedded in the text (Kaltura) becomes a play button
+    // that starts it the way Blackboard's own page does
+    function onAnchor(x) {
+      return (a) => {
+        if (a.getAttribute('data-bbtype') === 'embedded-app') {
+          let info = {};
+          try { info = JSON.parse(a.getAttribute('data-bbfile') || '{}') || {}; } catch (_) {}
+          const pk = x.courseId || parse().pk || PATH_PK;
+          if (!info.url || !pk) return '';
+          const q = new URLSearchParams({ cim_placement_id: info.linkRefId || '', course_id: pk, url: info.url });
+          if (info.deploymentId) q.set('deploymentId', info.deploymentId);
+          if (x.parentId || x.id) q.set('parent_id', x.parentId || x.id);
+          if (info.linkRefUuid) q.set('blti_placement_uuid', info.linkRefUuid);
+          q.set('from_ultra', 'true');
+          const t = String(info.title || '').trim();
+          return `<a class="embed" href="${esc(ULTRA + '/webapps/blackboard/execute/blti/launchLink?' + q)}">${ico('play')}${esc(/kaltura/i.test(info.url) ? 'Weblecture' + (t ? ' · ' + t : '') : t || 'Openen')}</a>`;
+        }
+        const f = fileFromAnchor(a);
+        return f ? frowHtml(f) : '';
+      };
+    }
     const UDB = /^ultra[\s_-]*document[\s_-]*body$/i;
     const bodyOf = (x) => (x.body && typeof x.body === 'object' ? (x.body.displayText || x.body.rawText || '') : (x.body || ''));
     function normItem(x) {
@@ -126,15 +148,64 @@
       } else if (/x-bb-document/.test(h)) { it.k = 'doc'; const pd = parseDoc(bodyOf(x)); it.files = pd.files; it.x = pd.x; if (pd.sn) it.sn = pd.sn; }
       else if (/externallink/.test(h)) { it.k = 'link'; it.u = cd.url || (x.contentHandler && x.contentHandler.url) || ''; }
       else if (/blti|lti/.test(h)) it.k = 'lti';
-      else if (/asmt|assignment|assessment|test|survey|turnitin/.test(h)) it.k = 'task';
+      else if (/asmt|assignment|assessment|test|survey|turnitin/.test(h)) { it.k = 'task'; it.tk = taskInfo(x, cd); }
       else if (/forum|discussion|journal|blog|wiki|conversation/.test(h)) it.k = 'talk';
       else it.k = 'other';
       // Ultra's newer "Document" pages keep their text in child items called "ultraDocumentBody":
       // that text is shown on the page itself (see folderView), never as a row of its own
-      if (it.k === 'doc' && UDB.test(it.t)) { it.ub = 1; if (x.body != null) it.html = sanitize(bodyOf(x), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; }); }
+      if (it.k === 'doc' && UDB.test(it.t)) { it.ub = 1; if (x.body != null) it.html = sanitize(bodyOf(x), onAnchor(x)); }
       U.items[it.id] = it;
       return it;
     }
+    // a quiz or assignment: what the app shows about it (Blackboard's own player does the taking/handing in)
+    function taskInfo(x, cd) {
+      const gc = cd.gradingColumn || {}, as = cd.assessment || {}, dep = (cd.test && cd.test.deploymentSettings) || {};
+      const sub = gc.assessmentSubtype || as.subtype || '';
+      const qn = Number(as.questionCount) || 0;
+      return {
+        // Blackboard leaves out the gradebook part here most of the time: the title tells quiz from assignment until the page loads
+        q: sub ? (sub !== 'Assignment' && qn > 0 ? 1 : 0) : /\b(quiz|test|toets|check|exit ticket|reading)\b/i.test(x.title || '') && !/upload/i.test(x.title || '') ? 1 : 0,
+        due: Date.parse(gc.dueDate || (x.genericReadOnlyData && x.genericReadOnlyData.dueDate) || '') || 0,
+        poss: Number(gc.possible || as.totalPoints) || 0,
+        qn,
+        tl: Number(dep.timeLimit) || 0,
+        at: Number(dep.attemptCount) || 0,
+        col: gc.id || as.gradableItemId || '',
+        grp: x.isGroupContent ? 1 : 0,
+      };
+    }
+    // the public API is the reliable source for a quiz/assignment: instructions, grade column, points, deadline, attempts
+    function fetchTask(pk, id) {
+      return once('t:' + pk + id, async () => {
+        const it = await fetchItem(pk, id);
+        const x0 = { courseId: pk, id, parentId: it.p };
+        const pub = await uget(`/learn/api/public/v1/courses/${pk}/contents/${id}`).catch((e) => { if (e && e.auth) throw e; return {}; });
+        const ch = (pub && pub.contentHandler) || {};
+        const tk = Object.assign({}, it.tk || {});
+        if (ch.gradeColumnId) tk.col = ch.gradeColumnId;
+        if (pub && pub.hasAssociatedGroups) tk.grp = 1;
+        if (tk.col) {
+          const c = await uget(`/learn/api/public/v2/courses/${pk}/gradebook/columns/${tk.col}`).catch((e) => { if (e && e.auth) throw e; return null; });
+          if (c) {
+            if (c.score && c.score.possible) tk.poss = Number(c.score.possible) || 0;
+            if (c.grading && c.grading.due) tk.due = Date.parse(c.grading.due) || tk.due;
+            if (c.grading && c.grading.attemptsAllowed != null) tk.at = Number(c.grading.attemptsAllowed) || 0;
+            if (c.gradebookCategoryId) {
+              const cat = await uget(`/learn/api/public/v1/courses/${pk}/gradebook/categories/${c.gradebookCategoryId}`).catch(() => null);
+              const t = String((cat && (cat.title || cat.displayName)) || '');
+              if (/assignment|opdracht/i.test(t)) tk.q = 0; else if (/test|quiz/i.test(t)) tk.q = 1;
+            }
+          }
+        }
+        const ins = [ch.instructions || '', it.html || ''].filter((v) => v && v.trim()).join('');
+        const v = Object.assign({}, it, { tk, ins: ins ? sanitize(ins, onAnchor(x0)) : '' });
+        // keep the list row in step (Quiz/Opdracht, deadline)
+        if (U.items[id]) U.items[id].tk = tk;
+        store.set(`t:${pk}:${id}`, { ts: Date.now(), v });
+        return v;
+      });
+    }
+    const taskKind = (tk) => (tk && tk.q ? 'Quiz' : tk && tk.grp ? 'Groepsopdracht' : 'Opdracht');
     const kidsMem = new Map();
     function cachedKids(pk, id) {
       const k = `c:${pk}:${id}`;
@@ -157,7 +228,7 @@
     function fetchItem(pk, id) {
       return once('i:' + pk + id, () => uget(`/learn/api/v1/courses/${pk}/contents/${id}`).then((x) => {
         const it = normItem(x);
-        it.html = sanitize(bodyOf(x), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; });
+        it.html = sanitize(bodyOf(x), onAnchor(x));
         store.set(`i:${pk}:${id}`, { ts: Date.now(), v: it });
         return it;
       }));
@@ -293,12 +364,19 @@
         }
         case 'lti': return row({ href: ltiUrl(pk, it.id), iconHtml: solid('play', '#8e5bd8'), title: it.t, sub: path != null ? path : 'Weblecture · speelt meteen af', external: true, dot });
         case 'link': return row({ href: it.u || deepLink(pk, it), iconHtml: solid('link', '#0a84ff'), title: it.t, sub: path != null ? path : hostOf(it.u) || 'Link', external: true, dot });
-        case 'task': return row({ href: deepLink(pk, it), iconHtml: solid('pencil', '#ff9500'), title: it.t, sub: path != null ? path : 'Opdracht · indienen in Blackboard', external: true, dot });
+        case 'task': {
+          const tk = it.tk;
+          const due = tk && tk.due ? ` · ${tk.due < Date.now() ? 'was ' : 'tot '}${dShort(tk.due)}` : '';
+          return row({ href: `#/c/${pk}/t/${it.id}`, attrs: ` data-nav="1" data-title="${esc(it.t)}"`, iconHtml: solid(tk && tk.q ? 'checks' : 'pencil', tk && tk.q ? '#5e5ce6' : '#ff9500'), title: it.t, sub: path != null ? path : taskKind(tk) + due, dot });
+        }
         case 'talk': return row({ href: deepLink(pk, it), iconHtml: solid('bubble', '#30b955'), title: it.t, sub: path != null ? path : 'Discussie · in Blackboard', external: true, dot });
         default: return row({ href: deepLink(pk, it), iconHtml: solid('globe', '#8e8e93'), title: it.t, sub: path != null ? path : 'Opent in Blackboard', external: true, dot });
       }
     }
-    const errorBox = () => `<div class="banner">${ico('warn')}<span class="main">Dit kon niet geladen worden. Controleer je verbinding.</span><button type="button" data-act="retry">Opnieuw</button></div>`;
+    // 403: the teacher hasn't opened the course (yet), or it's closed: retrying won't help
+    const errorBox = (e) => (e && (e.status === 403 || e.status === 404)
+      ? empty('lock', e.status === 403 ? 'Dit vak is (nog) niet beschikbaar' : 'Niet gevonden', e.status === 403 ? 'De lesgever heeft het nog niet opengezet, of het is afgesloten.' : 'Dit item bestaat niet meer.')
+      : `<div class="banner">${ico('warn')}<span class="main">Dit kon niet geladen worden. Controleer je verbinding.</span><button type="button" data-act="retry">Opnieuw</button></div>`);
     const section = () => { const el = document.createElement('section'); el.className = 'view'; return el; };
 
     /* ---------------- course ---------------- */
@@ -415,7 +493,7 @@
         const box = P('cijfers');
         if (!st.grades) return;
         if (!st.grades.length) { put(box, empty('chart', 'Geen cijfers', 'Er zijn nog geen beoordelingen voor dit vak.')); return; }
-        const rowG = (g) => row({ href: g.cid ? deepLink(pk, { id: g.cid }) : undefined, title: g.t,
+        const rowG = (g) => row({ href: g.cid ? `#/c/${pk}/item/${g.cid}` : undefined, attrs: g.cid ? ` data-nav="1" data-title="${esc(g.t)}"` : '', title: g.t,
           sub: g.g ? '' : STATUS[g.st] || (g.due ? `Deadline ${dShort(g.due)} ${hhmm(g.due)}` : 'Nog geen cijfer'),
           end: g.g ? `<b style="color:var(--text);font-size:17px;font-weight:600">${esc(g.g)}</b>` : '<span>—</span>', chevron: false, cls: '' });
         const done = st.grades.filter((g) => g.g), open = st.grades.filter((g) => !g.g);
@@ -425,7 +503,7 @@
         put(box, h + `<p class="fresh"><a href="${ULTRA}/ultra/courses/${pk}/grades">Bekijk details in Blackboard</a></p>`);
       }
 
-      const fail = (where) => (e) => { if (e && e.auth) return relogin(); if (where === 'root' && !st.root) put($('[data-k="root"]', el), errorBox()); };
+      const fail = (where) => (e) => { if (e && e.auth) return relogin(); if (where === 'root' && !st.root) put($('[data-k="root"]', el), errorBox(e)); };
       function loadRoot() {
         const c = cachedKids(pk, 'ROOT');
         if (c && !st.root) { st.root = c.v; st.idx = buildIndex(); drawRoot(); drawTop(); }
@@ -441,7 +519,7 @@
         if (c && !st.grades) { st.grades = c.v; drawGrades(); }
         if (st.gAt && Date.now() - st.gAt < 120e3) return;
         st.gAt = Date.now();
-        fetchGrades(pk).then((v) => { st.grades = v; drawGrades(); }, (e) => { if (e && e.auth) return relogin(); if (!st.grades) put(P('cijfers'), errorBox()); });
+        fetchGrades(pk).then((v) => { st.grades = v; drawGrades(); }, (e) => { if (e && e.auth) return relogin(); if (!st.grades) put(P('cijfers'), errorBox(e)); });
       }
       function loadMeta() {
         uget(`/learn/api/public/v3/courses/${pk}?fields=id,name,courseId`).then((c) => {
@@ -552,7 +630,7 @@
           // Document pages in this folder: look inside, so one that only holds a file opens it in one tap
           const todo = v.filter((it) => it.k === 'folder' && it.ud && !cachedKids(pk, it.id)).slice(0, 12);
           if (todo.length) Promise.allSettled(todo.map((it) => fetchChildren(pk, it.id))).then(draw);
-        }, (e) => { if (e.auth) return relogin(); if (!st.items) put($('[data-k="list"]', el), errorBox()); });
+        }, (e) => { if (e.auth) return relogin(); if (!st.items) put($('[data-k="list"]', el), errorBox(e)); });
       };
       const view = {
         el,
@@ -584,10 +662,99 @@
       const view = { el, title: () => st.title || 'Document' };
       const c = store.get(`i:${pk}:${id}`);
       if (c) { st.it = c.v; draw(); }
-      fetchItem(pk, id).then((it) => { st.it = it; draw(); if (U.cur === view) setNav(navFor(view)); }, (e) => { if (e.auth) relogin(); else if (!st.it) put($('[data-k="body"]', el), errorBox()); });
+      fetchItem(pk, id).then((it) => { st.it = it; draw(); if (U.cur === view) setNav(navFor(view)); }, (e) => { if (e.auth) relogin(); else if (!st.it) put($('[data-k="body"]', el), errorBox(e)); });
       return view;
     }
 
+
+    /* ---------------- quiz / assignment ----------------
+       What it is, until when, how many points and attempts, where you stand, and the instructions with their files.
+       Taking the quiz or handing in happens in Blackboard's own player (a full page load, so it can't get stuck). */
+    const takeUrl = (pk, id) => `${ULTRA}/ultra/courses/${pk}/assessment/${id}/overview?courseId=${pk}`;
+    function taskView(r) {
+      const pk = r.pk, id = r.id, el = section();
+      const known = U.items[id];
+      const st = { it: null, me: null, title: U.titles[id] || (known && known.t) || '', at: 0 };
+      el.innerHTML = `<div class="lt" style="${colorVars(meta(pk).color)}"><span class="lt-kicker" data-k="kind"></span><h1 data-k="title"></h1><p class="lt-sub" data-k="sub"></p></div><div data-k="body">${skGroup(3)}</div>`;
+      const SUBMITTED = /^(NeedsGrading|Completed|InProgressNeedsGrading)$/;
+      const draw = () => {
+        const it = st.it || known;
+        const tk = (it && it.tk) || {};
+        const kind = taskKind(it && it.tk);
+        $('[data-k="kind"]', el).textContent = it && it.tk ? kind : '';
+        const t = $('[data-k="title"]', el);
+        t.textContent = st.title || kind;
+        t.className = (st.title || '').length > 26 ? 'long' : '';
+        if (!st.it) return;
+        const now = Date.now();
+        const me = st.me;
+        // where you stand
+        let state = 'new', stateTxt = 'Nog niet gestart', stateSub = '', tone = '';
+        if (me) {
+          const atts = me.atts || [];
+          const done = atts.filter((a) => SUBMITTED.test(a.status || ''));
+          const g = gradeText(me.grade || {}, { score: { possible: tk.poss } });
+          if (g) { state = 'done'; stateTxt = 'Beoordeeld: ' + g; tone = 'green'; }
+          else if (done.length) {
+            state = 'done'; tone = 'green';
+            const a = done[done.length - 1];
+            const d = Date.parse((a.attemptReceipt && a.attemptReceipt.submissionDate) || a.created || '');
+            stateTxt = 'Ingeleverd';
+            stateSub = d ? `${cap(dLong(d))} om ${hhmm(d)} · wacht op beoordeling` : 'Wacht op beoordeling';
+          } else if (atts.length) { state = 'busy'; stateTxt = 'Bezig, nog niet ingeleverd'; tone = 'orange'; }
+          if (tk.at > 0) {
+            const left = Math.max(0, tk.at - done.length);
+            stateSub = [stateSub, left ? `nog ${left} poging${left === 1 ? '' : 'en'}` : 'geen pogingen meer'].filter(Boolean).join(' · ');
+          }
+        }
+        const late = tk.due && tk.due < now;
+        const dueTxt = tk.due ? `${cap(dLong(tk.due))} om ${hhmm(tk.due)}` : '';
+        const daysLeft = tk.due ? Math.ceil((tk.due - now) / 864e5) : 0;
+        const dueSub = !tk.due ? '' : late ? 'Deadline voorbij' : daysLeft <= 1 ? `Nog ${Math.max(1, Math.round((tk.due - now) / 36e5))} uur` : `Nog ${daysLeft} dagen`;
+        put($('[data-k="sub"]', el), esc(it.d || ''));
+        const facts = [
+          dueTxt ? row({ iconHtml: `<span class="ic soft" style="--c:${late && state !== 'done' ? 'var(--red)' : 'var(--accent)'}">${ico('calendar')}</span>`, title: dueTxt, sub: dueSub, chevron: false }) : '',
+          row({ iconHtml: `<span class="ic soft" style="--c:${tone === 'green' ? 'var(--green)' : tone === 'orange' ? 'var(--orange)' : 'var(--accent)'}">${ico(state === 'done' ? 'check' : 'pencil')}</span>`, title: me ? stateTxt : 'Je status laden…', sub: stateSub, chevron: false }),
+          (tk.poss || tk.qn || tk.tl) ? row({ iconHtml: `<span class="ic soft">${ico('info')}</span>`, title: [tk.poss ? `${num(tk.poss)} punten` : '', tk.qn ? `${tk.qn} vragen` : ''].filter(Boolean).join(' · ') || 'Info', sub: tk.tl ? `${tk.tl} minuten tijd` : '', chevron: false }) : '',
+        ].filter(Boolean).join('');
+        const label = state === 'done' ? (tk.q ? 'Bekijk je quiz' : 'Bekijk je inzending') : state === 'busy' ? 'Ga verder' : tk.q ? 'Start de quiz' : 'Open de opdracht';
+        const ins = (st.it.ins || '').trim();
+        put($('[data-k="body"]', el), `<div class="group">${facts}</div>
+          <div class="tk-go"><button type="button" class="btn" data-act="tgo">${esc(label)}${EXT}</button><p>${tk.q ? 'De quiz zelf' : 'Inleveren'} gaat in Blackboard. Met Terug of Sluiten kom je weer in de app.</p></div>
+          ${ins ? `<div class="day-title">Instructies</div><div class="doc rt">${ins}</div>` : ''}`);
+      };
+      const loadMe = () => {
+        const tk = st.it && st.it.tk;
+        if (!tk || !tk.col) { st.me = { atts: [], grade: {} }; draw(); return; }
+        getMe().then((me) => Promise.all([
+          uget(`/learn/api/public/v2/courses/${pk}/gradebook/columns/${tk.col}/users/${me.id}`).catch((e) => { if (e && e.auth) throw e; return {}; }),
+          uget(`/learn/api/public/v2/courses/${pk}/gradebook/columns/${tk.col}/attempts?userId=${me.id}&fields=id,status,created,attemptReceipt`).catch((e) => { if (e && e.auth) throw e; return { results: [] }; }),
+        ])).then(([grade, a]) => { st.me = { grade: grade || {}, atts: (a && a.results) || [] }; draw(); }, (e) => { if (e && e.auth) relogin(); else { st.me = { atts: [], grade: {} }; draw(); } });
+      };
+      const load = () => {
+        st.at = Date.now();
+        return fetchTask(pk, id).then((it) => {
+          st.it = it; st.title = it.t; draw(); loadMe();
+          if (U.cur === view) setNav(navFor(view));
+        }, (e) => {
+          if (e && e.auth) return relogin();
+          if (!st.it) put($('[data-k="body"]', el), `${errorBox(e)}<div class="tk-go"><a class="btn ghost" href="${esc(takeUrl(pk, id))}">Open in Blackboard</a></div>`);
+        });
+      };
+      const view = {
+        el,
+        title: () => st.title || 'Opdracht',
+        act(n) { if (n !== 'tgo') return false; goTo(takeUrl(pk, id)); return true; },
+        // back from Blackboard (handed in, started): show the new state
+        show() { if (st.it && Date.now() - st.at > 20e3) { st.at = Date.now(); loadMe(); } },
+        refresh: () => load(),
+      };
+      const c = store.get(`t:${pk}:${id}`);
+      if (c && c.v) { st.it = c.v; st.title = c.v.t; }
+      draw();
+      load();
+      return view;
+    }
 
     /* ---------------- all grades of this semester's courses (Meer > Cijfers) ---------------- */
     // The portal names the courses (?cs=pk~color~title!...): Blackboard's own grades page lists every course you ever had.
@@ -613,7 +780,7 @@
           const rowG = (x) => {
             const p = num(x.g);
             const tone = p == null ? '' : p >= 0.5 ? 'var(--green)' : 'var(--red)';
-            return row({ href: x.cid ? deepLink(c.pk, { id: x.cid }) : undefined, title: x.t,
+            return row({ href: x.cid ? `#/c/${c.pk}/item/${x.cid}` : undefined, attrs: x.cid ? ` data-nav="1" data-title="${esc(x.t)}"` : '', title: x.t,
               sub: x.g ? '' : STATUS[x.st] || (x.due ? `Deadline ${dShort(x.due)} ${hhmm(x.due)}` : 'Nog geen cijfer'),
               end: x.g ? `<b style="color:${tone || 'var(--text)'};font-size:17px;font-weight:600">${esc(x.g)}</b>` : '<span>—</span>', chevron: false });
           };
@@ -984,7 +1151,7 @@
       if (it.k === 'doc' && !it.x && it.files && it.files.length === 1) return it.files[0].u;
       if (it.k === 'lti') return ltiUrl(pk, it.id);
       if (it.k === 'link') return it.u || '';
-      if (it.k === 'task' || it.k === 'talk' || it.k === 'other') return deepLink(pk, it);
+      if (it.k === 'talk' || it.k === 'other') return deepLink(pk, it);
       return '';
     }
     function itemView(r) {
@@ -995,7 +1162,7 @@
         const target = directTarget(pk, it);
         if (target) { goTo(target, { replace: true }); return; }
         if (it.ub && it.p) { replaceRoute(`#/c/${pk}/f/${it.p}`); return; }
-        replaceRoute(it.k === 'folder' ? `#/c/${pk}/f/${id}` : it.k === 'doc' ? `#/c/${pk}/d/${id}` : `#/c/${pk}`);
+        replaceRoute(it.k === 'folder' ? `#/c/${pk}/f/${id}` : it.k === 'doc' ? `#/c/${pk}/d/${id}` : it.k === 'task' ? `#/c/${pk}/t/${id}` : `#/c/${pk}`);
       }, (e) => {
         if (e && e.auth) return relogin();
         el.innerHTML = `<div class="center">${ico('warn')}<b>Dit item kon niet geopend worden</b><a class="btn" href="${esc(deepLink(pk, { id }))}">Open in Blackboard</a></div>`;
@@ -1056,7 +1223,7 @@
       const key = keyOf(r);
       let v = U.views.get(key);
       if (!v) {
-        v = r.type === 'grades' ? gradesView(r) : r.type === 'groups' ? groupsView(r) : r.type === 'search' ? searchView(r) : r.type === 'agenda' ? agendaView() : r.type === 'course' ? courseView(r) : r.type === 'folder' ? folderView(r) : r.type === 'doc' ? docView(r) : itemView(r);
+        v = r.type === 'grades' ? gradesView(r) : r.type === 'groups' ? groupsView(r) : r.type === 'search' ? searchView(r) : r.type === 'agenda' ? agendaView() : r.type === 'course' ? courseView(r) : r.type === 'folder' ? folderView(r) : r.type === 'doc' ? docView(r) : r.type === 'task' ? taskView(r) : itemView(r);
         U.views.set(key, v);
         $('#tm-main').appendChild(v.el);
       } else if (v.route) v.route(r);
@@ -1198,14 +1365,26 @@
       if (nv) {
         e.preventDefault();
         const href = nv.getAttribute('href');
-        const id = (/\/(?:f|d)\/(_\d+_\d+)/.exec(href) || [])[1];
+        const id = (/\/(?:f|d|t)\/(_\d+_\d+)/.exec(href) || [])[1];
         if (id && nv.dataset.title) U.titles[id] = nv.dataset.title;
         go(href);
         return;
       }
       const ann = e.target.closest('.ann');
       if (ann && !e.target.closest('a')) { toggleAnn(ann); return; }
-      if (e.target.closest('a[href]')) saveScroll();
+      const a = e.target.closest('a[href]');
+      if (a) {
+        saveScroll();
+        // Blackboard's own app still runs underneath and catches links to its pages (/ultra/...): it then only
+        // rewrites the address and nothing opens. Load every link that leaves this page ourselves.
+        const h = a.getAttribute('href') || '';
+        if (h.startsWith('#') || a.hasAttribute('download') || (a.target && a.target !== '_self') || e.defaultPrevented) return;
+        const u = absU(h, location.href);
+        if (!/^https:/.test(u) || u.split('#')[0] === location.href.split('#')[0]) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        goTo(u);
+      }
     }, true);
 
     if (!history.state || !history.state.tm) history.replaceState({ tm: 1, d: 0 }, '', location.hash);
