@@ -3,7 +3,7 @@
 import re, json, pathlib, os, subprocess
 here = pathlib.Path(__file__).parent
 src = here / 'src'
-VERSION = "4.34.0"
+VERSION = "4.35.0"
 # Two channels: the branch 'beta' is the test channel (only Jeremy's iPhone points there), 'main' is for everyone.
 # The built file points its update links at the branch it was built on. Only on main (or TM_CHANNEL=main) does it
 # build for everyone; anything else builds for the test channel. Release to everyone with: sh release.sh
@@ -15,6 +15,12 @@ assert CHANNEL in ('main', 'beta'), CHANNEL
 # What's new, in plain language for students (no technical terms). Add a line for every version you publish:
 # the app shows these in the update screen and once more right after updating.
 NEWS = {
+    "4.35.0": [
+        "Quizzen en opdrachten in een vak openen nu in de app: deadline, punten, pogingen, of je al ingeleverd hebt en de instructies met bestanden. Met één knop start je de quiz in Blackboard, en de vakpagina loopt niet meer vast.",
+        "Weblectures die in een tekst van een vak staan, speel je nu af met één tik. Een vak dat nog niet opengezet is, zegt dat ook gewoon.",
+        "Agenda: tik op het pijltje of de les om naar het vak te gaan, en op het blauwe lokaal om naar de zaal te gaan. Lessen zonder lokaal tonen geen \"? ?\" meer.",
+        "Alma opent weer meteen, zonder lang te laden.",
+    ],
     "4.34.0": [
         "Nieuw in Meer: Sport. Bekijk alle sessies van KU Leuven Sport per dag met de vrije plaatsen, zet een ster bij je eigen sporten, zie de vrije uren van padel, tennis en andere velden, en onder Mijn je sportkaart en je inschrijvingen.",
     ],

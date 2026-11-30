@@ -1150,13 +1150,6 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .kf-cib.pri{background:var(--green)}.tm4 .kf-cib.red{background:var(--red)}
 .tm4 .kf-ci{margin:4px 16px}
 
-/* Alma inside the app (Meer > Alma): a frame that slides in once Alma's app screen stands */
-.tm4 #tm-alma{position:fixed;inset:0;z-index:200;visibility:hidden;pointer-events:none;transform:translateX(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s linear .32s;background:var(--bg)}
-.tm4 #tm-alma.on{visibility:visible;pointer-events:auto;transform:none;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
-.tm4 #tm-alma iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
-.tm4 .ai .app-spin{position:absolute;inset:0;margin:auto;width:22px;height:22px;border-color:rgba(255,255,255,.35);border-top-color:#fff}
-@media (prefers-reduced-motion:reduce){.tm4 #tm-alma,.tm4 #tm-alma.on{transition:none}}
-.tm4 .ai:has(.app-spin) .i{opacity:.3}
 /* ---------- Agenda (v4.33.0): lessons, study places, deadlines and exams together ---------- */
 .tm4 .ag-chips{margin-bottom:4px}
 .tm4 .ag-chips{gap:5px}.tm4 .ag-chips .chip{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;font-size:14px}
@@ -1236,3 +1229,17 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .sp-note{margin-top:8px;font-size:13px;line-height:18px;color:var(--sub)}
 .tm4 .sp-seg ~ .al-days .al-day{flex-basis:56px}
 .tm4 .sp-none a{color:var(--accent);font-weight:700}
+
+/* rows that open something on tap: Safari on iPhone only sends the tap to an element that looks clickable,
+   otherwise it hands it to the nearest link (the room) */
+.tm4 [data-href]{cursor:pointer}
+/* Agenda: the room is its own dark-blue button, the arrow (and the rest of the row) goes to the course */
+.tm4 .lesson .meta a.room-go{padding:2px 9px 2px 7px;margin:1px 0;border-radius:8px;background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent);font-weight:600}
+.tm4 .lesson a.end.to-vak{align-self:stretch;margin:-12px -14px -12px 0;padding:0 14px 0 12px;color:inherit}
+/* quiz / assignment page in a course */
+.tm4 .lt-kicker:empty{display:none}
+.tm4 .tk-go{margin:18px 16px 6px;text-align:center}
+.tm4 .tk-go .btn{display:flex;width:100%}
+.tm4 .tk-go .btn .i{width:17px;height:17px}
+.tm4 .tk-go p{margin:9px 8px 0;font-size:13px;line-height:18px;color:var(--sub)}
+.tm4 .tk-go .btn .ext,.tm4 .tk-go .btn .i{color:#fff;stroke:currentColor;opacity:.85}
