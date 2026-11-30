@@ -111,6 +111,27 @@
       if (out.files.length && !rich && txt.length && txt.length < 200) { out.x = false; out.sn = txt; }
       return out;
     }
+    // files inside a text become file rows; a weblecture embedded in the text (Kaltura) becomes a play button
+    // that starts it the way Blackboard's own page does
+    function onAnchor(x) {
+      return (a) => {
+        if (a.getAttribute('data-bbtype') === 'embedded-app') {
+          let info = {};
+          try { info = JSON.parse(a.getAttribute('data-bbfile') || '{}') || {}; } catch (_) {}
+          const pk = x.courseId || parse().pk || PATH_PK;
+          if (!info.url || !pk) return '';
+          const q = new URLSearchParams({ cim_placement_id: info.linkRefId || '', course_id: pk, url: info.url });
+          if (info.deploymentId) q.set('deploymentId', info.deploymentId);
+          if (x.parentId || x.id) q.set('parent_id', x.parentId || x.id);
+          if (info.linkRefUuid) q.set('blti_placement_uuid', info.linkRefUuid);
+          q.set('from_ultra', 'true');
+          const t = String(info.title || '').trim();
+          return `<a class="embed" href="${esc(ULTRA + '/webapps/blackboard/execute/blti/launchLink?' + q)}">${ico('play')}${esc(/kaltura/i.test(info.url) ? 'Weblecture' + (t ? ' · ' + t : '') : t || 'Openen')}</a>`;
+        }
+        const f = fileFromAnchor(a);
+        return f ? frowHtml(f) : '';
+      };
+    }
     const UDB = /^ultra[\s_-]*document[\s_-]*body$/i;
     const bodyOf = (x) => (x.body && typeof x.body === 'object' ? (x.body.displayText || x.body.rawText || '') : (x.body || ''));
     function normItem(x) {
@@ -132,7 +153,7 @@
       else it.k = 'other';
       // Ultra's newer "Document" pages keep their text in child items called "ultraDocumentBody":
       // that text is shown on the page itself (see folderView), never as a row of its own
-      if (it.k === 'doc' && UDB.test(it.t)) { it.ub = 1; if (x.body != null) it.html = sanitize(bodyOf(x), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; }); }
+      if (it.k === 'doc' && UDB.test(it.t)) { it.ub = 1; if (x.body != null) it.html = sanitize(bodyOf(x), onAnchor(x)); }
       U.items[it.id] = it;
       return it;
     }
@@ -157,6 +178,7 @@
     function fetchTask(pk, id) {
       return once('t:' + pk + id, async () => {
         const it = await fetchItem(pk, id);
+        const x0 = { courseId: pk, id, parentId: it.p };
         const pub = await uget(`/learn/api/public/v1/courses/${pk}/contents/${id}`).catch((e) => { if (e && e.auth) throw e; return {}; });
         const ch = (pub && pub.contentHandler) || {};
         const tk = Object.assign({}, it.tk || {});
@@ -176,7 +198,7 @@
           }
         }
         const ins = [ch.instructions || '', it.html || ''].filter((v) => v && v.trim()).join('');
-        const v = Object.assign({}, it, { tk, ins: ins ? sanitize(ins, (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; }) : '' });
+        const v = Object.assign({}, it, { tk, ins: ins ? sanitize(ins, onAnchor(x0)) : '' });
         // keep the list row in step (Quiz/Opdracht, deadline)
         if (U.items[id]) U.items[id].tk = tk;
         store.set(`t:${pk}:${id}`, { ts: Date.now(), v });
@@ -206,7 +228,7 @@
     function fetchItem(pk, id) {
       return once('i:' + pk + id, () => uget(`/learn/api/v1/courses/${pk}/contents/${id}`).then((x) => {
         const it = normItem(x);
-        it.html = sanitize(bodyOf(x), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; });
+        it.html = sanitize(bodyOf(x), onAnchor(x));
         store.set(`i:${pk}:${id}`, { ts: Date.now(), v: it });
         return it;
       }));
