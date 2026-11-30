@@ -142,7 +142,8 @@
       const sub = gc.assessmentSubtype || as.subtype || '';
       const qn = Number(as.questionCount) || 0;
       return {
-        q: sub !== 'Assignment' && qn > 0 ? 1 : 0,
+        // Blackboard leaves out the gradebook part here most of the time: the title tells quiz from assignment until the page loads
+        q: sub ? (sub !== 'Assignment' && qn > 0 ? 1 : 0) : /\b(quiz|test|toets|check|exit ticket|reading)\b/i.test(x.title || '') && !/upload/i.test(x.title || '') ? 1 : 0,
         due: Date.parse(gc.dueDate || (x.genericReadOnlyData && x.genericReadOnlyData.dueDate) || '') || 0,
         poss: Number(gc.possible || as.totalPoints) || 0,
         qn,
@@ -151,6 +152,36 @@
         col: gc.id || as.gradableItemId || '',
         grp: x.isGroupContent ? 1 : 0,
       };
+    }
+    // the public API is the reliable source for a quiz/assignment: instructions, grade column, points, deadline, attempts
+    function fetchTask(pk, id) {
+      return once('t:' + pk + id, async () => {
+        const it = await fetchItem(pk, id);
+        const pub = await uget(`/learn/api/public/v1/courses/${pk}/contents/${id}`).catch((e) => { if (e && e.auth) throw e; return {}; });
+        const ch = (pub && pub.contentHandler) || {};
+        const tk = Object.assign({}, it.tk || {});
+        if (ch.gradeColumnId) tk.col = ch.gradeColumnId;
+        if (pub && pub.hasAssociatedGroups) tk.grp = 1;
+        if (tk.col) {
+          const c = await uget(`/learn/api/public/v2/courses/${pk}/gradebook/columns/${tk.col}`).catch((e) => { if (e && e.auth) throw e; return null; });
+          if (c) {
+            if (c.score && c.score.possible) tk.poss = Number(c.score.possible) || 0;
+            if (c.grading && c.grading.due) tk.due = Date.parse(c.grading.due) || tk.due;
+            if (c.grading && c.grading.attemptsAllowed != null) tk.at = Number(c.grading.attemptsAllowed) || 0;
+            if (c.gradebookCategoryId) {
+              const cat = await uget(`/learn/api/public/v1/courses/${pk}/gradebook/categories/${c.gradebookCategoryId}`).catch(() => null);
+              const t = String((cat && (cat.title || cat.displayName)) || '');
+              if (/assignment|opdracht/i.test(t)) tk.q = 0; else if (/test|quiz/i.test(t)) tk.q = 1;
+            }
+          }
+        }
+        const ins = [ch.instructions || '', it.html || ''].filter((v) => v && v.trim()).join('');
+        const v = Object.assign({}, it, { tk, ins: ins ? sanitize(ins, (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; }) : '' });
+        // keep the list row in step (Quiz/Opdracht, deadline)
+        if (U.items[id]) U.items[id].tk = tk;
+        store.set(`t:${pk}:${id}`, { ts: Date.now(), v });
+        return v;
+      });
     }
     const taskKind = (tk) => (tk && tk.q ? 'Quiz' : tk && tk.grp ? 'Groepsopdracht' : 'Opdracht');
     const kidsMem = new Map();
@@ -176,12 +207,6 @@
       return once('i:' + pk + id, () => uget(`/learn/api/v1/courses/${pk}/contents/${id}`).then((x) => {
         const it = normItem(x);
         it.html = sanitize(bodyOf(x), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; });
-        if (it.k === 'task') {
-          const h = typeof x.contentHandler === 'string' ? x.contentHandler : (x.contentHandler && x.contentHandler.id) || '';
-          const as = ((x.contentDetail && x.contentDetail[h]) || {}).assessment || {};
-          const txt = (o) => (o && typeof o === 'object' ? o.displayText || o.rawText || '' : o || '');
-          it.ins = sanitize([txt(as.instructions), txt(as.description), bodyOf(x)].filter((v) => v && v.trim()).join(''), (a) => { const f = fileFromAnchor(a); return f ? frowHtml(f) : ''; });
-        }
         store.set(`i:${pk}:${id}`, { ts: Date.now(), v: it });
         return it;
       }));
@@ -683,7 +708,7 @@
       };
       const load = () => {
         st.at = Date.now();
-        return fetchItem(pk, id).then((it) => {
+        return fetchTask(pk, id).then((it) => {
           st.it = it; st.title = it.t; draw(); loadMe();
           if (U.cur === view) setNav(navFor(view));
         }, (e) => {
@@ -699,8 +724,8 @@
         show() { if (st.it && Date.now() - st.at > 20e3) { st.at = Date.now(); loadMe(); } },
         refresh: () => load(),
       };
-      const c = store.get(`i:${pk}:${id}`);
-      if (c && c.v && c.v.k === 'task') { st.it = c.v; st.title = c.v.t; }
+      const c = store.get(`t:${pk}:${id}`);
+      if (c && c.v) { st.it = c.v; st.title = c.v.t; }
       draw();
       load();
       return view;
