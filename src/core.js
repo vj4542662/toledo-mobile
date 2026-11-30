@@ -328,7 +328,7 @@
   const COUNT_FIELDS = ['entry.262291636', 'entry.1600337097']; // id, versie
   /* Feedback from Meer > Feedback en verbeteringen: text, optional reply address and up to 3 screenshots go to
      Jeremy's Google Apps Script web app (Sheet + Drive folder + mail). Empty = the feedback bar stays hidden. */
-  const FEEDBACK_URL = '';
+  const FEEDBACK_URL = 'https://script.google.com/macros/s/AKfycbwmOpYgRNUoMlJommGM6PvSvrlQqRuolbLZqRGhjClTE8ub7wQ6dhC-9V4Tk7bjNvQRPA/exec';
   function countUser() {
     if (TEST || !COUNT_FORM) return;
     try {
