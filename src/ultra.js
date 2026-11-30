@@ -468,7 +468,7 @@
         const box = P('cijfers');
         if (!st.grades) return;
         if (!st.grades.length) { put(box, empty('chart', 'Geen cijfers', 'Er zijn nog geen beoordelingen voor dit vak.')); return; }
-        const rowG = (g) => row({ href: g.cid ? deepLink(pk, { id: g.cid }) : undefined, title: g.t,
+        const rowG = (g) => row({ href: g.cid ? `#/c/${pk}/item/${g.cid}` : undefined, attrs: g.cid ? ` data-nav="1" data-title="${esc(g.t)}"` : '', title: g.t,
           sub: g.g ? '' : STATUS[g.st] || (g.due ? `Deadline ${dShort(g.due)} ${hhmm(g.due)}` : 'Nog geen cijfer'),
           end: g.g ? `<b style="color:var(--text);font-size:17px;font-weight:600">${esc(g.g)}</b>` : '<span>—</span>', chevron: false, cls: '' });
         const done = st.grades.filter((g) => g.g), open = st.grades.filter((g) => !g.g);
@@ -690,7 +690,7 @@
         const facts = [
           dueTxt ? row({ iconHtml: `<span class="ic soft" style="--c:${late && state !== 'done' ? 'var(--red)' : 'var(--accent)'}">${ico('calendar')}</span>`, title: dueTxt, sub: dueSub, chevron: false }) : '',
           row({ iconHtml: `<span class="ic soft" style="--c:${tone === 'green' ? 'var(--green)' : tone === 'orange' ? 'var(--orange)' : 'var(--accent)'}">${ico(state === 'done' ? 'check' : 'pencil')}</span>`, title: me ? stateTxt : 'Je status laden…', sub: stateSub, chevron: false }),
-          (tk.poss || tk.qn || tk.tl) ? row({ iconHtml: `<span class="ic soft">${ico('info')}</span>`, title: [tk.poss ? `${num(tk.poss)} punten` : '', tk.qn ? `${tk.qn} vragen` : ''].filter(Boolean).join(' · ') || 'Info', sub: [tk.tl ? `${tk.tl} minuten tijd` : '', tk.at === 1 ? '1 poging' : tk.at > 1 ? `${tk.at} pogingen` : ''].filter(Boolean).join(' · '), chevron: false }) : '',
+          (tk.poss || tk.qn || tk.tl) ? row({ iconHtml: `<span class="ic soft">${ico('info')}</span>`, title: [tk.poss ? `${num(tk.poss)} punten` : '', tk.qn ? `${tk.qn} vragen` : ''].filter(Boolean).join(' · ') || 'Info', sub: tk.tl ? `${tk.tl} minuten tijd` : '', chevron: false }) : '',
         ].filter(Boolean).join('');
         const label = state === 'done' ? (tk.q ? 'Bekijk je quiz' : 'Bekijk je inzending') : state === 'busy' ? 'Ga verder' : tk.q ? 'Start de quiz' : 'Open de opdracht';
         const ins = (st.it.ins || '').trim();
@@ -755,7 +755,7 @@
           const rowG = (x) => {
             const p = num(x.g);
             const tone = p == null ? '' : p >= 0.5 ? 'var(--green)' : 'var(--red)';
-            return row({ href: x.cid ? deepLink(c.pk, { id: x.cid }) : undefined, title: x.t,
+            return row({ href: x.cid ? `#/c/${c.pk}/item/${x.cid}` : undefined, attrs: x.cid ? ` data-nav="1" data-title="${esc(x.t)}"` : '', title: x.t,
               sub: x.g ? '' : STATUS[x.st] || (x.due ? `Deadline ${dShort(x.due)} ${hhmm(x.due)}` : 'Nog geen cijfer'),
               end: x.g ? `<b style="color:${tone || 'var(--text)'};font-size:17px;font-weight:600">${esc(x.g)}</b>` : '<span>—</span>', chevron: false });
           };
@@ -1340,7 +1340,7 @@
       if (nv) {
         e.preventDefault();
         const href = nv.getAttribute('href');
-        const id = (/\/(?:f|d)\/(_\d+_\d+)/.exec(href) || [])[1];
+        const id = (/\/(?:f|d|t)\/(_\d+_\d+)/.exec(href) || [])[1];
         if (id && nv.dataset.title) U.titles[id] = nv.dataset.title;
         go(href);
         return;
