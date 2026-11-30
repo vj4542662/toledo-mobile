@@ -673,6 +673,7 @@
         { n: 'Instellingen', i: 'sliders', c: '#5d6b73', href: '#instellingen', badge: P.upd ? 1 : 0 },
       ];
       h += `<div class="apps">${APPS.map(app).join('')}</div>`;
+      if (FEEDBACK_URL || W.__TM_FB__) h += `<div class="group plain fb-bar"><a class="prof" href="#feedback"><span class="avatar fb-av">${ico('bubble')}</span><span class="main"><span class="t">Feedback en verbeteringen</span><span class="s">Loopt er iets mis of heb je een idee? Laat het weten.</span></span>${CHEV}</a></div>`;
       put($('[data-k="body"]', el), h);
     };
 
@@ -691,6 +692,96 @@
       h += `<p class="foot">Toledo Mobile ${VERSION}${CHANNEL === 'beta' ? ' (testversie)' : ''}<br>Gebruikt je eigen Toledo-sessie.</p><p class="legal">Gemaakt met behulp van AI door Jeremy Verschueren. Toledo Mobile is een onafhankelijk project en is niet verbonden aan, goedgekeurd door of geassocieerd met KU Leuven. Toledo Mobile telt anoniem hoeveel mensen het gebruiken, zonder persoonsgegevens of studiegegevens. Je studiegegevens blijven op je eigen toestel en gaan nooit naar de maker. Gebruik op eigen risico.</p>`;
       put($('[data-k="body"]', el), h);
     };
+
+    // ---- Feedback en verbeteringen (opened from the bar at the bottom of Meer)
+    const FB_KINDS = [{ id: 'fout', label: 'Iets werkt niet' }, { id: 'idee', label: 'Idee' }, { id: 'anders', label: 'Iets anders' }];
+    const FB_PH = {
+      fout: 'Wat liep er mis? Wat deed je net, en wat had je verwacht?',
+      idee: 'Wat zou je graag zien in de app?',
+      anders: 'Vertel het maar.',
+    };
+    const fb = { kind: 'fout', shots: [], busy: false, done: false, from: '' };
+    BUILD.feedback = () => `<div class="lt"><h1>Feedback</h1></div><div class="fb">
+      <div class="fb-hero"><span class="fb-hi">${ico('bubble')}</span><b>Help Toledo Mobile beter maken</b><p>Loopt er iets mis, of heb je een idee? Vertel het hier. Jeremy leest elk bericht.</p></div>
+      <div data-k="form">
+        <div class="gh">Waarover gaat het?</div><div data-k="kind"></div>
+        <div class="gh">Je bericht</div><div class="group plain fb-box"><textarea data-k="text" rows="6" maxlength="5000" placeholder="${esc(FB_PH.fout)}"></textarea></div>
+        <div class="gh">Screenshots</div><div class="fb-shots" data-k="shots"></div>
+        <p class="gf">Een screenshot maak je door de zijknop en de volumeknop omhoog tegelijk in te drukken. Kijk even of er niets op staat dat je liever niet deelt.</p>
+        <div class="gh">Antwoord krijgen? (mag je leeg laten)</div><div class="group plain fb-box"><input data-k="mail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="Je mailadres"></div>
+        <div class="fb-go"><button type="button" class="btn" data-act="fbsend" data-k="send">${ico('check')}Versturen</button></div>
+        <p class="gf fb-note">Samen met je bericht gaan alleen de versie van de app, het scherm waar je vandaan kwam en het type toestel mee. Geen naam, r-nummer of studiegegevens.</p>
+      </div>
+      <div class="fb-done" data-k="done" hidden><span class="fb-hi ok">${ico('check')}</span><b>Bedankt!</b><p>Je bericht is verstuurd. Daarmee wordt Toledo Mobile weer een stukje beter.</p><a class="btn" href="#meer">Terug naar Meer</a><button type="button" class="fb-again" data-act="fbnew">Nog iets melden</button></div>
+    </div>`;
+    NAVS.feedback = () => ({ back: { label: 'Meer', href: '#meer' }, title: 'Feedback' });
+    FILL.feedback = (el) => {
+      $('[data-k="form"]', el).hidden = fb.done;
+      $('[data-k="done"]', el).hidden = !fb.done;
+      put($('[data-k="kind"]', el), segHtml(FB_KINDS, fb.kind, 'fbkind'));
+      $('[data-k="text"]', el).placeholder = FB_PH[fb.kind];
+      put($('[data-k="shots"]', el), fb.shots.map((u, i) => `<span class="fb-shot"><img src="${u}" alt="Screenshot ${i + 1}"><button type="button" data-act="fbdel" data-i="${i}" aria-label="Verwijder screenshot">${ico('close')}</button></span>`).join('')
+        + (fb.shots.length < 3 ? `<label class="fb-add">${ico('plus')}<span>${fb.shots.length ? 'Nog een' : 'Screenshot toevoegen'}</span><input type="file" accept="image/*" multiple hidden></label>` : ''));
+      const b = $('[data-k="send"]', el);
+      b.disabled = fb.busy;
+      b.innerHTML = fb.busy ? '<span class="spin"></span>Versturen…' : ico('check') + 'Versturen';
+    };
+    // phone screenshots are big: shrink to at most 1600 px and send as JPEG (about 150 to 300 kB)
+    function shrinkImage(file) {
+      return new Promise((res, rej) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(url);
+            res(c.toDataURL('image/jpeg', 0.82));
+          } catch (e) { URL.revokeObjectURL(url); rej(e); }
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+        img.src = url;
+      });
+    }
+    function bindFeedback(el) {
+      el.addEventListener('change', (e) => {
+        const inp = e.target;
+        if (!inp.matches || !inp.matches('.fb-add input')) return;
+        const files = Array.from(inp.files || []).filter((f) => /^image\//.test(f.type) || /\.(heic|jpe?g|png)$/i.test(f.name)).slice(0, 3 - fb.shots.length);
+        inp.value = '';
+        if (!files.length) return;
+        Promise.all(files.map((f) => shrinkImage(f).catch(() => null))).then((list) => {
+          const ok = list.filter(Boolean);
+          if (ok.length < list.length) toast('Een afbeelding kon niet geladen worden');
+          fb.shots = fb.shots.concat(ok).slice(0, 3);
+          if (V.feedback) FILL.feedback(V.feedback.el);
+        });
+      });
+    }
+    function sendFeedback() {
+      const el = V.feedback.el;
+      const text = $('[data-k="text"]', el).value.trim();
+      const mail = $('[data-k="mail"]', el).value.trim();
+      if (!text && !fb.shots.length) { toast('Schrijf eerst kort wat er is'); $('[data-k="text"]', el).focus(); return; }
+      if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('Dat mailadres klopt niet helemaal'); return; }
+      fb.busy = true; FILL.feedback(el);
+      const body = JSON.stringify({
+        k: 'tm4fb', soort: (FB_KINDS.find((x) => x.id === fb.kind) || FB_KINDS[0]).label, tekst: text, mail,
+        versie: VERSION + (CHANNEL === 'beta' ? ' (test)' : ''), scherm: fb.from || 'meer',
+        toestel: `${navigator.userAgent} · ${screen.width}x${screen.height} · ${document.documentElement.classList.contains('dark') ? 'donker' : 'licht'}`,
+        fotos: fb.shots,
+      });
+      const opts = { method: 'POST', body, credentials: 'omit', redirect: 'follow' };
+      const done = () => { fb.busy = false; fb.done = true; fb.shots = []; $('[data-k="text"]', el).value = ''; FILL.feedback(el); W.scrollTo(0, 0); };
+      const fail = () => { fb.busy = false; FILL.feedback(el); sheet({ title: 'Niet verstuurd', msg: 'Je bericht kon niet verstuurd worden. Controleer je internet en probeer opnieuw. Je tekst en screenshots blijven staan.', actions: [{ label: 'Opnieuw proberen', run: sendFeedback }] }); };
+      if (W.__TM_FB__ && !FEEDBACK_URL) { setTimeout(done, 700); return; }
+      fetch(FEEDBACK_URL, opts)
+        .then((r) => r.json()).then((j) => { if (j && j.ok) done(); else fail(); })
+        // the answer can be unreadable for the browser (CORS) while the message did arrive: then send it blind once
+        .catch(() => fetch(FEEDBACK_URL, Object.assign({}, opts, { mode: 'no-cors' })).then(done, fail));
+    }
 
     // ---- Studievoortgang + ISP (from KU Loket, opened from Meer)
     const stMeta = () => {
@@ -724,7 +815,7 @@
       put($('[data-k="body"]', el), h || (S && S.length ? empty('trend', 'Resultaat niet gevonden', 'Dit vak staat niet meer in je studievoortgang.') : stEmpty('studie')));
     };
     const SUBVIEW = { studie: 'meer', isp: 'meer', resultaat: 'meer' };
-    const UNDER = { instellingen: 'meer' }; // opened from Meer, but no study data needed
+    const UNDER = { instellingen: 'meer', feedback: 'meer' }; // opened from Meer, but no study data needed
 
     /* ---------------- view switching ---------------- */
     function view(id) {
@@ -737,6 +828,7 @@
         V[id] = { id, el, dirty: true, y: 0 };
         if (id === 'vakken') bindSearch(el);
         if (id === 'rooster') bindSwipe(el);
+        if (id === 'feedback') bindFeedback(el);
       }
       return V[id];
     }
@@ -767,6 +859,8 @@
       }
       const first = !P.tab;
       const fromMeer = P.tab === 'meer' && (SUBVIEW[id] || UNDER[id]);
+      if (id === 'feedback' && P.tab !== 'feedback') fb.from = P.lastTab || P.tab || '';
+      if (P.tab && P.tab !== 'meer' && P.tab !== 'feedback') P.lastTab = P.tab;
       P.tab = id;
       const v = view(id);
       Object.values(V).forEach((x) => x.el.classList.toggle('on', x === v));
@@ -799,7 +893,7 @@
       const qmap = { courses: 'vakken', menu: 'meer', agenda: 'rooster', examens: 'rooster/examens', vandaag: 'vandaag', vakken: 'vakken', rooster: 'rooster', updates: 'updates', meer: 'meer', studie: 'studie', isp: 'isp' };
       if (qmap[q] && h.split('/')[0] !== qmap[q].split('/')[0]) h = qmap[q];
       const [a, b] = h.split('/');
-      const map = { '': 'vandaag', home: 'vandaag', vandaag: 'vandaag', vakken: 'vakken', courses: 'vakken', rooster: 'rooster', agenda: 'rooster', updates: 'updates', messages: 'updates', meer: 'meer', menu: 'meer', studie: 'studie', isp: 'isp', resultaat: 'resultaat', instellingen: 'instellingen', settings: 'instellingen' };
+      const map = { '': 'vandaag', home: 'vandaag', vandaag: 'vandaag', vakken: 'vakken', courses: 'vakken', rooster: 'rooster', agenda: 'rooster', updates: 'updates', messages: 'updates', meer: 'meer', menu: 'meer', studie: 'studie', isp: 'isp', resultaat: 'resultaat', instellingen: 'instellingen', settings: 'instellingen', feedback: 'feedback' };
       return { tab: map[a] || 'vandaag', sub: b || '' };
     }
     function badges() {
@@ -886,6 +980,10 @@
           ] });
         }, 2600);
       },
+      fbkind: (b) => { fb.kind = b.dataset.id; segSet(V.feedback.el, fb.kind); $('[data-k="text"]', V.feedback.el).placeholder = FB_PH[fb.kind]; },
+      fbdel: (b) => { fb.shots.splice(Number(b.dataset.i) || 0, 1); FILL.feedback(V.feedback.el); },
+      fbsend: () => { if (!fb.busy) sendFeedback(); },
+      fbnew: () => { fb.done = false; FILL.feedback(V.feedback.el); },
       mailpref: (b) => { store.set('mailApp', b.dataset.id); FILL.instellingen(V.instellingen.el); toast(b.dataset.id === 'web' ? 'Mail opent in Safari' : 'Mail opent in de Outlook-app'); },
       loket: () => sheet({ title: 'KU Loket', actions: [
         { label: 'Studietracker', href: 'https://kuleuven.be/kuloket/zr_0184?sap-language=NL' },
@@ -926,7 +1024,7 @@
         if (href.startsWith('#')) { const [x, y] = href.slice(1).split('/'); show(x, y); } else goTo(href);
       }
     }, true);
-    const OWN = /^#(vandaag|vakken|rooster|rooster\/examens|updates|meer|instellingen|studie|isp|resultaat\/[^/]+)$/;
+    const OWN = /^#(vandaag|vakken|rooster|rooster\/examens|updates|meer|instellingen|feedback|studie|isp|resultaat\/[^/]+)$/;
     W.addEventListener('hashchange', () => {
       if (!OWN.test(location.hash)) { history.replaceState(null, '', location.pathname + '#' + P.tab + (P.tab === 'rooster' && P.seg === 'examens' ? '/examens' : P.tab === 'resultaat' ? '/' + encodeURIComponent(P.resKey || '') : '')); return; }
       const r = routeFromUrl(true);
