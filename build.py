@@ -3,7 +3,7 @@
 import re, json, pathlib, os, subprocess
 here = pathlib.Path(__file__).parent
 src = here / 'src'
-VERSION = "4.36.0"
+VERSION = "4.37.0"
 # Two channels: the branch 'beta' is the test channel (only Jeremy's iPhone points there), 'main' is for everyone.
 # The built file points its update links at the branch it was built on. Only on main (or TM_CHANNEL=main) does it
 # build for everyone; anything else builds for the test channel. Release to everyone with: sh release.sh
@@ -15,6 +15,9 @@ assert CHANNEL in ('main', 'beta'), CHANNEL
 # What's new, in plain language for students (no technical terms). Add a line for every version you publish:
 # the app shows these in the update screen and once more right after updating.
 NEWS = {
+    "4.37.0": [
+        "Nieuw in Meer: Hulp. Uitleg over hoe de app werkt, zoals een studieplek reserveren of printen, en hulp bij KU Leuven-IT: wifi op de campus instellen in één tik, KU Leuven Authenticator op een nieuwe gsm, wachtwoord vergeten, je mail en gratis Office. Met één tik bel of WhatsApp je het ICTS Servicepunt.",
+    ],
     "4.36.0": [
         "Sport opent nu meteen in de app, zonder eerst naar de site van KU Leuven Sport te springen. Bij Velden zie je welke uren nog vrij zijn en welke bezet, met de prijs voor studenten.",
     ],
@@ -223,7 +226,7 @@ import base64
 css = css.replace('__MANROPE__', 'data:font/woff2;base64,' + base64.b64encode((src / 'fonts' / 'manrope-latin.woff2').read_bytes()).decode())
 # the "Wat is er nieuw" after an update only needs the last versions (older ones stay here for reference)
 APP_NEWS = dict(sorted(NEWS.items(), key=lambda kv: tuple(int(x) for x in kv[0].split('.')), reverse=True)[:15])
-app = ''.join((src / f).read_text() for f in ['core.js', 'study.js', 'portal.js', 'ultra.js', 'loket.js', 'attest.js', 'kurt.js', 'print.js', 'alma.js', 'sport.js', 'main.js'])
+app = ''.join((src / f).read_text() for f in ['core.js', 'study.js', 'help.js', 'portal.js', 'ultra.js', 'loket.js', 'attest.js', 'kurt.js', 'print.js', 'alma.js', 'sport.js', 'main.js'])
 app = app.replace('__VERSION__', VERSION).replace('__NEWS__', json.dumps(APP_NEWS, ensure_ascii=False)).replace('__BRANCH__', CHANNEL)
 
 classic = (src / 'classic-v3.js').read_text()

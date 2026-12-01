@@ -669,7 +669,7 @@
         { n: 'Alma', i: 'food', c: '#d9534f', href: 'https://www.alma.be/nl/restaurants' + (store.get('alma:sync') ? '?s=' + encodeURIComponent(JSON.stringify(store.get('alma:sync'))) : '') + '#/?th=' + THEME },
         { n: 'Sport', i: 'sport', c: '#2fb36b', href: '#sport' },
         { n: 'Attesten', i: 'cert', c: '#8e5bd6', href: `${LOKET}?tm=attest&ma=${store.get('mailApp') === 'web' ? 'web' : 'app'}&th=${THEME}` },
-        { n: 'Hulp', i: 'help', c: '#8a96a3', href: L['HELP-LEUVEN-STUDENT'] || 'https://associatie.kuleuven.be/toledo/nl/help_KULeuven_campus_Leuven_student' },
+        { n: 'Hulp', i: 'help', c: '#8a96a3', href: '#hulp' },
         { n: 'Instellingen', i: 'sliders', c: '#5d6b73', href: '#instellingen', badge: P.upd ? 1 : 0 },
       ];
       h += `<div class="apps">${APPS.map(app).join('')}</div>`;
@@ -688,9 +688,53 @@
       if (P.upd) h += `<div class="group" style="margin-top:12px">${row({ act: 'update', iconHtml: ic('refresh', '#34c759'), title: 'Update naar versie ' + P.upd.v, sub: 'Tik om te installeren' })}</div>`;
       h += `<div class="gh">Weergave</div>${segHtml([{ id: 'auto', label: 'Automatisch' }, { id: 'light', label: 'Licht' }, { id: 'dark', label: 'Donker' }], THEME, 'theme')}<p class="gf" style="margin-top:-6px">Automatisch volgt de instelling van je iPhone.</p>`;
       h += `<div class="gh">Mail openen in</div>${segHtml([{ id: 'app', label: 'Outlook-app' }, { id: 'web', label: 'Safari' }], mailApp ? 'app' : 'web', 'mailpref')}<p class="gf" style="margin-top:-6px">In de Outlook-app blijf je aangemeld met je KU Leuven-account.</p>`;
-      h += `<div class="gh">App</div><div class="group">${row({ act: 'reload', iconHtml: ic('refresh', '#8e8e93'), title: 'Alles vernieuwen', chevron: false })}${row({ act: 'classic', iconHtml: ic('swap', '#8e8e93'), title: 'Klassieke Toledo', sub: 'De gewone website, zonder app-weergave' })}${row({ href: L['HELP-LEUVEN-STUDENT'] || 'https://associatie.kuleuven.be/toledo/nl/help_KULeuven_campus_Leuven_student', iconHtml: ic('help', '#8e8e93'), title: 'Hulp bij Toledo' })}</div>`;
+      h += `<div class="gh">App</div><div class="group">${row({ act: 'reload', iconHtml: ic('refresh', '#8e8e93'), title: 'Alles vernieuwen', chevron: false })}${row({ act: 'classic', iconHtml: ic('swap', '#8e8e93'), title: 'Klassieke Toledo', sub: 'De gewone website, zonder app-weergave' })}${row({ href: '#hulp', iconHtml: ic('help', '#8e8e93'), title: 'Hulp en uitleg', sub: 'Hoe de app werkt, wifi, Authenticator en meer' })}</div>`;
       h += `<p class="foot">Toledo Mobile ${VERSION}${CHANNEL === 'beta' ? ' (testversie)' : ''}<br>Gebruikt je eigen Toledo-sessie.</p><p class="legal">Gemaakt met behulp van AI door Jeremy Verschueren. Toledo Mobile is een onafhankelijk project en is niet verbonden aan, goedgekeurd door of geassocieerd met KU Leuven. Toledo Mobile telt anoniem hoeveel mensen het gebruiken, zonder persoonsgegevens of studiegegevens. Je studiegegevens blijven op je eigen toestel en gaan nooit naar de maker. Gebruik op eigen risico.</p>`;
       put($('[data-k="body"]', el), h);
+    };
+
+    // ---- Hulp (an "app" in Meer): how Toledo Mobile works + KU Leuven IT help (topics in src/help.js)
+    const hpCtx = () => {
+      const L = linkMap();
+      return { rn: store.get('p:rn') || '', go: {
+        studieplek: 'https://kurt3.ghum.kuleuven.be/' + (store.get('p:grps') ? '?tmgs=' + encodeURIComponent(store.get('p:grps')) : ''),
+        printen: 'https://print.kuleuven.be/', groepen: groupsHref(),
+        alma: 'https://www.alma.be/nl/restaurants' + (store.get('alma:sync') ? '?s=' + encodeURIComponent(JSON.stringify(store.get('alma:sync'))) : '') + '#/?th=' + THEME,
+        sport: '#sport',
+        attesten: `${LOKET}?tm=attest&ma=${store.get('mailApp') === 'web' ? 'web' : 'app'}&th=${THEME}`,
+        toledoHelp: L['HELP-LEUVEN-STUDENT'] || 'https://associatie.kuleuven.be/toledo/nl/help_KULeuven_campus_Leuven_student',
+      } };
+    };
+    const hpFold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/<[^>]+>/g, ' ');
+    const hpRow = (t) => row({ href: '#hulpt/' + t.id, iconHtml: `<span class="ic" style="--c:${t.c}">${ico(t.i)}</span>`, title: t.t, sub: t.s });
+    BUILD.hulp = () => `<div class="lt"><h1>Hulp</h1><p class="lt-sub">Hoe de app werkt en hulp bij KU Leuven-IT</p></div><label class="search">${ico('search')}<input type="search" placeholder="Waarmee kunnen we helpen?" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Zoek in Hulp"><button type="button" class="clr" data-act="hpclr" hidden aria-label="Wis">✕</button></label><div data-k="body"></div>`;
+    NAVS.hulp = () => ({ back: { label: 'Meer', href: '#meer' }, title: 'Hulp' });
+    FILL.hulp = (el) => {
+      const T = helpTopics(hpCtx());
+      const q = hpFold(P.hpq).trim();
+      if (q) {
+        const words = q.split(/\s+/);
+        const hit = T.filter((t) => { const hay = hpFold([t.t, t.s, t.kw, t.body()].join(' ')); return words.every((w) => hay.includes(w)); });
+        put($('[data-k="body"]', el), hit.length ? `<div class="group">${hit.map(hpRow).join('')}</div>` : empty('search', 'Niets gevonden', 'Probeer een ander woord, of vraag het aan het ICTS Servicepunt.', `<p style="margin-top:14px"><a class="btn" href="#hulpt/contact">ICTS Servicepunt</a></p>`));
+        return;
+      }
+      const quick = [['wifi', 'Wifi instellen'], ['authenticator', 'Authenticator'], ['studieplek', 'Studieplek reserveren'], ['printen', 'Printen']];
+      const byId = (id) => T.find((t) => t.id === id);
+      const o = ictsOpen();
+      let h = `<div class="hp-quick">${quick.map(([id, label]) => { const t = byId(id); return `<a class="hp-q" href="#hulpt/${id}" style="--c:${t.c}"><span class="ai">${ico(t.i)}</span><b>${esc(label)}</b></a>`; }).join('')}</div>`;
+      h += `<div class="gh">Toledo Mobile gebruiken</div><div class="group">${T.filter((t) => t.sec === 'app').map(hpRow).join('')}</div>`;
+      h += `<div class="gh">KU Leuven-IT</div><div class="group">${T.filter((t) => t.sec === 'it').map(hpRow).join('')}</div>`;
+      h += `<div class="group plain hp-call"><div class="hp-call-t"><span class="ai" style="--c:#2fb36b">${ico('phone')}</span><span class="main"><b>Kom je er niet uit?</b><span>Het ICTS Servicepunt helpt je verder.</span></span></div><p class="hp-open${o.open ? ' on' : ''}"><i></i>${esc(o.txt)}</p><div class="hp-btns two"><a class="btn hp-b1" href="tel:${HP_ICTS.tel}">${ico('phone')}<span>Bellen</span></a><a class="hp-b2" href="${HP_ICTS.wa}">${ico('bubble')}<span>WhatsApp</span></a></div></div>`;
+      h += `<p class="gf hp-foot">De IT-uitleg volgt de handleidingen van ICTS KU Leuven. Toledo Mobile is een onafhankelijk project, niet van KU Leuven.</p>`;
+      put($('[data-k="body"]', el), h);
+    };
+    BUILD.hulpt = () => '<div data-k="body"></div>';
+    const hpTopic = () => helpTopics(hpCtx()).find((t) => t.id === P.hpKey);
+    NAVS.hulpt = () => { const t = hpTopic(); return { back: { label: 'Hulp', href: '#hulp' }, title: t ? t.t : 'Hulp' }; };
+    FILL.hulpt = (el) => {
+      const t = hpTopic();
+      if (!t) { put($('[data-k="body"]', el), empty('help', 'Niet gevonden', 'Deze uitleg bestaat niet (meer).', '<p style="margin-top:14px"><a class="btn" href="#hulp">Naar Hulp</a></p>')); return; }
+      put($('[data-k="body"]', el), `<div class="hp-hero" style="--c:${t.c}"><span class="ai">${ico(t.i)}</span><h1>${esc(t.t)}</h1><p>${esc(t.s)}</p></div><div class="hp-body">${t.body()}</div>`);
     };
 
     // ---- Feedback en verbeteringen (opened from the bar at the bottom of Meer)
@@ -821,7 +865,7 @@
     NAVS.sport = () => SPORT.nav();
     FILL.sport = () => SPORT.fill();
 
-    const UNDER = { instellingen: 'meer', feedback: 'meer', sport: 'meer' }; // opened from Meer, but no study data needed
+    const UNDER = { instellingen: 'meer', feedback: 'meer', sport: 'meer', hulp: 'meer', hulpt: 'meer' }; // opened from Meer, but no study data needed
 
     /* ---------------- view switching ---------------- */
     function view(id) {
@@ -835,6 +879,7 @@
         if (id === 'vakken') bindSearch(el);
         if (id === 'rooster') bindSwipe(el);
         if (id === 'feedback') bindFeedback(el);
+        if (id === 'hulp') bindHelpSearch(el);
       }
       return V[id];
     }
@@ -863,6 +908,11 @@
         P.resKey = k;
         if (!k) id = 'studie';
       }
+      if (id === 'hulpt') {
+        if (sub && sub !== P.hpKey && V.hulpt) V.hulpt.y = 0;
+        if (sub) P.hpKey = sub;
+        if (!P.hpKey) id = 'hulp';
+      }
       const first = !P.tab;
       const fromMeer = P.tab === 'meer' && (SUBVIEW[id] || UNDER[id]);
       if (id === 'feedback' && P.tab !== 'feedback') fb.from = P.lastTab || P.tab || '';
@@ -889,6 +939,7 @@
       watchTitle(v.el);
       let hash = '#' + id + (id === 'rooster' && P.seg === 'examens' ? '/examens' : '');
       if (id === 'resultaat') hash = '#resultaat/' + encodeURIComponent(P.resKey);
+      if (id === 'hulpt') hash = '#hulpt/' + P.hpKey;
       if (location.hash !== hash || location.search) history.replaceState(null, '', location.pathname + hash);
       if (id === 'updates') setTimeout(() => { if (P.tab === 'updates') { P.seen = Date.now(); store.set('p:seen', P.seen); badges(); } }, 1200);
     }
@@ -899,7 +950,7 @@
       const qmap = { courses: 'vakken', menu: 'meer', agenda: 'rooster', examens: 'rooster/examens', vandaag: 'vandaag', vakken: 'vakken', rooster: 'rooster', updates: 'updates', meer: 'meer', studie: 'studie', isp: 'isp', sport: 'sport' };
       if (qmap[q] && h.split('/')[0] !== qmap[q].split('/')[0]) h = qmap[q];
       const [a, b] = h.split('/');
-      const map = { '': 'vandaag', home: 'vandaag', vandaag: 'vandaag', vakken: 'vakken', courses: 'vakken', rooster: 'rooster', agenda: 'rooster', updates: 'updates', messages: 'updates', meer: 'meer', menu: 'meer', studie: 'studie', isp: 'isp', resultaat: 'resultaat', instellingen: 'instellingen', settings: 'instellingen', feedback: 'feedback', sport: 'sport' };
+      const map = { '': 'vandaag', home: 'vandaag', vandaag: 'vandaag', vakken: 'vakken', courses: 'vakken', rooster: 'rooster', agenda: 'rooster', updates: 'updates', messages: 'updates', meer: 'meer', menu: 'meer', studie: 'studie', isp: 'isp', resultaat: 'resultaat', instellingen: 'instellingen', settings: 'instellingen', feedback: 'feedback', sport: 'sport', hulp: 'hulp', help: 'hulp', hulpt: 'hulpt' };
       return { tab: map[a] || 'vandaag', sub: b || '' };
     }
     function badges() {
@@ -911,6 +962,11 @@
     function bindSearch(el) {
       const inp = $('input', el), clr = $('.clr', el);
       inp.addEventListener('input', () => { P.search = inp.value; clr.hidden = !inp.value; FILL.vakken(el); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    }
+    function bindHelpSearch(el) {
+      const inp = $('input', el), clr = $('.clr', el);
+      inp.addEventListener('input', () => { P.hpq = inp.value; clr.hidden = !inp.value; FILL.hulp(el); });
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
     }
     function bindSwipe(el) {
@@ -990,6 +1046,15 @@
       fbdel: (b) => { fb.shots.splice(Number(b.dataset.i) || 0, 1); FILL.feedback(V.feedback.el); },
       fbsend: () => { if (!fb.busy) sendFeedback(); },
       fbnew: () => { fb.done = false; FILL.feedback(V.feedback.el); },
+      hpclr: () => { const el = V.hulp.el, inp = $('input', el); inp.value = ''; P.hpq = ''; $('.clr', el).hidden = true; FILL.hulp(el); inp.focus(); },
+      hpcopy: (b) => {
+        const v = b.dataset.v || '';
+        const ok = () => { toast('Gekopieerd: ' + v); b.textContent = 'Gekopieerd'; setTimeout(() => { b.textContent = 'Kopieer'; }, 2000); };
+        const old = () => { const ta = document.createElement('textarea'); ta.value = v; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, v.length); let r = false; try { r = document.execCommand('copy'); } catch (_) {} ta.remove(); if (r) ok(); else toast('Kopiëren lukte niet'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok, old); else old();
+      },
+      // the wifi profile: Safari asks "Allow?", then it waits under Settings. Not through goTo: the page stays.
+      hpwifi: () => { toast('Kies Sta toe, en open daarna Instellingen'); setTimeout(() => { location.href = HP_WIFI; }, 250); },
       mailpref: (b) => { store.set('mailApp', b.dataset.id); FILL.instellingen(V.instellingen.el); toast(b.dataset.id === 'web' ? 'Mail opent in Safari' : 'Mail opent in de Outlook-app'); },
       loket: () => sheet({ title: 'KU Loket', actions: [
         { label: 'Studietracker', href: 'https://kuleuven.be/kuloket/zr_0184?sap-language=NL' },
@@ -1031,9 +1096,9 @@
         if (href.startsWith('#')) { const [x, y] = href.slice(1).split('/'); show(x, y); } else goTo(href);
       }
     }, true);
-    const OWN = /^#(vandaag|vakken|rooster|rooster\/examens|updates|meer|instellingen|feedback|sport|studie|isp|resultaat\/[^/]+)$/;
+    const OWN = /^#(vandaag|vakken|rooster|rooster\/examens|updates|meer|instellingen|feedback|sport|hulp|hulpt\/[a-z]+|studie|isp|resultaat\/[^/]+)$/;
     W.addEventListener('hashchange', () => {
-      if (!OWN.test(location.hash)) { history.replaceState(null, '', location.pathname + '#' + P.tab + (P.tab === 'rooster' && P.seg === 'examens' ? '/examens' : P.tab === 'resultaat' ? '/' + encodeURIComponent(P.resKey || '') : '')); return; }
+      if (!OWN.test(location.hash)) { history.replaceState(null, '', location.pathname + '#' + P.tab + (P.tab === 'rooster' && P.seg === 'examens' ? '/examens' : P.tab === 'resultaat' ? '/' + encodeURIComponent(P.resKey || '') : P.tab === 'hulpt' ? '/' + P.hpKey : '')); return; }
       const r = routeFromUrl(true);
       if (r.tab !== P.tab || r.sub) show(r.tab, r.sub);
     });
