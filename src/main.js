@@ -18,10 +18,12 @@
     // Alma's restaurant pages become the Alma app; the rest of alma.be (news, catering…) stays as it is
     mode = TOP && PHONE && params.get('tm') !== 'orig' && /^\/(nl|en)\/restaurants(\/[a-z0-9-]+)?\/?$/.test(PATH) ? 'alma' : 'none';
   } else if (SITE === 'sport') {
-    // KU Leuven Sport: the start address (or ?tm=app from Meer) becomes the Sport app; booking, paying and signing
-    // in happen on the site's own pages, which stay untouched for that visit (sportOrig)
-    if (params.get('tm') === 'orig') ss.set('tm4-classic-sport', String(Date.now()));
-    mode = TOP && PHONE && (params.get('tm') === 'app' || (PATH === '/' && !classicOn('sport') && !ss.get('tm4-sport-login'))) ? 'sport' : 'none';
+    // KU Leuven Sport stays its own site (booking, paying); Sport in the app is a screen of the portal.
+    // In a hidden frame of that screen (?tm=sbridge, kept through the sign-in round trip) it reads your sportkaart.
+    const br = Number(ss.get('tm4-sbridge')) || 0;
+    if (!TOP && (params.get('tm') === 'sbridge' || Date.now() - br < 60e3)) mode = 'sbridge';
+    else if (TOP && params.get('tm') === 'app') { mode = 'redirect'; target = PORTAL + '?tm=sport'; } // old Meer link (4.34)
+    else mode = 'none';
   } else if (SITE === 'journey') mode = TOP && PHONE ? 'cover' : 'none'; // Toledo's link service, on its way to the course
   else if (SITE === 'loket') {
     if (!TOP && params.get('tm') === 'bridge') mode = 'bridge';
@@ -87,8 +89,8 @@
   if (mode === 'kurt') { whenRoot(kurtApp); return; }
   if (mode === 'krbridge') { kurtBridge(); return; }
   if (mode === 'alma') { whenRoot(almaApp); return; }
-  if (mode === 'sport') { whenRoot(sportApp); return; }
-  if (SITE === 'sport') { if (TOP) sportLoginWatch(); return; }
+  if (mode === 'sbridge') { sportBridge(); return; }
+  if (SITE === 'sport') return;
   if (mode === 'print') {
     // signed out, the server sends a small page that forwards to the KU Leuven login: let it (or send it on ourselves)
     if (document.querySelector('form[action*="idp.kuleuven.be"]') || /Shibboleth Authentication/i.test(document.title || '')) return;
