@@ -1,11 +1,7 @@
 {
- "version": "4.37.0",
- "built": 1796127183744,
+ "version": "4.37.1",
+ "built": 1796127271536,
  "builds": [
-  {
-   "v": "4.33.0",
-   "built": 1795647445058
-  },
   {
    "v": "4.33.1",
    "built": 1795647686072
@@ -33,9 +29,16 @@
   {
    "v": "4.37.0",
    "built": 1796127183744
+  },
+  {
+   "v": "4.37.1",
+   "built": 1796127271536
   }
  ],
  "news": {
+  "4.37.1": [
+   "Hulp: duidelijkere knoppen."
+  ],
   "4.37.0": [
    "Nieuw in Meer: Hulp. Uitleg over hoe de app werkt, zoals een studieplek reserveren of printen, en hulp bij KU Leuven-IT: wifi op de campus instellen in één tik, KU Leuven Authenticator op een nieuwe gsm, wachtwoord vergeten, je mail en gratis Office. Met één tik bel of WhatsApp je het ICTS Servicepunt."
   ],
@@ -73,9 +76,6 @@
   ],
   "4.30.0": [
    "Studieplek: nieuwe knop Vind mijn stoel bij je reservatie. Je krijgt de route naar de bibliotheek, de juiste zaal en je plaats op de plattegrond."
-  ],
-  "4.29.3": [
-   "Attesten: de app zegt nu dat het tot een 5-tal minuten kan duren voor je attest in je mailbox staat."
   ]
  }
 }

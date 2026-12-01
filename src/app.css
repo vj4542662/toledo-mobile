@@ -1311,7 +1311,7 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .hp-btns.two{flex-direction:row}
 .tm4 .hp-btns.two > *{flex:1}
 .tm4 .hp-b1,.tm4 .hp-b2{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;box-sizing:border-box;border:0;text-decoration:none;font:inherit;font-size:16px;font-weight:700}
-.tm4 .hp-b2{border-radius:16px;background:var(--tint);color:var(--accent)}
+.tm4 .hp-b2{border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--accent)}
 .tm4 .hp-b1 .i,.tm4 .hp-b2 .i{width:20px;height:20px;stroke-width:2.1}
 .tm4 .hp-b2:active,.tm4 .hp-b2.pressed{background:var(--fill2)}
 .tm4.dark .hp-b1{color:#0e1519}

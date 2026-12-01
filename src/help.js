@@ -160,7 +160,7 @@
           ]) },
       { id: 'authenticator', sec: 'it', t: 'KU Leuven Authenticator', s: 'Aanmelden, nieuwe gsm of gsm kwijt', i: 'shield', c: '#1f6f8b', kw: 'authenticator mfa aanmelden inloggen login tweestaps gsm telefoon nieuw kwijt verloren gestolen pincode resetcode itsme eid',
         body: () => hpP('Bij het aanmelden bij KU Leuven bevestig je met de app <b>KU Leuven Authenticator</b>. Dat is verplicht voor alle studenten en beschermt je account, zoals een bank-app.')
-          + hpBtns([{ label: 'KU Leuven Authenticator downloaden', href: HP_APPSTORE.auth, icon: 'shield' }, { label: 'Toestel registreren', href: 'https://account.kuleuven.be/multiFactorRegistration', icon: 'phone' }])
+          + hpBtns([{ label: 'Authenticator downloaden', href: HP_APPSTORE.auth, icon: 'shield' }, { label: 'Toestel registreren', href: 'https://account.kuleuven.be/multiFactorRegistration', icon: 'phone' }])
           + hpH('Nieuwe gsm')
           + hpSteps(['Installeer KU Leuven Authenticator op je nieuwe gsm.', 'Voeg je nieuwe gsm toe via <b>Mijn toestellen</b>, terwijl je oude gsm nog werkt.', 'Pas daarna wis je je oude gsm.'])
           + hpBtns([{ label: 'Mijn toestellen', href: 'https://account.kuleuven.be/mfa', icon: 'phone', second: true }])
