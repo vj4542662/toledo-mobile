@@ -1,6 +1,6 @@
 {
- "version": "4.35.0",
- "built": 1796061599227,
+ "version": "4.35.1",
+ "built": 1796117275780,
  "builds": [
   {
    "v": "4.25.2",
@@ -13,9 +13,16 @@
   {
    "v": "4.35.0",
    "built": 1796061599227
+  },
+  {
+   "v": "4.35.1",
+   "built": 1796117275780
   }
  ],
  "news": {
+  "4.35.1": [
+   "Nieuw onderaan Meer: Feedback en verbeteringen. Loopt er iets mis of heb je een idee? Schrijf het kort, voeg eventueel een screenshot toe en verstuur. Je naam of r-nummer gaan niet mee."
+  ],
   "4.35.0": [
    "Quizzen en opdrachten in een vak openen nu in de app: deadline, punten, pogingen, of je al ingeleverd hebt en de instructies met bestanden. Met één knop start je de quiz in Blackboard, en de vakpagina loopt niet meer vast.",
    "Weblectures die in een tekst van een vak staan, speel je nu af met één tik. Een vak dat nog niet opengezet is, zegt dat ook gewoon.",
@@ -56,9 +63,6 @@
   ],
   "4.29.0": [
    "Nieuw in Meer: Attesten. Vraag je inschrijvingsbewijs, transcript of een ander attest aan met één tik; KU Loket mailt het meteen naar je studentenmail."
-  ],
-  "4.28.6": [
-   "Studieplek heeft een nieuw, duidelijker icoon."
   ]
  }
 }
