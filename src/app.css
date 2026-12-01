@@ -1227,7 +1227,7 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .sp-star.on{color:#c28a14}
 .tm4 .sp-star.on .i{fill:#e0a92b;stroke:#e0a92b}
 .tm4 .sp-note{margin-top:8px;font-size:13px;line-height:18px;color:var(--sub)}
-.tm4 .sp-seg ~ .al-days .al-day{flex-basis:56px}
+.tm4 .sp-days .al-day{flex-basis:56px}
 .tm4 .sp-none a{color:var(--accent);font-weight:700}
 
 /* rows that open something on tap: Safari on iPhone only sends the tap to an element that looks clickable,
@@ -1281,3 +1281,5 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .fb-again{display:block;width:100%;margin-top:6px;padding:12px;border:0;background:none;color:var(--accent);font:inherit;font-size:15px;font-weight:700}
 .tm4.dark .fb-go .btn,.tm4.dark .fb-done .btn{color:#0e1519}
 @media (prefers-color-scheme:dark){.tm4:not(.light) .fb-go .btn,.tm4:not(.light) .fb-done .btn{color:#0e1519}}
+.tm4 .sp-login a.btn{margin-top:8px}
+.tm4 .sp-retry{margin-top:4px;padding:6px 0;color:var(--accent);font-size:14.5px;font-weight:700}

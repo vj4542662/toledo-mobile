@@ -667,7 +667,7 @@
         { n: 'Mijn ISP', i: 'idcard', c: '#00a79d', href: '#isp' },
         { n: 'LIMO', i: 'library', c: '#6e7f95', href: L.LIMO || 'https://limo.libis.be/index.html' },
         { n: 'Alma', i: 'food', c: '#d9534f', href: 'https://www.alma.be/nl/restaurants' + (store.get('alma:sync') ? '?s=' + encodeURIComponent(JSON.stringify(store.get('alma:sync'))) : '') + '#/?th=' + THEME },
-        { n: 'Sport', i: 'sport', c: '#2fb36b', href: 'https://usc.kuleuven.cloud/?tm=app#/?th=' + THEME },
+        { n: 'Sport', i: 'sport', c: '#2fb36b', href: '#sport' },
         { n: 'Attesten', i: 'cert', c: '#8e5bd6', href: `${LOKET}?tm=attest&ma=${store.get('mailApp') === 'web' ? 'web' : 'app'}&th=${THEME}` },
         { n: 'Hulp', i: 'help', c: '#8a96a3', href: L['HELP-LEUVEN-STUDENT'] || 'https://associatie.kuleuven.be/toledo/nl/help_KULeuven_campus_Leuven_student' },
         { n: 'Instellingen', i: 'sliders', c: '#5d6b73', href: '#instellingen', badge: P.upd ? 1 : 0 },
@@ -815,7 +815,13 @@
       put($('[data-k="body"]', el), h || (S && S.length ? empty('trend', 'Resultaat niet gevonden', 'Dit vak staat niet meer in je studievoortgang.') : stEmpty('studie')));
     };
     const SUBVIEW = { studie: 'meer', isp: 'meer', resultaat: 'meer' };
-    const UNDER = { instellingen: 'meer', feedback: 'meer' }; // opened from Meer, but no study data needed
+    // ---- Sport (Meer > Sport): KU Leuven Sport's schedule, fields and your sportkaart, see sport.js
+    const SPORT = sportScreen({ el: () => V.sport && $('[data-k="body"]', V.sport.el), on: () => P.tab === 'sport' });
+    BUILD.sport = () => '<div data-k="body"></div>';
+    NAVS.sport = () => SPORT.nav();
+    FILL.sport = () => SPORT.fill();
+
+    const UNDER = { instellingen: 'meer', feedback: 'meer', sport: 'meer' }; // opened from Meer, but no study data needed
 
     /* ---------------- view switching ---------------- */
     function view(id) {
@@ -890,10 +896,10 @@
       // links from the course pages say where to go in ?tm= (the site's own app can rewrite #..., not ?...)
       const q = ignoreQuery ? '' : new URLSearchParams(location.search).get('tm') || '';
       let h = location.hash.replace(/^#\/?/, '').split('&')[0];
-      const qmap = { courses: 'vakken', menu: 'meer', agenda: 'rooster', examens: 'rooster/examens', vandaag: 'vandaag', vakken: 'vakken', rooster: 'rooster', updates: 'updates', meer: 'meer', studie: 'studie', isp: 'isp' };
+      const qmap = { courses: 'vakken', menu: 'meer', agenda: 'rooster', examens: 'rooster/examens', vandaag: 'vandaag', vakken: 'vakken', rooster: 'rooster', updates: 'updates', meer: 'meer', studie: 'studie', isp: 'isp', sport: 'sport' };
       if (qmap[q] && h.split('/')[0] !== qmap[q].split('/')[0]) h = qmap[q];
       const [a, b] = h.split('/');
-      const map = { '': 'vandaag', home: 'vandaag', vandaag: 'vandaag', vakken: 'vakken', courses: 'vakken', rooster: 'rooster', agenda: 'rooster', updates: 'updates', messages: 'updates', meer: 'meer', menu: 'meer', studie: 'studie', isp: 'isp', resultaat: 'resultaat', instellingen: 'instellingen', settings: 'instellingen', feedback: 'feedback' };
+      const map = { '': 'vandaag', home: 'vandaag', vandaag: 'vandaag', vakken: 'vakken', courses: 'vakken', rooster: 'rooster', agenda: 'rooster', updates: 'updates', messages: 'updates', meer: 'meer', menu: 'meer', studie: 'studie', isp: 'isp', resultaat: 'resultaat', instellingen: 'instellingen', settings: 'instellingen', feedback: 'feedback', sport: 'sport' };
       return { tab: map[a] || 'vandaag', sub: b || '' };
     }
     function badges() {
@@ -1004,6 +1010,7 @@
       classic: () => sheet({ title: 'Klassieke Toledo openen?', msg: 'Je kan altijd terug naar de app via de knop onderaan.', actions: [{ label: 'Open klassieke Toledo', run: () => { ss.set('tm4-classic', '1'); history.replaceState(null, '', location.pathname + '#/home'); location.reload(); } }] }),
     };
 
+    Object.assign(ACTS, SPORT.acts);
     W.addEventListener('click', (e) => {
       if (!e.target || !e.target.closest) return;
       const tab = e.target.closest('#tm-tabs a');
@@ -1024,7 +1031,7 @@
         if (href.startsWith('#')) { const [x, y] = href.slice(1).split('/'); show(x, y); } else goTo(href);
       }
     }, true);
-    const OWN = /^#(vandaag|vakken|rooster|rooster\/examens|updates|meer|instellingen|feedback|studie|isp|resultaat\/[^/]+)$/;
+    const OWN = /^#(vandaag|vakken|rooster|rooster\/examens|updates|meer|instellingen|feedback|sport|studie|isp|resultaat\/[^/]+)$/;
     W.addEventListener('hashchange', () => {
       if (!OWN.test(location.hash)) { history.replaceState(null, '', location.pathname + '#' + P.tab + (P.tab === 'rooster' && P.seg === 'examens' ? '/examens' : P.tab === 'resultaat' ? '/' + encodeURIComponent(P.resKey || '') : '')); return; }
       const r = routeFromUrl(true);
@@ -1197,13 +1204,14 @@
     // Toledo itself, and KU Loket (same site, so its cookies go along) for the timetable
     pullRefresh(() => {
       if (SUBVIEW[P.tab]) return refreshAgenda(true, true, true);
+      if (P.tab === 'sport') { SPORT.refresh(); return new Promise((r) => setTimeout(r, 900)); }
       refreshKurt(true);
       return Promise.all([loadAll(true), refreshAgenda(true, false, true)]);
     });
     keepAlive('portal', [[PORTAL_ORIGIN + '/portal/api/user'], [LOKET_ORIGIN + '/sap/bc/ui2/start_up', 'no-cors']]);
     const wake = () => {
       if (document.visibilityState !== 'visible') return;
-      dirty(P.tab);
+      if (P.tab === 'sport') SPORT.wake(); else dirty(P.tab);
       if (Date.now() - P.loadedAt > 120e3) loadAll(false);
       refreshAgenda(false);
     };

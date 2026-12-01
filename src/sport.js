@@ -1,467 +1,376 @@
-  /* ================================================================== Sport (KU Leuven Sport, usc.kuleuven.cloud) */
-  // The site is an Angular app on top of Delcom's API (backbone-web-api…delcom.nl, CORS open for this site).
-  // The weekly schedule is public; your sportkaart, subscriptions and bookings need the KU Leuven sign-in,
-  // which the site keeps in localStorage (delcom_auth). The app shows three tabs: Sessies (with stars for your
-  // own sports), Velden (padel, tennis… free hours) and Mijn (sportkaart and bookings). Booking and paying
-  // happen on the site itself: the app jumps straight to the right day there.
+  /* ================================================================== Sport (KU Leuven Sport) */
+  // KU Leuven Sport (usc.kuleuven.cloud) is an Angular app on top of Delcom's API. That API answers every site
+  // (CORS *), and the schedule and the free hours of the fields are public, so Sport is a screen inside the app
+  // itself (Meer > Sport): no jump to another site that boots its own app and sends you to its login.
+  // Your sportkaart and bookings need the site's own sign-in: a hidden frame on usc.kuleuven.cloud (sportBridge)
+  // reads them there and only sends the result back. Booking and paying happen on the site itself.
   const SPORT_API = 'https://backbone-web-api.production.leuven.delcom.nl';
-  const SPORT_APP = 'https://usc.kuleuven.cloud/?tm=app';
-  // fields you can rent (tag ids of the site's "Velden"); the names come from the site, these are fallbacks
+  const SPORT_SITE = 'https://usc.kuleuven.cloud';
   const SPORT_FIELDS = [
-    { k: 'padel', n: 'Padel', re: /^padel/i },
+    { k: 'padel', n: 'Padel', re: /^padel$/i },
     { k: 'tennis', n: 'Tennis (outdoor)', re: /^tennis/i },
     { k: 'tafeltennis', n: 'Tafeltennis', re: /^tafeltennis/i },
     { k: 'beachin', n: 'Beachvolleybal (indoor)', re: /^beachvolley.*indoor/i },
     { k: 'beachout', n: 'Beachvolleybal (outdoor)', re: /^beachvolley.*outdoor/i },
     { k: 'basket', n: 'Basketbal (outdoor)', re: /^basketbal/i },
   ];
-  // the original site for one visit (booking, paying, signing in): the app stays out of the way for 30 minutes
-  const sportUrl = (path) => 'https://usc.kuleuven.cloud' + path;
-  const sportOrig = (path) => { ss.set('tm4-classic-sport', String(Date.now())); return sportUrl(path); };
+  const sportNl = (p) => { const t = ((p && p.translations) || []).find((x) => x.language === 'nl'); return (t && t.description) || (p && p.description) || ''; };
 
-  // on the site's own pages after "Inloggen" from the app: as soon as you're signed in, back to the app
-  function sportLoginWatch() {
-    const t0 = Number(ss.get('tm4-sport-login')) || 0;
-    if (!t0 || Date.now() - t0 > 10 * 60e3) return;
-    const iv = setInterval(() => {
-      if (Date.now() - t0 > 10 * 60e3) { clearInterval(iv); return; }
-      let a = null;
-      try { a = JSON.parse(localStorage.getItem('delcom_auth') || 'null'); } catch (_) {}
-      if (a && a.isLoggedIn && a.tokenResponse && a.tokenResponse.accessToken && !/^\/pages\/login/.test(location.pathname)) {
-        clearInterval(iv);
-        ss.del('tm4-sport-login');
-        ss.del('tm4-classic-sport');
-        location.replace(SPORT_APP + '#/mijn');
+  // "Badminton voor personeel (alle niveaus)" -> sport "Badminton", level "alle niveaus", staff only
+  function sportName(full) {
+    let s = String(full || '').trim();
+    let lvl = '';
+    const m = /\s*\(([^()]*)\)\s*$/.exec(s);
+    if (m) { lvl = m[1].trim(); s = s.slice(0, m.index).trim(); }
+    const staff = /\bvoor personeel\b|\bfor staff\b/i.test(s);
+    s = s.replace(/\s*\b(voor personeel|for staff)\b\s*/i, ' ').replace(/\s{2,}/g, ' ').trim();
+    return { name: s, lvl, staff };
+  }
+  function sportSlim(b, memberId) {
+    const lp = b.linkedProduct || {};
+    const np = sportName(sportNl(lp) || lp.description);
+    const mine = memberId ? (b.participations || []).find((p) => p.memberId === memberId) : null;
+    return {
+      id: b.id, s: Date.parse(b.startDate), e: Date.parse(b.endDate), n: np.name, lvl: np.lvl, staff: np.staff,
+      room: (b.product && b.product.description) || '',
+      free: b.availableParticipantCount, max: b.maxParticipants,
+      walk: !!(lp.noReservationAllowed || (b.product && b.product.noReservationAllowed)),
+      course: !!(b.courseId || b.course || lp.isCourse),
+      mine: mine ? 1 : 0,
+    };
+  }
+  const sportLocal = (t) => `${ymd(t)}T${hhmm(t)}`;
+  const sportSchedUrl = () => `/bookings/schedule-bookings?startDateMin=${encodeURIComponent(sportLocal(Date.now() - 2 * 3600e3))}&startDateMax=${ymd(addDays(sod(Date.now()), 14))}&showCourses=true&showBookingsFull=true`;
+
+  /* ---------- hidden frame on usc.kuleuven.cloud: your sportkaart and sessions, read with the site's own sign-in */
+  function sportBridge() {
+    ss.set('tm4-sbridge', String(Date.now()));
+    const say = (m) => { try { W.parent.postMessage(Object.assign({ tm4: 'sport' }, m), PORTAL_ORIGIN); } catch (_) {} };
+    const t0 = Date.now();
+    let sent = false;
+    const read = () => { try { return JSON.parse(localStorage.getItem('delcom_auth') || 'null'); } catch (_) { return null; } };
+    const fresh = (a) => {
+      const tr = a && a.isLoggedIn && a.tokenResponse;
+      if (!tr || !tr.accessToken) return null;
+      const exp = ((tr.issuedAt || 0) + (tr.expiresIn || 0)) * 1000;
+      return !exp || Date.now() < exp - 30e3 ? tr.accessToken : null;
+    };
+    const go = (a, tok) => {
+      sent = true;
+      const m = a.member || {};
+      const h = { Accept: 'application/json', Authorization: 'Bearer ' + tok };
+      const get = (p) => fetch(SPORT_API + p, { headers: h }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
+      Promise.all([
+        get(`/subscribers?s=${encodeURIComponent(JSON.stringify({ memberId: m.id }))}&join=subscription&join=subscription.translations`).catch(() => null),
+        get(sportSchedUrl()).catch(() => null),
+      ]).then(([subs, sched]) => {
+        const now = Date.now();
+        const list = subs ? ((subs.data || subs) || []).map((s) => {
+          const sub = s.subscription || {};
+          const until = Date.parse(s.endDate || s.dateEnd || s.validUntil || s.expirationDate || sub.endDate || '') || 0;
+          const start = Date.parse(s.startDate || s.dateStart || '') || 0;
+          return { n: sportNl(sub) || sub.description || 'Abonnement', until, start, off: !!(s.isCancelled || s.cancelled || s.cancelledAt) };
+        }).filter((s) => !s.off && (!s.until || s.until > now)) : null;
+        const mine = sched ? ((sched.data || sched) || []).map((b) => sportSlim(b, m.id)).filter((x) => x.mine) : null;
+        say({ ok: true, me: { id: m.id, fn: m.firstName || '', ln: m.lastName || '', group: m.group || '', card: m.cardNumber || '' }, subs: list, mine });
+      });
+    };
+    const tick = () => {
+      if (sent) return;
+      const a = read();
+      const tok = fresh(a);
+      if (tok && !/^\/(pages\/login|oidc)/.test(location.pathname)) { go(a, tok); return; }
+      // signed out: the site's own "KU Leuven Authenticator" button (no password: with a KU Leuven session it comes straight back)
+      if (/^\/pages\/login/.test(location.pathname) && Date.now() - (Number(ss.get('tm4-sbridge-click')) || 0) > 90e3) {
+        const b = document.querySelector('[data-test-id="oidc-login-button"]');
+        if (b) { ss.set('tm4-sbridge-click', String(Date.now())); b.click(); return; }
       }
-    }, 400);
+      if (Date.now() - t0 > 25e3) { sent = true; say({ ok: false }); return; }
+      setTimeout(tick, 400);
+    };
+    setTimeout(tick, 300);
   }
 
-  function sportApp() {
-    takeover('Sport', [SPORT_API]);
-    buildShell([
-      { id: 'vandaag', label: 'Vandaag', icon: 'house', href: PORTAL + '?tm=vandaag' },
-      { id: 'vakken', label: 'Vakken', icon: 'book', href: PORTAL + '?tm=vakken' },
-      { id: 'rooster', label: 'Agenda', icon: 'calendar', href: PORTAL + '?tm=rooster' },
-      { id: 'updates', label: 'Updates', icon: 'bell', href: PORTAL + '?tm=updates' },
-      { id: 'meer', label: 'Meer', icon: 'grid', href: PORTAL + '?tm=meer' },
-    ], 'meer');
-    const main = $('#tm-main');
-    const sec = document.createElement('section');
-    sec.className = 'view on';
-    sec.setAttribute('data-tm4', '');
-    main.appendChild(sec);
-
-    /* ---------- sign-in (kept by the site itself) */
-    const auth = () => {
-      try {
-        const a = JSON.parse(localStorage.getItem('delcom_auth') || 'null');
-        if (!a || !a.isLoggedIn || !a.tokenResponse || !a.tokenResponse.accessToken) return null;
-        const tr = a.tokenResponse;
-        const exp = ((tr.issuedAt || 0) + (tr.expiresIn || 0)) * 1000;
-        return { tok: tr.accessToken, exp, fresh: !exp || Date.now() < exp - 20e3, m: a.member || {} };
-      } catch (_) { return null; }
+  /* ---------- the Sport screen inside the app (Meer > Sport) */
+  function sportScreen({ el, on }) {
+    const SP = {
+      tab: ss.get('tm4-sport-tab') || 'sessies',
+      pick: false,
+      day: ss.get('tm4-sport-day') || '',
+      sess: null, sessErr: false, sessTs: 0,
+      fields: null, fieldErr: false, fres: {},
+      mine: null, // undefined loading, {ok:false}, {ok:true,...}
+      mineTs: 0,
     };
-    const me = () => { const a = auth(); return a && a.m && a.m.id ? a : null; };
-    const isStaff = () => { const a = me(); return !!a && /personeel|staff|employee/i.test(String(a.m.group || '')); };
-    const login = () => {
-      ss.set('tm4-sport-login', String(Date.now()));
-      location.href = sportOrig('/pages/login');
-    };
-    function api(path, { authed } = {}) {
-      const a = auth();
-      const h = { Accept: 'application/json' };
-      if (a && (a.fresh || authed)) h.Authorization = 'Bearer ' + a.tok;
-      return fetch(SPORT_API + path, { headers: h, credentials: 'omit' }).then((r) => {
-        if (r.status === 401 || r.status === 403) { const e = new Error('auth'); e.auth = true; throw e; }
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      });
-    }
-
-    /* ---------- settings */
+    if (!['sessies', 'velden', 'mijn'].includes(SP.tab)) SP.tab = 'sessies';
+    const today = () => ymd(Date.now());
+    if (!SP.day || SP.day < today()) SP.day = today();
     const favs = () => store.get('sport:fav') || [];
     const setFavs = (v) => store.set('sport:fav', v);
     const FLT = Object.assign({ mine: true, free: false }, store.get('sport:flt') || {});
     const saveFlt = () => store.set('sport:flt', FLT);
-    const today = () => ymd(Date.now());
-    let DAY = ss.get('tm4-sport-day') || '';
-    if (!DAY || DAY < today()) DAY = today();
-    const setDay = (d) => { DAY = d; ss.set('tm4-sport-day', d); };
     const DS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
     const nextDays = (n) => Array.from({ length: n }, (_, i) => ymd(addDays(sod(Date.now()), i)));
-    const dayChip = (d) => { const x = new Date(fromYmd(d)); return `<button type="button" class="al-day${d === DAY ? ' on' : ''}" data-act="sday" data-d="${d}"><span>${d === today() ? 'vandaag' : DS[x.getDay()]}</span><b>${x.getDate()}</b></button>`; };
-    const local = (t) => `${ymd(t)}T${hhmm(t)}`;
+    const dayChip = (d) => { const x = new Date(fromYmd(d)); return `<button type="button" class="al-day${d === SP.day ? ' on' : ''}" data-act="spday" data-d="${d}"><span>${d === today() ? 'vandaag' : DS[x.getDay()]}</span><b>${x.getDate()}</b></button>`; };
+    const get = (p) => fetch(SPORT_API + p, { credentials: 'omit', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
+    const staff = () => !!(SP.mine && SP.mine.ok && /personeel|staff|employee/i.test(SP.mine.me.group));
+    const site = (p) => SPORT_SITE + p;
+    const errCard = (t) => `<div class="card ko-empty">${ico('warn')}<span>${esc(t || 'Kon niet laden. Trek omlaag om opnieuw te proberen.')}</span></div>`;
+    const draw = () => { if (on()) { put(el(), html()); fixDays(); } };
+    const fixDays = () => { const d = el() && el().querySelector('.al-day.on'); if (d && d.offsetLeft > d.parentNode.clientWidth - 70) d.parentNode.scrollLeft = d.offsetLeft - 16; };
 
-    /* ---------- sessions: the public weekly schedule, 14 days at once */
-    const nlOf = (p) => { const t = ((p && p.translations) || []).find((x) => x.language === 'nl'); return (t && t.description) || (p && p.description) || ''; };
-    // "Badminton voor personeel (alle niveaus)" -> sport "Badminton", level "alle niveaus", staff only
-    function nameParts(full) {
-      let s = String(full || '').trim();
-      let lvl = '';
-      const m = /\s*\(([^()]*)\)\s*$/.exec(s);
-      if (m) { lvl = m[1].trim(); s = s.slice(0, m.index).trim(); }
-      const staff = /\bvoor personeel\b|\bfor staff\b/i.test(s);
-      s = s.replace(/\s*\b(voor personeel|for staff)\b\s*/i, ' ').replace(/\s{2,}/g, ' ').trim();
-      return { full: String(full || '').trim(), name: s, lvl, staff };
+    /* ---------- data: sessions (public schedule, two weeks) */
+    function loadSessions(force) {
+      if (!force && SP.sess && Date.now() - SP.sessTs < 10 * 60e3) return;
+      const kept = store.get('sport:s2');
+      if (!SP.sess && kept && kept.v) { SP.sess = kept.v; SP.sessTs = kept.ts; if (Date.now() - kept.ts < 10 * 60e3 && !force) return; }
+      if (SP.sessBusy) return;
+      SP.sessBusy = true;
+      get(sportSchedUrl()).then((j) => {
+        const v = ((j && j.data) || j || []).map((b) => sportSlim(b)).filter((x) => x.s && x.n).sort((a, b) => a.s - b.s || a.n.localeCompare(b.n));
+        SP.sess = v; SP.sessTs = Date.now(); SP.sessErr = false;
+        store.set('sport:s2', { ts: SP.sessTs, v });
+      }, () => { SP.sessErr = true; }).then(() => { SP.sessBusy = false; draw(); });
     }
-    function slim(b) {
-      const lp = b.linkedProduct || {};
-      const np = nameParts(nlOf(lp) || lp.description);
-      const mine = (b.participations || []).find((p) => !p.memberId || (me() && p.memberId === me().m.id));
-      return {
-        id: b.id, s: Date.parse(b.startDate), e: Date.parse(b.endDate),
-        n: np.name, lvl: np.lvl, staff: np.staff, full: np.full,
-        room: (b.product && b.product.description) || '',
-        free: b.availableParticipantCount, max: b.maxParticipants,
-        walk: !!(lp.noReservationAllowed || (b.product && b.product.noReservationAllowed)),
-        course: !!(b.courseId || b.course || lp.isCourse),
-        price: lp.price || 0,
-        mine: mine ? (mine.id || true) : null,
-      };
+    /* ---------- data: fields (public too): free hour = a slot on a court without a booking */
+    function loadFieldTags() {
+      if (SP.fields) return Promise.resolve(SP.fields);
+      const kept = store.get('sport:ft2');
+      if (kept && Date.now() - kept.ts < 7 * 864e5) { SP.fields = kept.v; return Promise.resolve(SP.fields); }
+      return get('/public/tags?filter=activeState%7C%7C$eq%7C%7C1').then((j) => {
+        const tags = (j && j.data) || j || [];
+        const v = SPORT_FIELDS.map((f) => { const t = tags.find((x) => f.re.test((x.description_nl || x.description_en || '').trim())); return t ? { k: f.k, n: t.description_nl || f.n, tag: t.id } : null; }).filter(Boolean);
+        store.set('sport:ft2', { ts: Date.now(), v });
+        SP.fields = v;
+        return v;
+      });
     }
-    const MEM = {};
-    function loadSchedule(force) {
-      const key = 'sport:s';
-      const kept = store.get(key);
-      const signed = !!(auth() && auth().fresh);
-      if (!force && MEM.s && Date.now() - MEM.s.ts < 10 * 60e3) return MEM.s.p;
-      if (!force && kept && Date.now() - kept.ts < 10 * 60e3 && kept.signed === signed) { MEM.s = { ts: kept.ts, p: Promise.resolve(kept.v) }; return MEM.s.p; }
-      const from = local(Date.now() - 2 * 3600e3);
-      const to = ymd(addDays(sod(Date.now()), 14));
-      const q = `/bookings/schedule-bookings?startDateMin=${encodeURIComponent(from)}&startDateMax=${to}&showCourses=true&showBookingsFull=true`;
-      const p = api(q).catch((e) => { if (e.auth) return fetch(SPORT_API + q, { credentials: 'omit' }).then((r) => r.json()); throw e; })
-        .then((j) => {
-          const v = ((j && j.data) || j || []).map(slim).filter((x) => x.s && x.n).sort((a, b) => a.s - b.s || a.n.localeCompare(b.n));
-          store.set(key, { ts: Date.now(), signed, v });
-          return v;
+    const PRICE = {};
+    function loadField(f, d) {
+      const key = f.k + '|' + d;
+      const r = SP.fres[key];
+      if (r && (r.busy || Date.now() - r.ts < 5 * 60e3)) return;
+      SP.fres[key] = Object.assign({}, r || {}, { busy: true, ts: Date.now() });
+      const from = new Date(fromYmd(d)).toISOString(), to = new Date(fromYmd(d) + 864e5 - 1).toISOString();
+      get('/tags/query/availableActivityTagsAndProductIds?tagIds=' + f.tag).then((j) => {
+        const ids = ((j && j.productIdsByTagId && j.productIdsByTagId[f.tag]) || []).map(Number);
+        if (!ids.length) return [];
+        const q = JSON.stringify({ activityProductIds: { $in: ids }, startDate: { $gte: d + 'T00:00:00' }, endDate: { $lte: d + 'T23:59:59' } });
+        return get('/products/bookable-slots?s=' + encodeURIComponent(q)).then((sj) => {
+          const slots = ((sj && sj.data) || []).filter((x) => x.startDate);
+          if (!slots.length) return [];
+          const courts = [...new Set(slots.map((x) => x.bookableProductId))];
+          const linked = [...new Set(slots.map((x) => x.linkedProductId))].filter((x) => !(x in PRICE));
+          const bq = JSON.stringify({ productId: { $in: courts }, startDate: { $gte: from }, endDate: { $lte: to } });
+          return Promise.all([
+            get('/bookings?s=' + encodeURIComponent(bq)).then((b) => (b && b.data) || []),
+            linked.length ? get('/products?s=' + encodeURIComponent(JSON.stringify({ id: { $in: linked } }))).then((p) => ((p && p.data) || []).forEach((x) => { PRICE[x.id] = x.category1Price != null ? x.category1Price : x.price; })).catch(() => {}) : null,
+          ]).then(([books]) => {
+            const busy = (x) => books.some((b) => b.productId === x.bookableProductId && b.status !== 2 && Date.parse(b.startDate) < Date.parse(x.endDate) && Date.parse(b.endDate) > Date.parse(x.startDate));
+            const by = {};
+            slots.forEach((x) => {
+              const s = Date.parse(x.startDate);
+              const o = by[s] || (by[s] = { s, e: Date.parse(x.endDate) + 60e3, n: 0, price: PRICE[x.linkedProductId] });
+              if (x.isAvailable !== false && !busy(x)) o.n++;
+            });
+            return Object.values(by).sort((a, b) => a.s - b.s);
+          });
         });
-      MEM.s = { ts: Date.now(), p };
-      p.catch(() => { delete MEM.s; });
-      return p;
+      }).then((v) => { SP.fres[key] = { ts: Date.now(), v }; }, () => { SP.fres[key] = { ts: Date.now() - 4 * 60e3, err: true }; }).then(draw);
     }
-    const peekSchedule = () => { const k = store.get('sport:s'); return k ? k.v : null; };
-    const showStaff = () => isStaff();
-    const visible = (x) => (showStaff() || !x.staff) && x.e > Date.now();
-    const durTxt = (x) => { const m = Math.round((x.e - x.s) / 60e3); return m >= 120 && m % 60 === 0 ? m / 60 + ' u' : m > 90 && m % 30 === 0 ? (m / 60).toString().replace('.', ',') + ' u' : m + ' min'; };
+    /* ---------- data: your sportkaart and sessions, via the hidden frame */
+    let frame = null;
+    function loadMine(force) {
+      if (frame || (!force && SP.mine && SP.mine.ok && Date.now() - SP.mineTs < 5 * 60e3)) return;
+      if (!force && SP.mine && !SP.mine.ok && Date.now() - SP.mineTs < 60e3) return;
+      SP.mine = undefined;
+      const f = document.createElement('iframe');
+      f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.setAttribute('data-tm4', '');
+      f.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+      let timer = 0;
+      const done = (v) => {
+        clearTimeout(timer); W.removeEventListener('message', onMsg); f.remove(); frame = null;
+        SP.mine = v; SP.mineTs = Date.now();
+        if (v.ok) { store.set('sport:me', { ts: Date.now(), me: v.me, subs: v.subs }); if (v.mine) SP.myIds = v.mine.map((x) => x.id); }
+        draw();
+      };
+      const onMsg = (e) => { if (e.origin !== SPORT_SITE || !e.data || e.data.tm4 !== 'sport') return; done(e.data.ok ? e.data : { ok: false }); };
+      W.addEventListener('message', onMsg);
+      timer = setTimeout(() => done({ ok: false }), 22e3);
+      f.src = SPORT_SITE + '/?tm=sbridge';
+      frame = f;
+      document.body.appendChild(f);
+    }
+    const mineIds = () => (SP.mine && SP.mine.ok && SP.mine.mine ? SP.mine.mine.map((x) => x.id) : SP.myIds || []);
+
+    /* ---------- pieces */
+    const durTxt = (x) => { const m = Math.round((x.e - x.s) / 60e3); return m >= 120 && m % 60 === 0 ? m / 60 + ' u' : m > 90 && m % 30 === 0 ? String(m / 60).replace('.', ',') + ' u' : m + ' min'; };
     function pill(x) {
-      if (x.mine) return `<span class="sp-pl in">${ico('check')}Ingeschreven</span>`;
+      if (x.mine || mineIds().includes(x.id)) return `<span class="sp-pl in">${ico('check')}Ingeschreven</span>`;
       if (x.walk) return '<span class="sp-pl walk">Vrije inloop</span>';
       if (x.free == null) return '';
       if (x.free <= 0) return '<span class="sp-pl full">Vol</span>';
       return `<span class="sp-pl ${x.free <= 3 ? 'few' : 'ok'}">${x.free} vrij</span>`;
     }
-    const sessRow = (x, withDay) => `<button type="button" class="sp-row" data-act="ssess" data-id="${x.id}"><span class="sp-tm"><b>${hhmm(x.s)}</b><small>${withDay ? esc(DS[new Date(x.s).getDay()] + ' ' + new Date(x.s).getDate()) : durTxt(x)}</small></span><span class="sp-mn"><b>${esc(x.n)}${x.course ? '<i class="sp-tag">cursus</i>' : ''}</b><span>${esc([x.lvl && !/^alle niveaus$/i.test(x.lvl) ? x.lvl : '', x.room].filter(Boolean).join(' · '))}</span></span>${pill(x)}</button>`;
+    const sessRow = (x, withDay) => `<button type="button" class="sp-row" data-act="spsess" data-id="${x.id}"><span class="sp-tm"><b>${hhmm(x.s)}</b><small>${withDay ? esc(DS[new Date(x.s).getDay()] + ' ' + new Date(x.s).getDate()) : durTxt(x)}</small></span><span class="sp-mn"><b>${esc(x.n)}${x.course ? '<i class="sp-tag">cursus</i>' : ''}</b><span>${esc([x.lvl && !/^alle niveaus$/i.test(x.lvl) ? x.lvl : '', x.room].filter(Boolean).join(' · '))}</span></span>${pill(x)}</button>`;
+    const head = () => `<div class="lt"><h1>Sport</h1><p class="lt-sub">KU Leuven Sport · Sportcampus Arenberg</p></div><div class="sp-seg">${segHtml([{ id: 'sessies', label: 'Sessies' }, { id: 'velden', label: 'Velden' }, { id: 'mijn', label: 'Mijn' }], SP.tab, 'sptab')}</div>`;
+    const visible = (x) => (staff() || !x.staff) && x.e > Date.now();
 
-    /* ---------- router: #/ sessies, #/velden, #/mijn, #/sporten (stars) */
-    {
-      const r = /^#\/[a-z]*/.test(location.hash) ? location.hash.replace(/[?&]th=(light|dark|auto)\b/, '').replace(/\?$/, '') : '#/';
-      try { history.replaceState(null, '', SPORT_APP + (r || '#/')); } catch (_) {}
-    }
-    const route = () => (location.hash.replace(/^#\/?/, '').split(/[?/]/)[0] || 'sessies');
-    let depth = 0, token = 0;
-    const nav = (hash, replace) => { if (replace) { location.replace(SPORT_APP + hash); return; } depth++; location.hash = hash; };
-    const back = () => { if (depth > 0) { depth--; history.back(); } else location.replace(SPORT_APP + '#/'); };
-    const TABS = [{ id: 'sessies', label: 'Sessies' }, { id: 'velden', label: 'Velden' }, { id: 'mijn', label: 'Mijn' }];
-    const head = (tab) => `<div class="lt"><h1>Sport</h1><p class="lt-sub">Sportcampus Arenberg</p></div><div class="sp-seg">${segHtml(TABS, tab, 'stab')}</div>`;
-    const redraw = () => { const my = ++token; draw(my, true); };
-    const draw = (my, keep) => {
-      const r = route();
-      if (r === 'sporten') viewPick(my);
-      else if (r === 'velden') viewFields(my, keep);
-      else if (r === 'mijn') viewMine(my, keep);
-      else viewSessions(my, keep);
-    };
-    const show = (anim) => {
-      const my = ++token;
-      sec.classList.remove('push', 'pop');
-      if (anim) { void sec.offsetWidth; sec.classList.add(anim); }
-      W.scrollTo(0, 0);
-      draw(my);
-    };
-    let lastLen = history.length;
-    W.addEventListener('hashchange', () => {
-      const tabSwitch = ['sessies', 'velden', 'mijn'].includes(route()) && sec.querySelector('.sp-seg');
-      if (tabSwitch) { const my = ++token; W.scrollTo(0, 0); draw(my); } else show(history.length > lastLen ? 'push' : 'pop');
-      lastLen = history.length;
-    });
-    const navMeer = () => setNav({ title: 'Sport', back: { label: 'Meer', href: PORTAL + '?tm=meer', act: 'smeer' } });
-    const errCard = (t) => `<div class="card ko-empty">${ico('warn')}<span>${esc(t || 'Kon niet laden. Trek omlaag om opnieuw te proberen.')}</span></div>`;
-
-    /* ---------- Sessies */
-    let SESS = [];
-    function viewSessions(my, keep) {
-      document.title = 'Sport';
-      navMeer();
+    function htmlSessions() {
       const fs = favs();
       const mineMode = FLT.mine && fs.length > 0;
-      const render = (list, err) => {
-        if (my !== token) return;
-        sec.classList.remove('al-busy');
-        if (list) SESS = list;
-        let h = head('sessies');
-        if (!mineMode) h += `<div class="al-days">${nextDays(14).map(dayChip).join('')}</div>`;
-        h += `<div class="chips al-flt sp-flt">`
-          + (fs.length ? `<button type="button" class="chip${mineMode ? ' on' : ''}" data-act="smine">${ico('star')}Mijn sporten</button><button type="button" class="chip${mineMode ? '' : ' on'}" data-act="sall">Alles</button>` : '')
-          + `<button type="button" class="chip${FLT.free ? ' on' : ''}" data-act="sfree">${FLT.free ? ico('check') : ''}Alleen met plaats</button>`
-          + `<a class="chip al-all" href="#/sporten">${ico(fs.length ? 'star' : 'plus')}${fs.length ? 'Sporten kiezen' : 'Kies je sporten'}</a></div>`;
-        if (!list) h += err ? errCard() : skGroup(6);
-        else {
-          const ok = (x) => visible(x) && (!FLT.free || x.walk || x.mine || (x.free || 0) > 0);
-          if (mineMode) {
-            // your sports over the coming two weeks, per day
-            const l = list.filter((x) => ok(x) && fs.includes(x.n));
-            const byDay = {};
-            l.forEach((x) => { (byDay[ymd(x.s)] = byDay[ymd(x.s)] || []).push(x); });
-            const ds = Object.keys(byDay).sort();
-            if (!ds.length) h += `<div class="card ko-empty">${ico('sport')}<span>Geen sessies van jouw sporten in de komende twee weken${FLT.free ? ' met nog plaats' : ''}.</span></div>`;
-            ds.forEach((d) => {
-              const t = fromYmd(d);
-              h += `<div class="gh">${esc(cap(relDay(t)))}${dayDiff(t, Date.now()) > 1 ? '' : ' · ' + esc(dShort(t))}</div><div class="group sp-g">${byDay[d].map((x) => sessRow(x)).join('')}</div>`;
-            });
-          } else {
-            const l = list.filter((x) => ok(x) && ymd(x.s) === DAY);
-            if (!l.length) h += `<div class="card ko-empty">${ico('sport')}<span>${DAY === today() ? 'Vandaag geen sessies meer' : 'Geen sessies op deze dag'}${FLT.free ? ' met nog plaats' : ''}.</span></div>`;
-            else h += `<div class="group sp-g">${l.map((x) => sessRow(x)).join('')}</div>`;
-          }
-        }
-        h += `<p class="foot al-foot">Inschrijven doe je op de site van KU Leuven Sport.<br><a href="${esc(sportUrl('/bookings/activities'))}" data-act="sorig" data-p="/bookings/activities">Open KU Leuven Sport</a></p>`;
-        put(sec, h);
-        watchTitle(sec);
-        const on = sec.querySelector('.al-day.on');
-        if (on && on.offsetLeft > sec.clientWidth - 80) on.parentNode.scrollLeft = on.offsetLeft - 16;
-      };
-      const cached = peekSchedule();
-      if (cached || !keep) render(cached);
-      else sec.classList.add('al-busy');
-      loadSchedule().then((l) => render(l), () => { if (!cached) render(null, true); });
+      let h = head();
+      if (!mineMode) h += `<div class="al-days sp-days">${nextDays(14).map(dayChip).join('')}</div>`;
+      h += '<div class="chips al-flt sp-flt">'
+        + (fs.length ? `<button type="button" class="chip${mineMode ? ' on' : ''}" data-act="spmine">${ico('star')}Mijn sporten</button><button type="button" class="chip${mineMode ? '' : ' on'}" data-act="spall">Alles</button>` : '')
+        + `<button type="button" class="chip${FLT.free ? ' on' : ''}" data-act="spfree">${FLT.free ? ico('check') : ''}Met plaats</button>`
+        + `<button type="button" class="chip al-all" data-act="sppick">${ico(fs.length ? 'star' : 'plus')}${fs.length ? 'Sporten' : 'Kies je sporten'}</button></div>`;
+      const list = SP.sess;
+      if (!list) return h + (SP.sessErr ? errCard() : skGroup(6));
+      const ok = (x) => visible(x) && (!FLT.free || x.walk || (x.free || 0) > 0);
+      if (mineMode) {
+        const l = list.filter((x) => ok(x) && fs.includes(x.n));
+        const byDay = {};
+        l.forEach((x) => { (byDay[ymd(x.s)] = byDay[ymd(x.s)] || []).push(x); });
+        const ds = Object.keys(byDay).sort();
+        if (!ds.length) h += `<div class="card ko-empty">${ico('sport')}<span>Geen sessies van jouw sporten in de komende twee weken${FLT.free ? ' met nog plaats' : ''}.</span></div>`;
+        ds.forEach((d) => { const t = fromYmd(d); h += `<div class="gh">${esc(cap(relDay(t)))}${dayDiff(t, Date.now()) > 1 ? '' : ' · ' + esc(dShort(t))}</div><div class="group sp-g">${byDay[d].map((x) => sessRow(x)).join('')}</div>`; });
+      } else {
+        const l = list.filter((x) => ok(x) && ymd(x.s) === SP.day);
+        h += l.length ? `<div class="group sp-g">${l.map((x) => sessRow(x)).join('')}</div>` : `<div class="card ko-empty">${ico('sport')}<span>${SP.day === today() ? 'Vandaag geen sessies meer' : 'Geen sessies op deze dag'}${FLT.free ? ' met nog plaats' : ''}.</span></div>`;
+      }
+      return h + `<p class="foot al-foot">Tik op een sessie om in te schrijven.</p>`;
     }
+    function htmlPick() {
+      const fs = favs();
+      let h = `<div class="lt"><h1>Mijn sporten</h1><p class="lt-sub">Zet een ster bij wat je doet. Onder Mijn sporten zie je dan alleen die sessies, de komende twee weken.</p></div>`;
+      if (!SP.sess) return h + (SP.sessErr ? errCard() : skGroup(8));
+      const names = {};
+      SP.sess.filter((x) => staff() || !x.staff).forEach((x) => { const n = names[x.n] || (names[x.n] = { n: x.n, c: 0, walk: true }); n.c++; if (!x.walk) n.walk = false; });
+      fs.forEach((n) => { if (!names[n]) names[n] = { n, c: 0, walk: false }; });
+      const all = Object.values(names).sort((a, b) => a.n.localeCompare(b.n, 'nl'));
+      const rowOf = (s) => `<div class="row al-row"><button type="button" class="al-open" data-act="spstar" data-s="${esc(s.n)}"><span class="main"><span class="t">${esc(s.n)}</span><span class="s">${s.c ? `${s.c} ${s.c === 1 ? 'sessie' : 'sessies'} in 2 weken${s.walk ? ' · vrije inloop' : ''}` : 'Nu geen sessies'}</span></span></button><button type="button" class="al-star${fs.includes(s.n) ? ' on' : ''}" data-act="spstar" data-s="${esc(s.n)}" aria-label="${fs.includes(s.n) ? 'Ster weghalen' : 'Ster geven'}">${ico('star')}</button></div>`;
+      const letters = {};
+      all.forEach((s) => { const l = fold(s.n[0] || '#').toUpperCase(); (letters[l] = letters[l] || []).push(s); });
+      Object.keys(letters).sort().forEach((l) => { h += `<div class="gh">${esc(l)}</div><div class="group">${letters[l].map(rowOf).join('')}</div>`; });
+      return `<div class="al-pick">${h}<div class="al-done"><button type="button" class="btn" data-act="spdone">${fs.length ? `Klaar (${fs.length})` : 'Klaar'}</button></div></div>`;
+    }
+    const eur = (v) => (v == null ? '' : '€ ' + (Math.round(v * 100) % 100 ? v.toFixed(2).replace('.', ',') : String(Math.round(v))));
+    function htmlFields() {
+      let h = head() + `<div class="al-days sp-days">${nextDays(14).map(dayChip).join('')}</div>`;
+      if (!SP.fields) return h + (SP.fieldErr ? errCard() : skGroup(4));
+      if (!SP.fields.length) return h + errCard('Geen velden gevonden.');
+      SP.fields.forEach((f) => {
+        const r = SP.fres[f.k + '|' + SP.day];
+        const link = `<a href="${esc(site('/bookings/rent?tags=' + f.tag))}">Bekijk op de site</a>`;
+        let body, meta = '';
+        if (!r || (!r.v && !r.err)) body = '<div class="sp-slots"><span class="sk" style="width:62%;display:block;height:31px"></span></div>';
+        else if (r.err) body = `<p class="sp-none">Kon niet laden. ${link}</p>`;
+        else {
+          const l = r.v.filter((x) => x.e > Date.now());
+          const any = l.some((x) => x.n > 0);
+          body = !l.length ? '<p class="sp-none">Geen uren op deze dag.</p>'
+            : `<div class="sp-slots">${l.map((x) => `<button type="button" class="sp-slot${x.n ? '' : ' x'}" data-act="spslot" data-k="${f.k}" data-t="${x.s}"${x.n ? '' : ' aria-label="Bezet"'}>${hhmm(x.s)}</button>`).join('')}</div>${any ? '' : '<p class="sp-none">Alles is bezet op deze dag.</p>'}`;
+          const one = r.v[0];
+          if (one) meta = [Math.round((one.e - one.s) / 60e3) + ' min', one.price ? eur(one.price) : ''].filter(Boolean).join(' · ');
+        }
+        h += `<div class="card sp-field"><div class="sp-fh"><b>${esc(f.n)}</b><span>${esc(meta)}</span></div>${body}</div>`;
+      });
+      return h + `<p class="foot al-foot">Doorgestreepte uren zijn bezet. Prijs voor studenten en personeel.<br>Een veld huur en betaal je op de site van KU Leuven Sport.</p>`;
+    }
+    function htmlMine() {
+      let h = head();
+      const m = SP.mine;
+      const kept = store.get('sport:me');
+      if (m === undefined && !kept) h += `<div class="gh">Sportkaart en abonnementen</div>${skGroup(2)}`;
+      else if (m && !m.ok && !kept) h += `<div class="card sp-login">${ico('lock')}<b>Log in bij KU Leuven Sport</b><span>Je sportkaart en inschrijvingen staan op de site van KU Leuven Sport. Log daar één keer in met je KU Leuven-account en kom dan terug.</span><a class="btn" href="${esc(site('/'))}">Open KU Leuven Sport</a><button type="button" class="sp-retry" data-act="spretry">Opnieuw proberen</button></div>`;
+      else {
+        const v = m && m.ok ? m : kept;
+        const me = v.me || {};
+        h += `<div class="group plain sp-me"><div class="prof"><span class="avatar">${esc(initials((me.fn + ' ' + me.ln).trim() || 'KU L'))}</span><span class="main"><span class="t">${esc((me.fn + ' ' + me.ln).trim())}</span><span class="s">${esc([me.group, m === undefined ? 'bijwerken…' : m && !m.ok ? 'niet bijgewerkt' : ''].filter(Boolean).join(' · '))}</span></span></div></div>`;
+        h += '<div class="gh">Sportkaart en abonnementen</div>';
+        if (!v.subs) h += errCard('Kon je sportkaart niet lezen.');
+        else if (!v.subs.length) h += `<div class="card sp-card none"><span class="sp-ci">${ico('idcard')}</span><span><b>Geen sportkaart</b><small>Met een sportkaart (€ 37 per jaar voor studenten) schrijf je je gratis in voor de wekelijkse sessies.</small></span></div>`;
+        else h += v.subs.map((s) => `<div class="card sp-card"><span class="sp-ci">${ico('check')}</span><span><b>${esc(s.n)}</b><small>${esc(s.until ? 'Geldig tot ' + dLong(s.until) + (new Date(s.until).getFullYear() !== new Date().getFullYear() ? ' ' + new Date(s.until).getFullYear() : '') : 'Actief')}</small></span></div>`).join('');
+        const mine = m && m.ok && m.mine ? m.mine.filter((x) => x.e > Date.now()) : null;
+        if (mine) h += `<div class="gh">Ingeschreven</div>${mine.length ? `<div class="group sp-g">${mine.map((x) => sessRow(x, true)).join('')}</div>` : `<div class="card ko-empty">${ico('calendar')}<span>Je bent voor geen sessies ingeschreven de komende twee weken.</span></div>`}`;
+      }
+      const ic = (i, c) => `<span class="ic" style="--c:${c}">${ico(i)}</span>`;
+      h += `<div class="gh">Op de site van KU Leuven Sport</div><div class="group">`
+        + row({ href: site('/upcoming/bookings'), iconHtml: ic('calendar', '#2fb36b'), title: 'Al mijn reservaties', sub: 'Sessies en velden, ook uitschrijven', external: true })
+        + row({ href: site('/memberships'), iconHtml: ic('idcard', '#1f6f8b'), title: 'Mijn sportkaart en abonnementen', external: true })
+        + row({ href: site('/shop/items?type=subscription'), iconHtml: ic('plus', '#e8893a'), title: 'Sportkaart of fitness kopen', sub: 'Sportkaart studenten € 37 per jaar', external: true })
+        + row({ href: site('/shop/items?type=course'), iconHtml: ic('sport', '#c2477a'), title: 'Cursussen', sub: 'Lessenreeksen met inschrijving', external: true })
+        + '</div>';
+      return h;
+    }
+    function html() {
+      if (SP.pick) return htmlPick();
+      if (SP.tab === 'velden') return htmlFields();
+      if (SP.tab === 'mijn') return htmlMine();
+      return htmlSessions();
+    }
+    // start (or refresh) whatever the screen on view needs
+    function need(force) {
+      loadSessions(force);
+      if (SP.tab === 'velden' && !SP.pick) {
+        loadFieldTags().then((fs) => { SP.fieldErr = false; draw(); fs.forEach((f) => { if (force) delete SP.fres[f.k + '|' + SP.day]; loadField(f, SP.day); }); }, () => { SP.fieldErr = true; draw(); });
+      }
+      if (SP.tab === 'mijn' || (FLT.mine && favs().length && !SP.mine && store.get('sport:me'))) loadMine(force);
+    }
+
+    /* ---------- sheets */
     function sessSheet(x) {
       const starred = favs().includes(x.n);
-      const t = new Date(x.s);
+      const mine = x.mine || mineIds().includes(x.id);
       const when = `${cap(dLong(x.s))} · ${hhmm(x.s)}–${hhmm(x.e)} (${durTxt(x)})`;
-      const places = x.walk ? 'Vrije inloop: je hoeft niet in te schrijven.' : x.free == null ? '' : x.free <= 0 ? `Volzet (${x.max} plaatsen).` : `Nog ${x.free} van de ${x.max} plaatsen vrij.`;
-      const go = `/bookings/activities?selectedDate=${ymd(t)}`;
+      const places = x.walk ? 'Vrije inloop: je hoeft niet in te schrijven, kom gewoon langs.' : x.free == null ? '' : x.free <= 0 ? `Volzet (${x.max} plaatsen).` : `Nog ${x.free} van de ${x.max} plaatsen vrij.`;
+      const go = site(`/bookings/activities?selectedDate=${ymd(x.s)}`);
       const { sh, close } = openLayer(`<div class="al-sheet"><div class="al-sheet-in"><b class="al-sheet-t">${esc(x.n)}</b><span class="al-sheet-s">${esc(when)}</span>
-        <div class="al-tags2">${x.lvl ? `<span>${esc(cap(x.lvl))}</span>` : ''}${x.course ? '<span>Cursus (lessenreeks)</span>' : ''}${x.staff ? '<span>Voor personeel</span>' : ''}<span>${esc(x.room)}</span></div>
-        ${x.mine ? `<p class="sp-ok">${ico('check')}Je bent ingeschreven.</p>` : places ? `<p class="sp-places">${esc(places)}</p>` : ''}
-        ${x.walk ? '' : `<a class="btn" href="${esc(sportUrl(go))}" data-x="go">${x.mine ? 'Bekijk of schrijf uit op de site' : x.free > 0 ? 'Inschrijven op KU Leuven Sport' : 'Bekijk op KU Leuven Sport'}</a>`}
-        <button type="button" class="sp-star${starred ? ' on' : ''}" data-x="star">${ico('star')}${starred ? `${esc(x.n)} staat bij je sporten` : `${esc(x.n)} bij mijn sporten zetten`}</button>
-        ${x.walk ? '' : `<p class="sp-note">Op de site tik je op ${esc(x.n)} om ${hhmm(x.s)} en dan op Reserveer. Daarvoor heb je een sportkaart nodig.</p>`}</div></div>`, '', x.n);
+        <div class="al-tags2">${x.lvl ? `<span>${esc(cap(x.lvl))}</span>` : ''}${x.course ? '<span>Cursus (lessenreeks)</span>' : ''}${x.staff ? '<span>Voor personeel</span>' : ''}${x.room ? `<span>${esc(x.room)}</span>` : ''}</div>
+        ${mine ? `<p class="sp-ok">${ico('check')}Je bent ingeschreven.</p>` : places ? `<p class="sp-places">${esc(places)}</p>` : ''}
+        ${x.walk ? '' : `<a class="btn" href="${esc(go)}">${mine ? 'Uitschrijven op KU Leuven Sport' : x.free > 0 ? 'Inschrijven op KU Leuven Sport' : 'Bekijk op KU Leuven Sport'}</a>`}
+        <button type="button" class="sp-star${starred ? ' on' : ''}" data-x="star">${ico('star')}${starred ? 'Bij mijn sporten' : 'Bij mijn sporten zetten'}</button>
+        ${x.walk ? '' : `<p class="sp-note">Op de site kies je ${esc(x.n)} om ${hhmm(x.s)} en tik je op Reserveer. Daarvoor heb je een sportkaart nodig.</p>`}</div></div>`, '', x.n);
       sh.addEventListener('click', (e) => {
         const b = e.target.closest('[data-x]');
         if (!b) return;
-        if (b.dataset.x === 'star') {
-          const fs = favs();
-          setFavs(fs.includes(x.n) ? fs.filter((s) => s !== x.n) : fs.concat(x.n));
-          close();
-          redraw();
-        }
-      });
-    }
-
-    /* ---------- pick your sports */
-    function viewPick(my) {
-      document.title = 'Mijn sporten';
-      setNav({ title: 'Mijn sporten', back: { label: 'Sport', href: '#/', act: 'sback' } });
-      const render = (list, err) => {
-        if (my !== token) return;
         const fs = favs();
-        let h = `<div class="lt"><h1>Mijn sporten</h1><p class="lt-sub">Zet een ster bij wat je doet. Onder Mijn sporten zie je dan alleen die sessies, de komende twee weken.</p></div>`;
-        if (!list) h += err ? errCard() : skGroup(8);
-        else {
-          const names = {};
-          list.filter((x) => showStaff() || !x.staff).forEach((x) => { const n = names[x.n] || (names[x.n] = { n: x.n, c: 0, walk: true }); n.c++; if (!x.walk) n.walk = false; });
-          fs.forEach((n) => { if (!names[n]) names[n] = { n, c: 0, walk: false }; });
-          const all = Object.values(names).sort((a, b) => a.n.localeCompare(b.n, 'nl'));
-          const rowOf = (s) => `<div class="row al-row"><button type="button" class="al-open" data-act="sstar" data-s="${esc(s.n)}"><span class="main"><span class="t">${esc(s.n)}</span><span class="s">${s.c ? `${s.c} ${s.c === 1 ? 'sessie' : 'sessies'} in 2 weken${s.walk ? ' · vrije inloop' : ''}` : 'Nu geen sessies'}</span></span></button><button type="button" class="al-star${fs.includes(s.n) ? ' on' : ''}" data-act="sstar" data-s="${esc(s.n)}" aria-label="${fs.includes(s.n) ? 'Ster weghalen' : 'Ster geven'}">${ico('star')}</button></div>`;
-          const letters = {};
-          all.forEach((s) => { const l = fold(s.n[0] || '#').toUpperCase(); (letters[l] = letters[l] || []).push(s); });
-          Object.keys(letters).sort().forEach((l) => { h += `<div class="gh">${esc(l)}</div><div class="group">${letters[l].map(rowOf).join('')}</div>`; });
-          h += `<div class="al-done"><button type="button" class="btn" data-act="sdone">${fs.length ? `Klaar (${fs.length})` : 'Klaar'}</button></div>`;
-        }
-        put(sec, `<div class="al-pick">${h}</div>`);
-        watchTitle(sec);
-      };
-      render(peekSchedule());
-      loadSchedule().then((l) => render(l), () => { if (!peekSchedule()) render(null, true); });
-    }
-
-    /* ---------- Velden: free hours to rent a field */
-    let FIELDS = null; // [{k, n, tag}]
-    function fieldTags() {
-      if (FIELDS) return Promise.resolve(FIELDS);
-      const kept = store.get('sport:ft');
-      if (kept && Date.now() - kept.ts < 7 * 864e5) { FIELDS = kept.v; return Promise.resolve(FIELDS); }
-      return api('/public/tags?filter=activeState%7C%7C$eq%7C%7C1').then((j) => {
-        const tags = (j && j.data) || j || [];
-        const v = SPORT_FIELDS.map((f) => { const t = tags.find((x) => f.re.test(x.description_nl || x.description_en || '')); return t ? { k: f.k, n: t.description_nl || f.n, tag: t.id } : null; }).filter(Boolean);
-        store.set('sport:ft', { ts: Date.now(), v });
-        FIELDS = v;
-        return v;
+        setFavs(fs.includes(x.n) ? fs.filter((s) => s !== x.n) : fs.concat(x.n));
+        close();
+        draw();
       });
-    }
-    const FMEM = {};
-    function loadField(f, d) {
-      const k = f.tag + '|' + d;
-      if (FMEM[k] && Date.now() - FMEM[k].ts < 5 * 60e3) return FMEM[k].p;
-      const p = api('/tags/query/availableActivityTagsAndProductIds?tagIds=' + f.tag).then((j) => {
-        const ids = [...new Set(((j && (j.productIds || j.activityProductIds || (j.data && j.data.productIds))) || (Array.isArray(j) ? j.flatMap((x) => x.productIds || x.activityProductIds || (x.productId ? [x.productId] : [])) : [])))];
-        if (!ids.length) return [];
-        const s = JSON.stringify({ activityProductIds: { $in: ids }, startDate: { $gte: d + 'T00:00:00' }, endDate: { $lte: d + 'T23:59:59' } });
-        return api('/products/bookable-slots?s=' + encodeURIComponent(s)).then((r) => {
-          const slots = ((r && r.data) || r || []).map((x) => ({
-            s: Date.parse(x.startDate), e: Date.parse(x.endDate),
-            price: x.price != null ? x.price : (x.product && x.product.price),
-            free: x.isAvailable != null ? !!x.isAvailable : x.available != null ? !!x.available : x.availableCount != null ? x.availableCount > 0 : true,
-          })).filter((x) => x.s);
-          // the same hour on several fields: one chip, free when any field is free
-          const by = {};
-          slots.forEach((x) => { const o = by[x.s]; if (!o) by[x.s] = Object.assign({ n: 1 }, x); else { o.n++; o.free = o.free || x.free; if (o.price == null) o.price = x.price; } });
-          return Object.values(by).sort((a, b) => a.s - b.s);
-        });
-      });
-      FMEM[k] = { ts: Date.now(), p };
-      p.catch(() => { delete FMEM[k]; });
-      return p;
-    }
-    const eur = (v) => (v == null ? '' : '€ ' + (Math.round(v * 100) % 100 ? v.toFixed(2).replace('.', ',') : String(Math.round(v))));
-    function viewFields(my, keep) {
-      document.title = 'Velden';
-      navMeer();
-      const RES = {};
-      const render = () => {
-        if (my !== token) return;
-        sec.classList.remove('al-busy');
-        let h = head('velden');
-        h += `<div class="al-days">${nextDays(14).map(dayChip).join('')}</div>`;
-        if (!FIELDS) h += RES.err ? errCard() : skGroup(4);
-        else if (!FIELDS.length) h += errCard('Geen velden gevonden.');
-        else {
-          FIELDS.forEach((f) => {
-            const r = RES[f.k];
-            const now = Date.now();
-            let body;
-            if (r === undefined) body = '<div class="sp-slots"><span class="sk" style="width:60%;display:block;height:30px"></span></div>';
-            else if (r === null) body = `<p class="sp-none">Kon niet laden. <a href="${esc(sportUrl('/bookings/rent?tags=' + f.tag))}" data-act="sorig" data-p="/bookings/rent?tags=${f.tag}">Bekijk op de site</a></p>`;
-            else {
-              const l = r.filter((x) => x.e > now);
-              body = l.length ? `<div class="sp-slots">${l.map((x) => `<button type="button" class="sp-slot${x.free ? '' : ' x'}" data-act="sslot" data-k="${f.k}" data-t="${x.s}">${hhmm(x.s)}</button>`).join('')}</div>` : `<p class="sp-none">Geen vrije uren gevonden. <a href="${esc(sportUrl('/bookings/rent?tags=' + f.tag))}" data-act="sorig" data-p="/bookings/rent?tags=${f.tag}">Bekijk op de site</a></p>`;
-            }
-            const one = r && r.find((x) => x.price != null);
-            const len = r && r[0] ? Math.round((r[0].e - r[0].s) / 60e3) + ' min' : '';
-            h += `<div class="card sp-field"><div class="sp-fh"><b>${esc(f.n)}</b><span>${esc([len, one ? eur(one.price) : ''].filter(Boolean).join(' · '))}</span></div>${body}</div>`;
-          });
-        }
-        h += `<p class="foot al-foot">Een veld huur en betaal je op de site van KU Leuven Sport.</p>`;
-        put(sec, h);
-        watchTitle(sec);
-        const on = sec.querySelector('.al-day.on');
-        if (on && on.offsetLeft > sec.clientWidth - 80) on.parentNode.scrollLeft = on.offsetLeft - 16;
-      };
-      render();
-      fieldTags().then((fs) => {
-        if (my !== token) return;
-        render();
-        fs.forEach((f) => loadField(f, DAY).then((v) => { RES[f.k] = v; render(); }, () => { RES[f.k] = null; render(); }));
-      }, () => { RES.err = true; render(); });
     }
     function slotSheet(f, t) {
-      const go = `/bookings/rent?tags=${f.tag}`;
-      sheet({ title: `${f.n} · ${cap(dShort(t))} om ${hhmm(t)}`, msg: 'Je kiest het veld en betaalt op de site van KU Leuven Sport. Kies daar dezelfde dag.', actions: [{ label: 'Huren op KU Leuven Sport', run: () => goTo(sportOrig(go)) }] });
+      const x = ((SP.fres[f.k + '|' + SP.day] || {}).v || []).find((s) => s.s === t);
+      const n = x ? x.n : 0;
+      sheet({ title: `${f.n} · ${cap(dShort(t))} om ${hhmm(t)}`, msg: n ? `${n === 1 ? 'Nog 1 veld' : `Nog ${n} velden`} vrij${x && x.price ? `, ${eur(x.price)} voor studenten` : ''}. Je kiest het veld en betaalt op de site van KU Leuven Sport.` : 'Dit uur is bezet.', actions: n ? [{ label: 'Huren op KU Leuven Sport', run: () => goTo(site(`/bookings/rent?tags=${f.tag}`)) }] : [] });
     }
 
-    /* ---------- Mijn: sportkaart, subscriptions, bookings */
-    function viewMine(my) {
-      document.title = 'Mijn sport';
-      navMeer();
-      const a = me();
-      let h = head('mijn');
-      if (!a) {
-        h += `<div class="card sp-login">${ico('lock')}<b>Log in om je sportkaart en reservaties te zien</b><span>Met je KU Leuven-account, zoals op de site van KU Leuven Sport.</span><button type="button" class="btn" data-act="slogin">Inloggen</button></div>`;
-        h += buyBlock(false);
-        put(sec, h);
-        watchTitle(sec);
-        return;
-      }
-      const R = { subs: undefined, list: undefined };
-      const render = () => {
-        if (my !== token) return;
-        let x = head('mijn');
-        x += `<div class="group plain sp-me"><div class="prof"><span class="avatar">${esc(initials(((a.m.firstName || '') + ' ' + (a.m.lastName || '')).trim() || 'KU L'))}</span><span class="main"><span class="t">${esc(((a.m.firstName || '') + ' ' + (a.m.lastName || '')).trim())}</span><span class="s">${esc([a.m.group, a.m.cardNumber ? 'kaart ' + a.m.cardNumber : ''].filter(Boolean).join(' · '))}</span></span></div></div>`;
-        // sportkaart and subscriptions
-        if (R.subs === undefined) x += `<div class="gh">Sportkaart en abonnementen</div>${skGroup(1)}`;
-        else if (R.subs === 'auth') x += `<div class="card sp-login">${ico('lock')}<b>Je moet opnieuw inloggen</b><button type="button" class="btn" data-act="slogin">Inloggen</button></div>`;
-        else if (R.subs === null) x += `<div class="gh">Sportkaart en abonnementen</div>${errCard()}`;
-        else if (!R.subs.length) x += `<div class="gh">Sportkaart en abonnementen</div><div class="card sp-card none"><span class="sp-ci">${ico('idcard')}</span><span><b>Geen sportkaart</b><small>Met een sportkaart (€ 37 per jaar) schrijf je je gratis in voor de wekelijkse sessies.</small></span></div>`;
-        else x += `<div class="gh">Sportkaart en abonnementen</div>${R.subs.map((s) => `<div class="card sp-card"><span class="sp-ci">${ico('check')}</span><span><b>${esc(s.n)}</b><small>${esc(s.until ? 'Geldig tot ' + dLong(s.until) + (new Date(s.until).getFullYear() !== new Date().getFullYear() ? ' ' + new Date(s.until).getFullYear() : '') : 'Actief')}</small></span></div>`).join('')}`;
-        // your sessions in the coming two weeks
-        x += `<div class="gh">Ingeschreven</div>`;
-        if (R.list === undefined) x += skGroup(2);
-        else if (R.list === null) x += errCard();
-        else if (!R.list.length) x += `<div class="card ko-empty">${ico('calendar')}<span>Je bent voor geen sessies ingeschreven de komende twee weken.</span></div>`;
-        else x += `<div class="group sp-g">${R.list.map((s) => sessRow(s, true)).join('')}</div>`;
-        x += `<div class="group" style="margin-top:16px">${row({ act: 'sorig', attrs: ' data-p="/upcoming/bookings"', iconHtml: `<span class="ic" style="--c:#2fb36b">${ico('calendar')}</span>`, title: 'Al mijn reservaties', sub: 'Ook velden, op de site van KU Leuven Sport', external: true })}</div>`;
-        x += buyBlock(R.subs && R.subs.length);
-        put(sec, x);
-        watchTitle(sec);
-      };
-      render();
-      api(`/subscribers?s=${encodeURIComponent(JSON.stringify({ memberId: a.m.id }))}&join=subscription&join=subscription.translations`, { authed: true }).then((j) => {
-        const now = Date.now();
-        const l = ((j && j.data) || j || []).map((s) => {
-          const sub = s.subscription || {};
-          const until = Date.parse(s.endDate || s.dateEnd || s.validUntil || s.expirationDate || '') || null;
-          const start = Date.parse(s.startDate || s.dateStart || '') || null;
-          return { n: nlOf(sub) || sub.description || 'Abonnement', until, start, off: s.isCancelled || s.cancelled || s.status === 'cancelled' };
-        }).filter((s) => !s.off && (!s.until || s.until > now) && (!s.start || s.start < now + 400 * 864e5));
-        R.subs = l;
-        render();
-      }, (e) => { R.subs = e.auth ? 'auth' : null; render(); });
-      loadSchedule(true).then((l) => { R.list = l.filter((s) => s.mine && s.e > Date.now()); render(); }, () => { R.list = null; render(); });
+    /* ---------- taps (the app's own click handler calls these) */
+    const setTab = (t) => { SP.tab = t; SP.pick = false; ss.set('tm4-sport-tab', t); };
+    const acts = {
+      sptab: (b) => { setTab(b.dataset.id); segSet(el(), SP.tab); W.scrollTo(0, 0); need(); draw(); },
+      spday: (b) => { SP.day = b.dataset.d; ss.set('tm4-sport-day', SP.day); need(); draw(); },
+      spmine: () => { FLT.mine = true; saveFlt(); draw(); },
+      spall: () => { FLT.mine = false; saveFlt(); draw(); },
+      spfree: () => { FLT.free = !FLT.free; saveFlt(); draw(); },
+      sppick: () => { SP.pick = true; setNav(nav()); W.scrollTo(0, 0); draw(); },
+      spdone: () => { SP.pick = false; FLT.mine = favs().length > 0; saveFlt(); setNav(nav()); W.scrollTo(0, 0); draw(); },
+      spstar: (b) => { const s = b.dataset.s, fs = favs(); setFavs(fs.includes(s) ? fs.filter((x) => x !== s) : fs.concat(s)); draw(); },
+      spsess: (b) => { const id = b.dataset.id; const x = (SP.sess || []).concat((SP.mine && SP.mine.mine) || []).find((s) => String(s.id) === id); if (x) sessSheet(x); },
+      spslot: (b) => { const f = (SP.fields || []).find((x) => x.k === b.dataset.k); if (f) slotSheet(f, Number(b.dataset.t)); },
+      spretry: () => { loadMine(true); draw(); },
+      spback: () => acts.spdone(),
+    };
+    function nav() {
+      if (SP.pick) return { back: { label: 'Sport', href: '#sport', act: 'spback' }, title: 'Mijn sporten' };
+      return { back: { label: 'Meer', href: '#meer' }, title: 'Sport' };
     }
-    function buyBlock(has) {
-      return `<div class="gh">${has ? 'Meer kopen' : 'Sportkaart kopen'}</div><div class="group">${row({ act: 'sorig', attrs: ' data-p="/shop/items?type=subscription"', iconHtml: `<span class="ic" style="--c:#2fb36b">${ico('idcard')}</span>`, title: has ? 'Abonnementen en fitness' : 'Sportkaart', sub: has ? 'Fitness & Go, Fitness & More' : 'Studenten € 37 per jaar · fitness kan erbij', external: true })}${row({ act: 'sorig', attrs: ' data-p="/shop/items?type=course"', iconHtml: `<span class="ic" style="--c:#e8893a">${ico('sport')}</span>`, title: 'Cursussen', sub: 'Lessenreeksen met inschrijving', external: true })}</div>`;
-    }
-
-    /* ---------- taps */
-    W.addEventListener('click', (e) => {
-      const t = e.target.closest && e.target.closest('#tm-tabs a');
-      if (t) { e.preventDefault(); goTo(t.getAttribute('href'), { dir: 'back' }); return; }
-      const a = e.target.closest && e.target.closest('a[href^="#/"]');
-      if (a) { e.preventDefault(); nav(a.getAttribute('href')); return; }
-      const b = e.target.closest && e.target.closest('[data-act]');
-      if (!b || b.closest('.sheet')) return;
-      const act = b.dataset.act;
-      if (!/^s/.test(act)) return;
-      e.preventDefault();
-      if (act === 'smeer') goTo(PORTAL + '?tm=meer', { dir: 'back' });
-      else if (act === 'sback') back();
-      else if (act === 'stab') { const id = b.dataset.id; segSet(sec, id); nav(id === 'sessies' ? '#/' : '#/' + id, true); }
-      else if (act === 'sday') { setDay(b.dataset.d); redraw(); }
-      else if (act === 'smine') { FLT.mine = true; saveFlt(); redraw(); }
-      else if (act === 'sall') { FLT.mine = false; saveFlt(); redraw(); }
-      else if (act === 'sfree') { FLT.free = !FLT.free; saveFlt(); redraw(); }
-      else if (act === 'ssess') { const x = SESS.find((s) => String(s.id) === b.dataset.id) || (peekSchedule() || []).find((s) => String(s.id) === b.dataset.id); if (x) sessSheet(x); }
-      else if (act === 'sstar') {
-        const s = b.dataset.s, fs = favs();
-        setFavs(fs.includes(s) ? fs.filter((x) => x !== s) : fs.concat(s));
-        viewPick(token); // in place: the list stays where it is
-      } else if (act === 'sdone') { FLT.mine = favs().length > 0; saveFlt(); if (depth > 0) back(); else nav('#/', true); }
-      else if (act === 'sslot') { const f = (FIELDS || []).find((x) => x.k === b.dataset.k); if (f) slotSheet(f, Number(b.dataset.t)); }
-      else if (act === 'slogin') login();
-      else if (act === 'sorig') goTo(sportOrig(b.dataset.p || '/'));
-    });
-    // links straight to the site (sheets): mark this visit as "the original site"
-    document.addEventListener('click', (e) => {
-      const l = e.target.closest && e.target.closest('a[href^="https://usc.kuleuven.cloud/"]');
-      if (l) ss.set('tm4-classic-sport', String(Date.now()));
-    }, true);
-    pullRefresh(() => { Object.keys(MEM).forEach((k) => delete MEM[k]); Object.keys(FMEM).forEach((k) => delete FMEM[k]); store.del('sport:s'); show(); return new Promise((r) => setTimeout(r, 700)); });
-    let away = 0;
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') away = Date.now();
-      else if (away && Date.now() - away > 3 * 60e3) { if (DAY < today()) setDay(today()); delete MEM.s; show(); }
-    });
-    W.addEventListener('pageshow', (e) => { if (e.persisted) { ss.del('tm4-classic-sport'); delete MEM.s; show(); } });
-    show();
+    return {
+      acts, nav,
+      fill() { if (!SP.day || SP.day < today()) SP.day = today(); need(); put(el(), html()); fixDays(); },
+      refresh() { SP.sessTs = 0; SP.fres = {}; SP.mineTs = 0; need(true); draw(); },
+      wake() { if (SP.day < today()) SP.day = today(); need(); draw(); },
+    };
   }

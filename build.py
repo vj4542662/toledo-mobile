@@ -3,7 +3,7 @@
 import re, json, pathlib, os, subprocess
 here = pathlib.Path(__file__).parent
 src = here / 'src'
-VERSION = "4.35.2"
+VERSION = "4.36.0"
 # Two channels: the branch 'beta' is the test channel (only Jeremy's iPhone points there), 'main' is for everyone.
 # The built file points its update links at the branch it was built on. Only on main (or TM_CHANNEL=main) does it
 # build for everyone; anything else builds for the test channel. Release to everyone with: sh release.sh
@@ -15,6 +15,9 @@ assert CHANNEL in ('main', 'beta'), CHANNEL
 # What's new, in plain language for students (no technical terms). Add a line for every version you publish:
 # the app shows these in the update screen and once more right after updating.
 NEWS = {
+    "4.36.0": [
+        "Sport opent nu meteen in de app, zonder eerst naar de site van KU Leuven Sport te springen. Bij Velden zie je welke uren nog vrij zijn en welke bezet, met de prijs voor studenten.",
+    ],
     "4.35.2": [
         "Kleine tekstaanpassing op de feedbackpagina.",
     ],
@@ -259,8 +262,8 @@ header = f"""// ==UserScript==
   - Pages the app doesn't cover (submitting an assignment, tests, KU Loket apps) keep the phone layout of version 3.
   - KURT (study places, kurt3.ghum.kuleuven.be) becomes an app screen: libraries with live occupancy, rooms with free seats, and the floor plan to tap a seat and book it.
   - Alma (www.alma.be, the student restaurants) becomes an app screen: the menu of your own Alma with prices, hours and filters.
-  - KU Leuven Sport (usc.kuleuven.cloud) becomes an app screen: sessions per day with free places, your own sports,
-    free hours of the fields, and your sportkaart. Booking and paying happen on the site itself.
+  - Sport (Meer): KU Leuven Sport's sessions per day with free places, your own sports and the free hours of the fields,
+    read from its public schedule; a hidden frame on usc.kuleuven.cloud reads your sportkaart. Booking and paying happen on that site.
   - The KU Leuven sign-in page gets an app look, and "Log in via KU Leuven Authenticator" opens the
     Authenticator app straight away. The script never reads or fills in your username or password there.
   - The update page on GitHub (this file) shows simple steps instead of code, and the app checks GitHub's small
