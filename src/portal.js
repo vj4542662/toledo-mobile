@@ -702,7 +702,7 @@
     };
     const fb = { kind: 'fout', shots: [], busy: false, done: false, from: '' };
     BUILD.feedback = () => `<div class="lt"><h1>Feedback</h1></div><div class="fb">
-      <div class="fb-hero"><span class="fb-hi">${ico('bubble')}</span><b>Help Toledo Mobile beter maken</b><p>Loopt er iets mis, of heb je een idee? Vertel het hier. Jeremy leest elk bericht.</p></div>
+      <div class="fb-hero"><span class="fb-hi">${ico('bubble')}</span><b>Help Toledo Mobile beter maken</b><p>Loopt er iets mis, of heb je een idee? Vertel het hier. Elk bericht wordt gelezen.</p></div>
       <div data-k="form">
         <div class="gh">Waarover gaat het?</div><div data-k="kind"></div>
         <div class="gh">Je bericht</div><div class="group plain fb-box"><textarea data-k="text" rows="6" maxlength="5000" placeholder="${esc(FB_PH.fout)}"></textarea></div>
