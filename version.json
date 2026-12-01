@@ -1,11 +1,7 @@
 {
- "version": "4.35.1",
- "built": 1796061950014,
+ "version": "4.35.2",
+ "built": 1796125361888,
  "builds": [
-  {
-   "v": "4.30.0",
-   "built": 1795632024370
-  },
   {
    "v": "4.31.0",
    "built": 1795645520195
@@ -33,9 +29,16 @@
   {
    "v": "4.35.1",
    "built": 1796061950014
+  },
+  {
+   "v": "4.35.2",
+   "built": 1796125361888
   }
  ],
  "news": {
+  "4.35.2": [
+   "Kleine tekstaanpassing op de feedbackpagina."
+  ],
   "4.35.1": [
    "Nieuw onderaan Meer: Feedback en verbeteringen. Loopt er iets mis of heb je een idee? Schrijf het kort, voeg eventueel een screenshot toe en verstuur. Je naam of r-nummer gaan niet mee."
   ],
@@ -76,9 +79,6 @@
    "Groepsruimte boeken vanuit Groepswerken: kies eerst een bibliotheek, daarna gaat het zoals altijd in Studieplek, met je groep al ingevuld.",
    "Reserveer je via Studieplek zelf een groepsruimte, dan kies je je groep in één tik.",
    "Groepswerken heeft rustigere kleuren."
-  ],
-  "4.29.0": [
-   "Nieuw in Meer: Attesten. Vraag je inschrijvingsbewijs, transcript of een ander attest aan met één tik; KU Loket mailt het meteen naar je studentenmail."
   ]
  }
 }
