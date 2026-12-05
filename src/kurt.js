@@ -1250,14 +1250,18 @@
       const nowMin = day === ymd(new Date()) ? new Date().getHours() * 60 + new Date().getMinutes() : -1;
       // start: free slots that are not over yet (the current start always stays possible)
       const starts = [];
-      for (let i = 0; i < n; i++) { const m = i * slot; if (m === s0 || (free(i) && (!okStart || okStart.has(m)) && m + slot > nowMin && m >= nowMin - slot)) starts.push(m); }
+      // the hour that is going on now: KURT's edit page leaves it out, but a new booking from that hour is allowed
+      const nowSlot = nowMin >= 0 ? Math.floor(nowMin / slot) * slot : -1;
+      for (let i = 0; i < n; i++) { const m = i * slot; if (m === s0 || (free(i) && (!okStart || okStart.has(m) || m === nowSlot) && m + slot > nowMin)) starts.push(m); }
+      // KURT won't take this start with a change: cancel + book again
+      const needMove = (st) => st !== s0 && (started || (okStart && !okStart.has(st)));
       const endsFor = (st) => { const out = []; for (let i = st / slot; i < n && free(i) && (i + 1) * slot - st <= maxMin; i++) if ((i + 1) * slot - st >= minMin) out.push((i + 1) * slot); return out; };
       const ed = { s: s0, e: e0 };
       const title = isRoom ? 'Groepsruimte ' + nm(r.resourceName) : nm(r.resourceName);
       const draw = (err) => {
         const ends = endsFor(ed.s);
         if (!ends.includes(ed.e)) ed.e = ends.length ? ends.reduce((a, b) => (Math.abs(b - ed.s - (e0 - s0)) < Math.abs(a - ed.s - (e0 - s0)) ? b : a)) : 0;
-        const same = ed.s === s0 && ed.e === e0, move = started && ed.s !== s0;
+        const same = ed.s === s0 && ed.e === e0, move = needMove(ed.s);
         const b0 = Math.min(8 * 60, s0), b1 = 1440, bs = Math.max(slot, 60);
         let bar = '';
         for (let m = b0; m < b1; m += bs) {
@@ -1275,7 +1279,7 @@
           <div class="chips kb-ends ke-ends">${ends.length ? ends.map((m) => `<button type="button" class="chip${m === ed.e ? ' on' : ''}" data-act="ee" data-m="${m}">${hm(m)}<small>${dur(m - ed.s)}</small></button>`).join('') : '<span class="ke-none">Vanaf dit uur is je plaats niet vrij.</span>'}</div>
           <div class="kb-when ke-sum">${ico('clock')}<span>${same ? `<b>${hm(s0)}–${hm(e0)}</b>` : `<s>${hm(s0)}–${hm(e0)}</s> → <b>${hm(ed.s)}–${hm(ed.e || ed.s)}</b>`}</span></div>
           <button type="button" class="btn kb-go ke-go" data-act="esave"${same || !ed.e ? ' disabled' : ''}>${same ? 'Kies andere uren' : move ? 'Verplaats naar ' + hm(ed.s) + '–' + hm(ed.e || ed.s) : 'Opslaan'}</button>
-          <p class="kb-legal">${move ? `Je reservatie is al begonnen. KURT laat dan geen ander beginuur toe, dus de app verwijdert ze en reserveert dezelfde plaats opnieuw.${isIn(r) ? ' Je moet daarna opnieuw inchecken.' : ' Vergeet niet in te checken.'}` : `Je plaats blijft dezelfde.${isRoom ? ' Je groep blijft erbij.' : ''}`}</p>`);
+          <p class="kb-legal">${move ? `${started ? 'Je reservatie is al begonnen. KURT laat dan geen ander beginuur toe' : 'KURT laat geen beginuur toe dat al voorbij is'}, dus de app verwijdert ze en reserveert dezelfde plaats opnieuw.${isIn(r) ? ' Je moet daarna opnieuw inchecken.' : ' Vergeet niet in te checken.'}` : `Je plaats blijft dezelfde.${isRoom ? ' Je groep blijft erbij.' : ''}`}</p>`);
         body.querySelectorAll('.kb-ends .chip.on').forEach((c) => c.scrollIntoView({ block: 'nearest', inline: 'center' }));
       };
       draw();
@@ -1292,11 +1296,11 @@
         // the same object KURT's own edit page sends back, with the new hours
         const payload = Object.assign({}, r, { startDate: day, startTime: hm(ed.s), endDate, endTime: ed.e >= 1440 ? '00:00' : hm(ed.e) });
         try {
-          if (started && ed.s !== s0) await moveRes(r, payload, avR);
+          if (needMove(ed.s)) await moveRes(r, payload, avR);
           else await send('PUT', '/reservations/', payload);
           freshRes(); memoClear();
           if (editLayer !== layer) return;
-          put(body, `<div class="kb-ok">${ico('check')}<b>${started && ed.s !== s0 ? 'Verplaatst' : 'Aangepast'}</b><span>${esc(title)} · ${esc(dayLbl(day))} ${hm(ed.s)}–${hm(ed.e)}</span>${started && ed.s !== s0 ? '<span>Check in vanaf het nieuwe beginuur, binnen het eerste halfuur.</span>' : ''}</div><button type="button" class="btn kb-go" data-act="done">Klaar</button>`);
+          put(body, `<div class="kb-ok">${ico('check')}<b>${needMove(ed.s) ? 'Verplaatst' : 'Aangepast'}</b><span>${esc(title)} · ${esc(dayLbl(day))} ${hm(ed.s)}–${hm(ed.e)}</span>${needMove(ed.s) ? '<span>Check in vanaf het nieuwe beginuur, binnen het eerste halfuur.</span>' : ''}</div><button type="button" class="btn kb-go" data-act="done">Klaar</button>`);
           show();
         } catch (err) { draw(err.message || 'Aanpassen lukte niet'); }
       });
