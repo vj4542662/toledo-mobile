@@ -1196,6 +1196,24 @@
       l.querySelector('.scrim').classList.remove('on'); l.querySelector('.kb').classList.remove('on');
       setTimeout(() => l.remove(), 320);
     }
+    // cancel + book the same seat again (only for a booking that already started and gets a later start)
+    async function moveRes(r, nw, av) {
+      const parts = r.participants && r.participants.length ? r.participants : (ME && ME.uid ? [{ uid: ME.uid, email: ME.email }] : []);
+      const body = (x) => ({
+        id: r.resourceId, resourceName: r.resourceName, subject: r.subject || r.resourceName, purpose: r.purpose || '', resourceId: r.resourceId,
+        startDate: x.startDate, startTime: x.startTime, endDate: x.endDate, endTime: x.endTime, participants: parts,
+        summary: [`Resource **${(av && av.name) || r.resourceName}**`, `at **${(av && av.unit) || String(r.resourceName || '').split(' - ')[0]}**`, `for **${parts.map((q) => String(q.email || '').replace('@', '&commat;')).join(', ')}**`, `from **${enDate(x.startDate)} ${x.startTime}** until **${enDate(x.endDate)} ${x.endTime}**`],
+        withCheckIn: false,
+      });
+      await send('DELETE', '/reservations/' + encodeURIComponent(r.id) + '/');
+      try { await send('POST', '/reservations/', body(nw)); }
+      catch (err) {
+        // put the old booking back so you don't lose your seat
+        let back = false;
+        try { await send('POST', '/reservations/', body(r)); back = true; } catch (_) {}
+        throw new Error((err.message || 'Verplaatsen lukte niet') + (back ? ' Je oude reservatie staat er weer.' : ' Je oude reservatie kon niet teruggezet worden.'));
+      }
+    }
     async function editRes(id) {
       closeEdit();
       const layer = kbLayer(`<div class="kb-body">${skRows(3)}</div>`);
@@ -1211,18 +1229,22 @@
       const s0 = toMin(r.startTime), e0 = r.endTime === '00:00' && r.endDate !== day ? 1440 : toMin(r.endTime);
       const isRoom = !/\d\s*$/.test(String(r.resourceName || ''));
       // the day's slots: A = free, and your own booking counts as free too
-      let alloc = '', slot = 30, maxMin = r.maxDurationMinutes || 0, minMin = r.minDurationMinutes || 0;
+      let avR = null, alloc = '', slot = r.slotResolutionMinutes || 60, maxMin = r.maxDurationMinutes || 0, minMin = r.minDurationMinutes || 0;
       try {
-        const e1 = s0 + 60, ed = e1 >= 1440 ? ymd(addDays(fromYmd(day), 1)) : day;
-        const ra = await get(`/resourceavailabilities?resourceId=${r.resourceId}&startDate=${day}&startTime=${r.startTime}&endDate=${ed}&endTime=${e1 >= 1440 ? '00:00' : hm(e1)}&participantCount=1&exactMatch=false`);
+        // empty times = the whole day (asking for your own hours gives "not available")
+        const ra = await get(`/resourceavailabilities?resourceId=${r.resourceId}&startDate=${day}&startTime=&endDate=${day}&endTime=&participantCount=1&exactMatch=false`);
         const list = (ra && ra.availabilities) || [];
         const av = list.find((q) => q.id === r.resourceId) || list[0];
+        if (av) avR = av;
         if (av && av.slotAllocation) { alloc = av.slotAllocation; slot = Math.round(1440 / alloc.length) || 60; if (!maxMin) maxMin = av.maxDurationMinutes || 0; }
       } catch (_) {}
       if (editLayer !== layer) return;
       if (!maxMin) maxMin = 960;
       const pd = (r.possibleStartDates || []).find((x) => x.value === day);
-      const okStart = pd && pd.startTimes ? new Set(pd.startTimes.map((x) => toMin(x.value))) : null;
+      // a booking that has started: KURT refuses a new start ("Cannot change start when reservation has started"),
+      // so a later start is done by cancelling and booking the same seat again
+      const started = Date.now() >= fromYmd(day, r.startTime);
+      const okStart = !started && pd && pd.startTimes ? new Set(pd.startTimes.map((x) => toMin(x.value))) : null;
       const free = (i) => i * slot >= s0 && i * slot < e0 ? true : alloc ? alloc[i] === 'A' : true;
       const n = alloc ? alloc.length : Math.round(1440 / slot);
       const nowMin = day === ymd(new Date()) ? new Date().getHours() * 60 + new Date().getMinutes() : -1;
@@ -1235,7 +1257,7 @@
       const draw = (err) => {
         const ends = endsFor(ed.s);
         if (!ends.includes(ed.e)) ed.e = ends.length ? ends.reduce((a, b) => (Math.abs(b - ed.s - (e0 - s0)) < Math.abs(a - ed.s - (e0 - s0)) ? b : a)) : 0;
-        const same = ed.s === s0 && ed.e === e0;
+        const same = ed.s === s0 && ed.e === e0, move = started && ed.s !== s0;
         const b0 = Math.min(8 * 60, s0), b1 = 1440, bs = Math.max(slot, 60);
         let bar = '';
         for (let m = b0; m < b1; m += bs) {
@@ -1252,8 +1274,8 @@
           <div class="kb-l">Einde</div>
           <div class="chips kb-ends ke-ends">${ends.length ? ends.map((m) => `<button type="button" class="chip${m === ed.e ? ' on' : ''}" data-act="ee" data-m="${m}">${hm(m)}<small>${dur(m - ed.s)}</small></button>`).join('') : '<span class="ke-none">Vanaf dit uur is je plaats niet vrij.</span>'}</div>
           <div class="kb-when ke-sum">${ico('clock')}<span>${same ? `<b>${hm(s0)}–${hm(e0)}</b>` : `<s>${hm(s0)}–${hm(e0)}</s> → <b>${hm(ed.s)}–${hm(ed.e || ed.s)}</b>`}</span></div>
-          <button type="button" class="btn kb-go ke-go" data-act="esave"${same || !ed.e ? ' disabled' : ''}>${same ? 'Kies andere uren' : 'Opslaan'}</button>
-          <p class="kb-legal">Je plaats blijft dezelfde. ${isRoom ? 'Je groep blijft erbij.' : ''}</p>`);
+          <button type="button" class="btn kb-go ke-go" data-act="esave"${same || !ed.e ? ' disabled' : ''}>${same ? 'Kies andere uren' : move ? 'Verplaats naar ' + hm(ed.s) + '–' + hm(ed.e || ed.s) : 'Opslaan'}</button>
+          <p class="kb-legal">${move ? `Je reservatie is al begonnen. KURT laat dan geen ander beginuur toe, dus de app verwijdert ze en reserveert dezelfde plaats opnieuw.${isIn(r) ? ' Je moet daarna opnieuw inchecken.' : ' Vergeet niet in te checken.'}` : `Je plaats blijft dezelfde.${isRoom ? ' Je groep blijft erbij.' : ''}`}</p>`);
         body.querySelectorAll('.kb-ends .chip.on').forEach((c) => c.scrollIntoView({ block: 'nearest', inline: 'center' }));
       };
       draw();
@@ -1270,10 +1292,11 @@
         // the same object KURT's own edit page sends back, with the new hours
         const payload = Object.assign({}, r, { startDate: day, startTime: hm(ed.s), endDate, endTime: ed.e >= 1440 ? '00:00' : hm(ed.e) });
         try {
-          await send('PUT', '/reservations/', payload);
+          if (started && ed.s !== s0) await moveRes(r, payload, avR);
+          else await send('PUT', '/reservations/', payload);
           freshRes(); memoClear();
           if (editLayer !== layer) return;
-          put(body, `<div class="kb-ok">${ico('check')}<b>Aangepast</b><span>${esc(title)} · ${esc(dayLbl(day))} ${hm(ed.s)}–${hm(ed.e)}</span></div><button type="button" class="btn kb-go" data-act="done">Klaar</button>`);
+          put(body, `<div class="kb-ok">${ico('check')}<b>${started && ed.s !== s0 ? 'Verplaatst' : 'Aangepast'}</b><span>${esc(title)} · ${esc(dayLbl(day))} ${hm(ed.s)}–${hm(ed.e)}</span>${started && ed.s !== s0 ? '<span>Check in vanaf het nieuwe beginuur, binnen het eerste halfuur.</span>' : ''}</div><button type="button" class="btn kb-go" data-act="done">Klaar</button>`);
           show();
         } catch (err) { draw(err.message || 'Aanpassen lukte niet'); }
       });
