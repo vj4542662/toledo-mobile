@@ -97,6 +97,8 @@
     const seatFavs = () => store.get('kurt:seats') || [];
     const isSeatFav = (rid) => seatFavs().some((f) => f.rid === rid);
     const GROUP = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.2" r="3.2"/><path d="M3.2 19.6c.5-3.4 2.9-5.4 5.8-5.4s5.3 2 5.8 5.4"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M15.6 14.4c2.6-.5 4.7 1.2 5.2 4.4"/></svg>';
+    const DOTS = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>';
+    const PEN = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h3.8L19 8.8a2 2 0 0 0 0-2.8l-1-1a2 2 0 0 0-2.8 0L4.5 15.7v3.8zM13.8 6.4l3.8 3.8"/></svg>';
     const TRASH = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.8h15M9.5 6.8V4.6h5v2.2M6.6 6.8l.9 12.4a1.6 1.6 0 0 0 1.6 1.5h5.8a1.6 1.6 0 0 0 1.6-1.5l.9-12.4M10.2 10.6v6.4M13.8 10.6v6.4"/></svg>';
     const STAR = (on) => `<svg class="i kstar${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>`;
     // known rooms (from the libraries you opened): id -> { l: library, n: name, t: resource types }, so a floor plan opens without asking KURT first
@@ -326,7 +328,7 @@
             const unit = hit ? hit.unit : '';
             const cin = live && isIn(r);
             const dn = esc(nm(r.resourceName) + ' · ' + dayLbl(r.startDate) + ' ' + r.startTime + '–' + (r.endTime === '00:00' ? '24:00' : r.endTime));
-            return `<div class="card kr${live ? ' live' : ''}"><div class="kr-top">${isRoom ? `<span class="kr-seat kr-room">${GROUP}</span>` : `<span class="kr-seat">${esc(seatNo(r.resourceName))}</span>`}<span class="kr-main"><b>${esc(isRoom ? 'Groepsruimte ' + nm(r.resourceName) : nm(r.resourceName))}</b><span>${esc(unit || (r.resourceName || '').split(' - ')[0])}</span></span><button type="button" class="kr-del" data-act="cancel" data-id="${esc(r.id)}" data-n="${esc(nm(r.resourceName) + ' · ' + dayLbl(r.startDate) + ' ' + r.startTime)}" aria-label="Reservatie verwijderen">${TRASH}</button></div>
+            return `<div class="card kr${live ? ' live' : ''}"><div class="kr-top">${isRoom ? `<span class="kr-seat kr-room">${GROUP}</span>` : `<span class="kr-seat">${esc(seatNo(r.resourceName))}</span>`}<span class="kr-main"><b>${esc(isRoom ? 'Groepsruimte ' + nm(r.resourceName) : nm(r.resourceName))}</b><span>${esc(unit || (r.resourceName || '').split(' - ')[0])}</span></span><button type="button" class="kr-del kr-more" data-act="more" data-id="${esc(r.id)}" data-room="${isRoom ? 1 : ''}" data-edit="${r.isEditable === false ? '' : 1}" data-n="${esc(nm(r.resourceName) + ' · ' + dayLbl(r.startDate) + ' ' + r.startTime)}" aria-label="Meer opties" aria-haspopup="menu">${DOTS}</button></div>
               <div class="kr-when">${ico('clock')}<span><b>${esc(dayLbl(r.startDate))}</b> ${esc(r.startTime)}–${esc(r.endTime === '00:00' ? '24:00' : r.endTime)}${cin ? ' · <em>ingecheckt</em>' : live ? ' · <em>nu</em>' : until(s).toLowerCase() === dayLbl(r.startDate).toLowerCase() ? '' : ` · ${esc(until(s))}`}</span></div>
               <div class="kr-acts">${live ? `<button type="button" class="${cin ? 'red' : 'pri'}" data-act="${cin ? 'checkout' : 'checkin'}" data-r="${esc(r.resourceId)}" data-id="${esc(r.id)}" data-n="${dn}">${cin ? 'Uitchecken' : 'Inchecken'}</button>` : ''}<a href="#/s/${esc(r.id)}">${isRoom ? 'Vind het lokaal' : 'Vind mijn stoel'}</a></div></div>`;
           }).join('');
@@ -1143,6 +1145,129 @@
       const kr = krList(c.v).map((r) => [r.id, r.sd, r.st, r.ed, r.et, r.n.replace(/[~!]/g, ' ')].join('~')).join('!');
       return u + (u.includes('?') ? '&' : '?') + 'kr=' + encodeURIComponent(kr);
     };
+    /* ---------- ⋯ menu on a reservation card: Vind mijn stoel, Uren aanpassen, Verwijderen */
+    let menuEl = null;
+    function closeMenu() { if (menuEl) { const m = menuEl; menuEl = null; m.classList.remove('on'); setTimeout(() => m.remove(), 180); } }
+    function openMenu(b) {
+      closeMenu();
+      const id = b.dataset.id, room = !!b.dataset.room;
+      const m = document.createElement('div');
+      m.className = 'kr-menu'; m.setAttribute('data-tm4', ''); m.setAttribute('role', 'menu');
+      m.innerHTML = `<button type="button" role="menuitem" data-m="find">${room ? 'Vind het lokaal' : 'Vind mijn stoel'}${ico('pin')}</button>`
+        + (b.dataset.edit ? `<button type="button" role="menuitem" data-m="edit">Uren aanpassen${PEN}</button>` : '')
+        + `<button type="button" role="menuitem" class="red" data-m="del">Verwijderen${TRASH}</button>`;
+      document.body.appendChild(m);
+      const r = b.getBoundingClientRect();
+      m.style.top = Math.round(r.bottom + 6) + 'px';
+      m.style.right = Math.max(10, Math.round(innerWidth - r.right)) + 'px';
+      menuEl = m;
+      requestAnimationFrame(() => m.classList.add('on'));
+      m.addEventListener('click', (e) => {
+        const x = e.target.closest('[data-m]');
+        if (!x) return;
+        e.stopPropagation();
+        closeMenu();
+        if (x.dataset.m === 'find') nav('#/s/' + id);
+        else if (x.dataset.m === 'edit') editRes(id);
+        else askCancel(id, b.dataset.n);
+      });
+    }
+    W.addEventListener('scroll', closeMenu, { passive: true });
+    function askCancel(id, n) {
+      sheet({ title: 'Reservatie verwijderen?', msg: n, actions: [{ label: 'Reservatie verwijderen', red: true, run: () => {
+        send('DELETE', '/reservations/' + encodeURIComponent(id) + '/').then(() => { toast('Reservatie verwijderd'); freshRes(); memoClear(); show(); }, (err) => toast(err.message || 'Annuleren lukte niet'));
+      } }] });
+    }
+    /* ---------- change the hours of a booking: same seat, same day (KURT's own edit page: GET /reservations/<id>, PUT /reservations/) */
+    let editLayer = null;
+    function closeEdit() {
+      if (!editLayer) return;
+      const l = editLayer; editLayer = null;
+      l.querySelector('.scrim').classList.remove('on'); l.querySelector('.kb').classList.remove('on');
+      setTimeout(() => l.remove(), 320);
+    }
+    async function editRes(id) {
+      closeEdit();
+      const layer = kbLayer(`<div class="kb-body">${skRows(3)}</div>`);
+      editLayer = layer;
+      const kb = layer.querySelector('.kb'), body = kb.querySelector('.kb-body');
+      layer.querySelector('.scrim').addEventListener('click', closeEdit);
+      const fail = (msg) => { if (editLayer === layer) put(body, `<p class="ko-hint err">${ico('warn')}${esc(msg)}</p><p class="fresh"><a href="${esc(ORIG('/edit-reservation/' + id))}">Open in de originele KURT</a></p>`); };
+      let r;
+      try { r = await get('/reservations/' + encodeURIComponent(id)); } catch (e) { fail('Deze reservatie kon niet geladen worden.'); return; }
+      if (editLayer !== layer) return;
+      if (!r || !r.resourceId) { fail('Deze reservatie kon niet geladen worden.'); return; }
+      const day = r.startDate;
+      const s0 = toMin(r.startTime), e0 = r.endTime === '00:00' && r.endDate !== day ? 1440 : toMin(r.endTime);
+      const isRoom = !/\d\s*$/.test(String(r.resourceName || ''));
+      // the day's slots: A = free, and your own booking counts as free too
+      let alloc = '', slot = 30, maxMin = r.maxDurationMinutes || 0, minMin = r.minDurationMinutes || 0;
+      try {
+        const e1 = s0 + 60, ed = e1 >= 1440 ? ymd(addDays(fromYmd(day), 1)) : day;
+        const ra = await get(`/resourceavailabilities?resourceId=${r.resourceId}&startDate=${day}&startTime=${r.startTime}&endDate=${ed}&endTime=${e1 >= 1440 ? '00:00' : hm(e1)}&participantCount=1&exactMatch=false`);
+        const list = (ra && ra.availabilities) || [];
+        const av = list.find((q) => q.id === r.resourceId) || list[0];
+        if (av && av.slotAllocation) { alloc = av.slotAllocation; slot = Math.round(1440 / alloc.length) || 60; if (!maxMin) maxMin = av.maxDurationMinutes || 0; }
+      } catch (_) {}
+      if (editLayer !== layer) return;
+      if (!maxMin) maxMin = 960;
+      const pd = (r.possibleStartDates || []).find((x) => x.value === day);
+      const okStart = pd && pd.startTimes ? new Set(pd.startTimes.map((x) => toMin(x.value))) : null;
+      const free = (i) => i * slot >= s0 && i * slot < e0 ? true : alloc ? alloc[i] === 'A' : true;
+      const n = alloc ? alloc.length : Math.round(1440 / slot);
+      const nowMin = day === ymd(new Date()) ? new Date().getHours() * 60 + new Date().getMinutes() : -1;
+      // start: free slots that are not over yet (the current start always stays possible)
+      const starts = [];
+      for (let i = 0; i < n; i++) { const m = i * slot; if (m === s0 || (free(i) && (!okStart || okStart.has(m)) && m + slot > nowMin && m >= nowMin - slot)) starts.push(m); }
+      const endsFor = (st) => { const out = []; for (let i = st / slot; i < n && free(i) && (i + 1) * slot - st <= maxMin; i++) if ((i + 1) * slot - st >= minMin) out.push((i + 1) * slot); return out; };
+      const ed = { s: s0, e: e0 };
+      const title = isRoom ? 'Groepsruimte ' + nm(r.resourceName) : nm(r.resourceName);
+      const draw = (err) => {
+        const ends = endsFor(ed.s);
+        if (!ends.includes(ed.e)) ed.e = ends.length ? ends.reduce((a, b) => (Math.abs(b - ed.s - (e0 - s0)) < Math.abs(a - ed.s - (e0 - s0)) ? b : a)) : 0;
+        const same = ed.s === s0 && ed.e === e0;
+        const b0 = Math.min(8 * 60, s0), b1 = 1440, bs = Math.max(slot, 60);
+        let bar = '';
+        for (let m = b0; m < b1; m += bs) {
+          const i = Math.floor(m / slot);
+          const mine = m >= ed.s && m < ed.e, ok = free(i) && (bs <= slot || free(i + bs / slot - 1));
+          bar += `<i class="${mine ? 'me' : ok ? '' : 'x'}"></i>`;
+        }
+        const tick = [b0, b0 + (b1 - b0) / 4, b0 + (b1 - b0) / 2, b0 + 3 * (b1 - b0) / 4, b1].map((m) => `<span>${Math.round(m / 60)}u</span>`).join('');
+        put(body, `<div class="kb-h"><span class="kr-seat${isRoom ? ' kr-room' : ''}">${isRoom ? GROUP : esc(seatNo(r.resourceName))}</span><span class="kr-main"><b>Uren aanpassen</b><span>${esc(title)} · ${esc(dayLbl(day).toLowerCase())}</span></span></div>
+          ${err ? `<p class="ko-hint err">${ico('warn')}${esc(err)}</p>` : ''}
+          ${alloc ? `<div class="ke-bar" aria-hidden="true">${bar}</div><div class="ke-ticks">${tick}</div>` : ''}
+          <div class="kb-l">Begin</div>
+          <div class="chips kb-ends ke-starts">${starts.map((m) => `<button type="button" class="chip${m === ed.s ? ' on' : ''}" data-act="es" data-m="${m}">${hm(m)}</button>`).join('')}</div>
+          <div class="kb-l">Einde</div>
+          <div class="chips kb-ends ke-ends">${ends.length ? ends.map((m) => `<button type="button" class="chip${m === ed.e ? ' on' : ''}" data-act="ee" data-m="${m}">${hm(m)}<small>${dur(m - ed.s)}</small></button>`).join('') : '<span class="ke-none">Vanaf dit uur is je plaats niet vrij.</span>'}</div>
+          <div class="kb-when ke-sum">${ico('clock')}<span>${same ? `<b>${hm(s0)}–${hm(e0)}</b>` : `<s>${hm(s0)}–${hm(e0)}</s> → <b>${hm(ed.s)}–${hm(ed.e || ed.s)}</b>`}</span></div>
+          <button type="button" class="btn kb-go ke-go" data-act="esave"${same || !ed.e ? ' disabled' : ''}>${same ? 'Kies andere uren' : 'Opslaan'}</button>
+          <p class="kb-legal">Je plaats blijft dezelfde. ${isRoom ? 'Je groep blijft erbij.' : ''}</p>`);
+        body.querySelectorAll('.kb-ends .chip.on').forEach((c) => c.scrollIntoView({ block: 'nearest', inline: 'center' }));
+      };
+      draw();
+      kb.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        const act = b.dataset.act;
+        if (act === 'es') { ed.s = Number(b.dataset.m); draw(); return; }
+        if (act === 'ee') { ed.e = Number(b.dataset.m); draw(); return; }
+        if (act === 'done') { closeEdit(); return; }
+        if (act !== 'esave' || b.disabled) return;
+        b.disabled = true; b.innerHTML = '<span class="spin"></span> Opslaan…';
+        const endDate = ed.e >= 1440 ? ymd(addDays(fromYmd(day), 1)) : day;
+        // the same object KURT's own edit page sends back, with the new hours
+        const payload = Object.assign({}, r, { startDate: day, startTime: hm(ed.s), endDate, endTime: ed.e >= 1440 ? '00:00' : hm(ed.e) });
+        try {
+          await send('PUT', '/reservations/', payload);
+          freshRes(); memoClear();
+          if (editLayer !== layer) return;
+          put(body, `<div class="kb-ok">${ico('check')}<b>Aangepast</b><span>${esc(title)} · ${esc(dayLbl(day))} ${hm(ed.s)}–${hm(ed.e)}</span></div><button type="button" class="btn kb-go" data-act="done">Klaar</button>`);
+          show();
+        } catch (err) { draw(err.message || 'Aanpassen lukte niet'); }
+      });
+    }
     /* ---------- taps */
     W.addEventListener('click', (e) => {
       const t = e.target.closest && e.target.closest('#tm-tabs a');
@@ -1154,6 +1279,7 @@
         nav(href);
         return;
       }
+      if (menuEl && !(e.target.closest && e.target.closest('.kr-menu, [data-act="more"]'))) closeMenu();
       const b = e.target.closest && e.target.closest('[data-act]');
       if (!b || b.closest('.kb')) return;
       const act = b.dataset.act;
@@ -1187,12 +1313,13 @@
       } else if (act === 'checkout') {
         e.preventDefault();
         sheet({ title: 'Uitchecken?', msg: b.dataset.n + '. Je plaats komt meteen vrij voor iemand anders.', actions: [{ label: 'Uitchecken', red: true, run: () => validate(b, 20) }] });
+      } else if (act === 'more') {
+        e.preventDefault();
+        if (menuEl && menuEl.dataset.id === b.dataset.id) { closeMenu(); return; }
+        openMenu(b); menuEl.dataset.id = b.dataset.id;
       } else if (act === 'cancel') {
         e.preventDefault();
-        const id = b.dataset.id;
-        sheet({ title: 'Reservatie verwijderen?', msg: b.dataset.n, actions: [{ label: 'Reservatie verwijderen', red: true, run: () => {
-          send('DELETE', '/reservations/' + encodeURIComponent(id) + '/').then(() => { toast('Reservatie verwijderd'); freshRes(); memoClear(); show(); }, (err) => toast(err.message || 'Annuleren lukte niet'));
-        } }] });
+        askCancel(b.dataset.id, b.dataset.n);
       }
     });
     pullRefresh(() => { store.del('kurt:locs'); freshRes(); memoClear(); show(); return new Promise((r) => setTimeout(r, 900)); });
