@@ -1,6 +1,6 @@
 {
- "version": "4.37.1",
- "built": 1796127389598,
+ "version": "4.38.3",
+ "built": 1796466386601,
  "builds": [
   {
    "v": "4.25.2",
@@ -25,9 +25,25 @@
   {
    "v": "4.37.1",
    "built": 1796127389598
+  },
+  {
+   "v": "4.38.3",
+   "built": 1796466386601
   }
  ],
  "news": {
+  "4.38.3": [
+   "Studieplek: je kunt het beginuur nu ook terugzetten naar het uur dat al bezig is."
+  ],
+  "4.38.2": [
+   "Studieplek: ook een reservatie die al bezig is kun je nu naar een later uur verschuiven."
+  ],
+  "4.38.1": [
+   "Studieplek: Vind mijn stoel zit nu alleen in het ⋯-menu, tik ergens op de pagina om dat menu te sluiten, en mooiere ⋯-knop."
+  ],
+  "4.38.0": [
+   "Studieplek: pas de uren van je reservatie aan. Tik op ⋯ bij een reservatie en kies Uren aanpassen. Daar vind je ook Vind mijn stoel en Verwijderen."
+  ],
   "4.37.1": [
    "Hulp: duidelijkere knoppen."
   ],
@@ -54,20 +70,6 @@
   ],
   "4.33.1": [
    "Je studieplek-reservaties staan meteen in de Agenda, ook als je Studieplek nog niet geopend hebt. Examens van januari, juni en augustus staan elk in een eigen blok."
-  ],
-  "4.33.0": [
-   "Rooster heet nu Agenda: je lessen, studieplek-reservaties, deadlines en examens staan samen per dag, en de lijst springt meteen naar vandaag. Onder Examens zie je hoeveel dagen studietijd je tussen twee examens hebt."
-  ],
-  "4.32.0": [
-   "Alma opent nu binnen de app en schuift pas in beeld als het menu klaarstaat: je ziet de oude website niet meer even flitsen. Kies je Alma's één keer opnieuw."
-  ],
-  "4.31.0": [
-   "Studieplek toont of een bibliotheek nu open is: \"Sluit om 20:00\" vlak voor sluiten en \"Nu gesloten\" daarna.",
-   "Kom je na een tijdje terug in Studieplek, dan zijn de vrije plaatsen meteen opnieuw geladen.",
-   "Examens blijft niet meer eindeloos laden: lukt KU Loket niet, dan zie je meteen de knop om je examenrooster te laden."
-  ],
-  "4.30.0": [
-   "Studieplek: nieuwe knop Vind mijn stoel bij je reservatie. Je krijgt de route naar de bibliotheek, de juiste zaal en je plaats op de plattegrond."
   ]
  }
 }

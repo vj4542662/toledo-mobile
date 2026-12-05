@@ -3,7 +3,7 @@
 import re, json, pathlib, os, subprocess
 here = pathlib.Path(__file__).parent
 src = here / 'src'
-VERSION = "4.37.1"
+VERSION = "4.38.3"
 # Two channels: the branch 'beta' is the test channel (only Jeremy's iPhone points there), 'main' is for everyone.
 # The built file points its update links at the branch it was built on. Only on main (or TM_CHANNEL=main) does it
 # build for everyone; anything else builds for the test channel. Release to everyone with: sh release.sh
@@ -15,6 +15,18 @@ assert CHANNEL in ('main', 'beta'), CHANNEL
 # What's new, in plain language for students (no technical terms). Add a line for every version you publish:
 # the app shows these in the update screen and once more right after updating.
 NEWS = {
+    "4.38.3": [
+        "Studieplek: je kunt het beginuur nu ook terugzetten naar het uur dat al bezig is.",
+    ],
+    "4.38.2": [
+        "Studieplek: ook een reservatie die al bezig is kun je nu naar een later uur verschuiven.",
+    ],
+    "4.38.1": [
+        "Studieplek: Vind mijn stoel zit nu alleen in het ⋯-menu, tik ergens op de pagina om dat menu te sluiten, en mooiere ⋯-knop.",
+    ],
+    "4.38.0": [
+        "Studieplek: pas de uren van je reservatie aan. Tik op ⋯ bij een reservatie en kies Uren aanpassen. Daar vind je ook Vind mijn stoel en Verwijderen.",
+    ],
     "4.37.1": [
         "Hulp: duidelijkere knoppen.",
     ],

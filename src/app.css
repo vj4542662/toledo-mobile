@@ -1339,3 +1339,25 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .hp-call .hp-open{margin:12px 0 0}
 .tm4 .hp-call .hp-btns{margin:14px 0 0}
 .tm4 .hp-foot{margin:16px 36px 30px;text-align:center}
+/* ---------- Studieplek: ⋯ menu on a reservation + change hours sheet (v4.38.0) */
+.tm4 .kr-more{color:var(--accent);background:var(--fill);width:36px;height:36px;margin:-4px -4px 0 0}
+.tm4 .kr-more .i{width:20px;height:20px}
+.tm4 .kr-menu{position:fixed;z-index:90;min-width:230px;background:var(--sheet);border-radius:16px;box-shadow:0 12px 40px rgba(24,37,43,.22);overflow:hidden;opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top right;transition:opacity .16s,transform .16s;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.tm4 .kr-menu.on{opacity:1;transform:none}
+.tm4 .kr-menu button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:13px 16px;font-size:16px;color:var(--text);text-align:left}
+.tm4 .kr-menu button+button{border-top:1px solid var(--sep)}
+.tm4 .kr-menu button:active{background:var(--press)}
+.tm4 .kr-menu button .i{width:20px;height:20px;color:var(--accent)}
+.tm4 .kr-menu .red,.tm4 .kr-menu .red .i{color:var(--red)}
+.tm4 .ke-bar{display:flex;gap:2px;height:20px;margin:14px 0 0;border-radius:8px;overflow:hidden}
+.tm4 .ke-bar i{flex:1;background:color-mix(in srgb,var(--green) 26%,transparent)}
+.tm4 .ke-bar i.x{background:var(--fill2)}
+.tm4 .ke-bar i.me{background:var(--green)}
+.tm4 .ke-ticks{display:flex;justify-content:space-between;margin:4px 1px 12px;font-size:11px;color:var(--sub)}
+.tm4 .kb-body>.kb-h+.kb-l,.tm4 .kb-body>.kb-h+.ko-hint{margin-top:14px}
+.tm4 .ke-starts .chip{height:40px}
+.tm4 .ke-none{font-size:14px;color:var(--sub);padding:12px 0}
+.tm4 .ke-sum{margin:0 0 12px;cursor:default}
+.tm4 .ke-sum s{color:var(--sub)}
+.tm4 .kr-mbg{position:fixed;inset:0;z-index:89;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tm4 .kr-more .i{fill:currentColor;stroke:none}
