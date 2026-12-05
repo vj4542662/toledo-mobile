@@ -1,11 +1,7 @@
 {
- "version": "4.38.0",
- "built": 1796464544559,
+ "version": "4.38.1",
+ "built": 1796464996070,
  "builds": [
-  {
-   "v": "4.34.0",
-   "built": 1795684925001
-  },
   {
    "v": "4.35.0",
    "built": 1796061587779
@@ -33,9 +29,16 @@
   {
    "v": "4.38.0",
    "built": 1796464544559
+  },
+  {
+   "v": "4.38.1",
+   "built": 1796464996070
   }
  ],
  "news": {
+  "4.38.1": [
+   "Studieplek: Vind mijn stoel zit nu alleen in het ⋯-menu, tik ergens op de pagina om dat menu te sluiten, en mooiere ⋯-knop."
+  ],
   "4.38.0": [
    "Studieplek: pas de uren van je reservatie aan. Tik op ⋯ bij een reservatie en kies Uren aanpassen. Daar vind je ook Vind mijn stoel en Verwijderen."
   ],
@@ -71,11 +74,6 @@
   ],
   "4.32.0": [
    "Alma opent nu binnen de app en schuift pas in beeld als het menu klaarstaat: je ziet de oude website niet meer even flitsen. Kies je Alma's één keer opnieuw."
-  ],
-  "4.31.0": [
-   "Studieplek toont of een bibliotheek nu open is: \"Sluit om 20:00\" vlak voor sluiten en \"Nu gesloten\" daarna.",
-   "Kom je na een tijdje terug in Studieplek, dan zijn de vrije plaatsen meteen opnieuw geladen.",
-   "Examens blijft niet meer eindeloos laden: lukt KU Loket niet, dan zie je meteen de knop om je examenrooster te laden."
   ]
  }
 }

@@ -1359,3 +1359,5 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .ke-none{font-size:14px;color:var(--sub);padding:12px 0}
 .tm4 .ke-sum{margin:0 0 12px;cursor:default}
 .tm4 .ke-sum s{color:var(--sub)}
+.tm4 .kr-mbg{position:fixed;inset:0;z-index:89;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tm4 .kr-more .i{fill:currentColor;stroke:none}

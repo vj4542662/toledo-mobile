@@ -330,7 +330,7 @@
             const dn = esc(nm(r.resourceName) + ' · ' + dayLbl(r.startDate) + ' ' + r.startTime + '–' + (r.endTime === '00:00' ? '24:00' : r.endTime));
             return `<div class="card kr${live ? ' live' : ''}"><div class="kr-top">${isRoom ? `<span class="kr-seat kr-room">${GROUP}</span>` : `<span class="kr-seat">${esc(seatNo(r.resourceName))}</span>`}<span class="kr-main"><b>${esc(isRoom ? 'Groepsruimte ' + nm(r.resourceName) : nm(r.resourceName))}</b><span>${esc(unit || (r.resourceName || '').split(' - ')[0])}</span></span><button type="button" class="kr-del kr-more" data-act="more" data-id="${esc(r.id)}" data-room="${isRoom ? 1 : ''}" data-edit="${r.isEditable === false ? '' : 1}" data-n="${esc(nm(r.resourceName) + ' · ' + dayLbl(r.startDate) + ' ' + r.startTime)}" aria-label="Meer opties" aria-haspopup="menu">${DOTS}</button></div>
               <div class="kr-when">${ico('clock')}<span><b>${esc(dayLbl(r.startDate))}</b> ${esc(r.startTime)}–${esc(r.endTime === '00:00' ? '24:00' : r.endTime)}${cin ? ' · <em>ingecheckt</em>' : live ? ' · <em>nu</em>' : until(s).toLowerCase() === dayLbl(r.startDate).toLowerCase() ? '' : ` · ${esc(until(s))}`}</span></div>
-              <div class="kr-acts">${live ? `<button type="button" class="${cin ? 'red' : 'pri'}" data-act="${cin ? 'checkout' : 'checkin'}" data-r="${esc(r.resourceId)}" data-id="${esc(r.id)}" data-n="${dn}">${cin ? 'Uitchecken' : 'Inchecken'}</button>` : ''}<a href="#/s/${esc(r.id)}">${isRoom ? 'Vind het lokaal' : 'Vind mijn stoel'}</a></div></div>`;
+              ${live ? `<div class="kr-acts"><button type="button" class="${cin ? 'red' : 'pri'}" data-act="${cin ? 'checkout' : 'checkin'}" data-r="${esc(r.resourceId)}" data-id="${esc(r.id)}" data-n="${dn}">${cin ? 'Uitchecken' : 'Inchecken'}</button></div>` : ''}</div>`;
           }).join('');
           h += `<p class="ko-hint">${ico('info')}Check in met de knop Inchecken of met de QR-code op je plek, binnen het eerste halfuur. 3 keer niet komen opdagen in 14 dagen = een week geen reservaties.</p>`;
         }
@@ -1147,7 +1147,11 @@
     };
     /* ---------- ⋯ menu on a reservation card: Vind mijn stoel, Uren aanpassen, Verwijderen */
     let menuEl = null;
-    function closeMenu() { if (menuEl) { const m = menuEl; menuEl = null; m.classList.remove('on'); setTimeout(() => m.remove(), 180); } }
+    let menuBg = null;
+    function closeMenu() {
+      if (menuBg) { menuBg.remove(); menuBg = null; }
+      if (menuEl) { const m = menuEl; menuEl = null; m.classList.remove('on'); setTimeout(() => m.remove(), 180); }
+    }
     function openMenu(b) {
       closeMenu();
       const id = b.dataset.id, room = !!b.dataset.room;
@@ -1156,6 +1160,12 @@
       m.innerHTML = `<button type="button" role="menuitem" data-m="find">${room ? 'Vind het lokaal' : 'Vind mijn stoel'}${ico('pin')}</button>`
         + (b.dataset.edit ? `<button type="button" role="menuitem" data-m="edit">Uren aanpassen${PEN}</button>` : '')
         + `<button type="button" role="menuitem" class="red" data-m="del">Verwijderen${TRASH}</button>`;
+      // an invisible layer over the whole page: a tap anywhere closes the menu (iOS sends no click for taps on plain text)
+      menuBg = document.createElement('div');
+      menuBg.className = 'kr-mbg'; menuBg.setAttribute('data-tm4', '');
+      menuBg.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); closeMenu(); });
+      menuBg.addEventListener('touchmove', closeMenu, { passive: true });
+      document.body.appendChild(menuBg);
       document.body.appendChild(m);
       const r = b.getBoundingClientRect();
       m.style.top = Math.round(r.bottom + 6) + 'px';
