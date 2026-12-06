@@ -1,6 +1,6 @@
 {
- "version": "4.38.3",
- "built": 1796466386601,
+ "version": "4.39.0",
+ "built": 1796596077389,
  "builds": [
   {
    "v": "4.25.2",
@@ -29,9 +29,16 @@
   {
    "v": "4.38.3",
    "built": 1796466386601
+  },
+  {
+   "v": "4.39.0",
+   "built": 1796596077389
   }
  ],
  "news": {
+  "4.39.0": [
+   "Nieuw in Meer: Delen met medestudenten. Stuur met één tik de link om de app te installeren en de demo naar je vrienden, via WhatsApp, Berichten of een andere app."
+  ],
   "4.38.3": [
    "Studieplek: je kunt het beginuur nu ook terugzetten naar het uur dat al bezig is."
   ],
@@ -67,9 +74,6 @@
   ],
   "4.34.0": [
    "Nieuw in Meer: Sport. Bekijk alle sessies van KU Leuven Sport per dag met de vrije plaatsen, zet een ster bij je eigen sporten, zie de vrije uren van padel, tennis en andere velden, en onder Mijn je sportkaart en je inschrijvingen."
-  ],
-  "4.33.1": [
-   "Je studieplek-reservaties staan meteen in de Agenda, ook als je Studieplek nog niet geopend hebt. Examens van januari, juni en augustus staan elk in een eigen blok."
   ]
  }
 }
