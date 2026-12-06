@@ -328,6 +328,7 @@
   const COUNT_FIELDS = ['entry.262291636', 'entry.1600337097']; // id, versie
   /* Feedback from Meer > Feedback en verbeteringen: text, optional reply address and up to 3 screenshots go to
      Jeremy's Google Apps Script web app (Sheet + Drive folder + mail). Empty = the feedback bar stays hidden. */
+  const SHARE_URL = 'https://vj4542662.github.io/toledo-mobile-demo/'; // install page; the demo is at demo/
   const FEEDBACK_URL = 'https://script.google.com/macros/s/AKfycbwmOpYgRNUoMlJommGM6PvSvrlQqRuolbLZqRGhjClTE8ub7wQ6dhC-9V4Tk7bjNvQRPA/exec';
   function countUser() {
     if (TEST || !COUNT_FORM) return;
@@ -429,6 +430,7 @@
     play: '<circle cx="12" cy="12" r="8.6"/><path d="M10.2 8.7v6.6l5.2-3.3z" fill="currentColor" stroke-width="1.2"/>',
     link: '<path d="M10.2 13.8a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.1 1.1"/><path d="M13.8 10.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.1-1.1"/>',
     pencil: '<path d="M14.6 5.4 18.6 9.4M4.6 19.4l1-4.3L15.7 5a2 2 0 0 1 2.8 0l.5.5a2 2 0 0 1 0 2.8L8.9 18.4z"/>',
+    share: '<path d="M12 14.6V3.8M8.2 7.4 12 3.6l3.8 3.8"/><path d="M8.6 10.4H7.4a1.8 1.8 0 0 0-1.8 1.8v6.4a1.8 1.8 0 0 0 1.8 1.8h9.2a1.8 1.8 0 0 0 1.8-1.8v-6.4a1.8 1.8 0 0 0-1.8-1.8h-1.2"/>',
     bubble: '<path d="M4.6 18.6V7a2 2 0 0 1 2-2h10.8a2 2 0 0 1 2 2v7.4a2 2 0 0 1-2 2H8.5z"/>',
     megaphone: '<path d="M4 10v4a1 1 0 0 0 1 1h2l6.5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16.8 9.2a4 4 0 0 1 0 5.6M19.2 6.8a7.4 7.4 0 0 1 0 10.4"/>',
     chart: '<path d="M5 20v-7M10 20V5.5M15 20v-9.5M20 20V8.5"/>',

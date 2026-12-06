@@ -673,6 +673,7 @@
         { n: 'Instellingen', i: 'sliders', c: '#5d6b73', href: '#instellingen', badge: P.upd ? 1 : 0 },
       ];
       h += `<div class="apps">${APPS.map(app).join('')}</div>`;
+      h += `<div class="group plain fb-bar"><a class="prof" href="${SHARE_URL}" data-act="share"><span class="avatar fb-av">${ico('share')}</span><span class="main"><span class="t">Delen met medestudenten</span><span class="s">Stuur de link om de app te installeren of eerst de demo te proberen.</span></span>${CHEV}</a></div>`;
       if (FEEDBACK_URL || W.__TM_FB__) h += `<div class="group plain fb-bar"><a class="prof" href="#feedback"><span class="avatar fb-av">${ico('bubble')}</span><span class="main"><span class="t">Feedback en verbeteringen</span><span class="s">Loopt er iets mis of heb je een idee? Laat het weten.</span></span>${CHEV}</a></div>`;
       put($('[data-k="body"]', el), h);
     };
@@ -1047,6 +1048,17 @@
       fbsend: () => { if (!fb.busy) sendFeedback(); },
       fbnew: () => { fb.done = false; FILL.feedback(V.feedback.el); },
       hpclr: () => { const el = V.hulp.el, inp = $('input', el); inp.value = ''; P.hpq = ''; $('.clr', el).hidden = true; FILL.hulp(el); inp.focus(); },
+      // "Delen met medestudenten": the iPhone share sheet (pick WhatsApp, Berichten, ...); without it, copy the text
+      share: () => {
+        const text = 'Toledo Mobile maakt van Toledo, je rooster, Studieplek en meer één handige app op je iPhone. Gratis en onofficieel (niet van KU Leuven).\n\nInstalleren: ' + SHARE_URL + '\nEerst proberen in de demo: ' + SHARE_URL + 'demo/';
+        const copy = () => {
+          const ok = () => toast('Link gekopieerd. Plak hem in een bericht.');
+          const old = () => { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length); let r = false; try { r = document.execCommand('copy'); } catch (_) {} ta.remove(); if (r) ok(); else sheet({ title: 'Delen met medestudenten', msg: 'Stuur deze link door: ' + SHARE_URL }); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, old); else old();
+        };
+        if (!navigator.share) { copy(); return; }
+        navigator.share({ title: 'Toledo Mobile', text }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+      },
       hpcopy: (b) => {
         const v = b.dataset.v || '';
         const ok = () => { toast('Gekopieerd: ' + v); b.textContent = 'Gekopieerd'; setTimeout(() => { b.textContent = 'Kopieer'; }, 2000); };

@@ -1251,6 +1251,7 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .fb-bar .prof .t{font-size:17px;line-height:22px;font-weight:700}
 .tm4 .fb-bar .prof .s{display:block;margin-top:2px;color:var(--sub);font-size:13.5px;line-height:18px}
 .tm4 .fb-av .i{width:27px;height:27px}
+.tm4 .fb-bar+.fb-bar{margin-top:12px}
 .tm4 .fb-hero{margin:4px 16px 0;padding:22px 20px;border-radius:var(--r);background:var(--card);box-shadow:var(--shadow);text-align:center}
 .tm4 .fb-hero b,.tm4 .fb-done b{display:block;margin-top:12px;font-size:19px;line-height:24px;font-weight:800}
 .tm4 .fb-hero p,.tm4 .fb-done p{margin:6px auto 0;max-width:300px;color:var(--sub);font-size:14.5px;line-height:20px}
