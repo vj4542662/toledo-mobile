@@ -1362,3 +1362,9 @@ html.tm4.dark .ip-us-hit{color:#8fb8ff}
 .tm4 .ke-sum s{color:var(--sub)}
 .tm4 .kr-mbg{position:fixed;inset:0;z-index:89;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tm4 .kr-more .i{fill:currentColor;stroke:none}
+
+/* check-in reminder (v4.40.0) */
+.tm4 .btn.kb-rem{display:flex;width:100%;margin-bottom:10px}
+.tm4 .btn.kb-rem .i{width:20px;height:20px}
+.tm4 .kr-bell{margin-left:auto;flex:none;display:inline-flex;color:var(--accent)}
+.tm4 .kr-when .kr-bell .i{width:17px;height:17px;color:var(--accent)}

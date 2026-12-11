@@ -1,11 +1,7 @@
 {
- "version": "4.39.0",
- "built": 1796588910870,
+ "version": "4.40.0",
+ "built": 1797011778441,
  "builds": [
-  {
-   "v": "4.36.0",
-   "built": 1796126939728
-  },
   {
    "v": "4.37.0",
    "built": 1796127183744
@@ -33,9 +29,16 @@
   {
    "v": "4.39.0",
    "built": 1796588910870
+  },
+  {
+   "v": "4.40.0",
+   "built": 1797011778441
   }
  ],
  "news": {
+  "4.40.0": [
+   "Studieplek: zet een incheckherinnering in je agenda, na het reserveren of via ⋯ bij je reservatie. Je krijgt een melding bij het begin en 25 minuten later, met een link om meteen in te checken."
+  ],
   "4.39.0": [
    "Nieuw in Meer: Delen met medestudenten. Stuur met één tik de link om de app te installeren en de demo naar je vrienden, via WhatsApp, Berichten of een andere app."
   ],
@@ -71,9 +74,6 @@
    "Weblectures die in een tekst van een vak staan, speel je nu af met één tik. Een vak dat nog niet opengezet is, zegt dat ook gewoon.",
    "Agenda: tik op het pijltje of de les om naar het vak te gaan, en op het blauwe lokaal om naar de zaal te gaan. Lessen zonder lokaal tonen geen \"? ?\" meer.",
    "Alma opent weer meteen, zonder lang te laden."
-  ],
-  "4.34.0": [
-   "Nieuw in Meer: Sport. Bekijk alle sessies van KU Leuven Sport per dag met de vrije plaatsen, zet een ster bij je eigen sporten, zie de vrije uren van padel, tennis en andere velden, en onder Mijn je sportkaart en je inschrijvingen."
   ]
  }
 }
