@@ -186,6 +186,7 @@
       sec.classList.remove('push', 'pop');
       if (anim) { void sec.offsetWidth; sec.classList.add(anim); }
       W.scrollTo(0, keepY); keepY = 0;
+      if (r.name === 'ci') { ciWant = { rid: r.id, d: r.q.get('d') || '', t: r.q.get('t') || '' }; quiet = true; location.replace(K + '/#/'); return; }
       if (r.name === 'l') viewLoc(r.id, my);
       else if (r.name === 'z') viewZone(r.id, r.q, my);
       else if (r.name === 's') viewFind(r.id, my);
@@ -329,7 +330,7 @@
             const cin = live && isIn(r);
             const dn = esc(nm(r.resourceName) + ' · ' + dayLbl(r.startDate) + ' ' + r.startTime + '–' + (r.endTime === '00:00' ? '24:00' : r.endTime));
             return `<div class="card kr${live ? ' live' : ''}"><div class="kr-top">${isRoom ? `<span class="kr-seat kr-room">${GROUP}</span>` : `<span class="kr-seat">${esc(seatNo(r.resourceName))}</span>`}<span class="kr-main"><b>${esc(isRoom ? 'Groepsruimte ' + nm(r.resourceName) : nm(r.resourceName))}</b><span>${esc(unit || (r.resourceName || '').split(' - ')[0])}</span></span><button type="button" class="kr-del kr-more" data-act="more" data-id="${esc(r.id)}" data-room="${isRoom ? 1 : ''}" data-edit="${r.isEditable === false ? '' : 1}" data-n="${esc(nm(r.resourceName) + ' · ' + dayLbl(r.startDate) + ' ' + r.startTime)}" aria-label="Meer opties" aria-haspopup="menu">${DOTS}</button></div>
-              <div class="kr-when">${ico('clock')}<span><b>${esc(dayLbl(r.startDate))}</b> ${esc(r.startTime)}–${esc(r.endTime === '00:00' ? '24:00' : r.endTime)}${cin ? ' · <em>ingecheckt</em>' : live ? ' · <em>nu</em>' : until(s).toLowerCase() === dayLbl(r.startDate).toLowerCase() ? '' : ` · ${esc(until(s))}`}</span></div>
+              <div class="kr-when">${ico('clock')}<span><b>${esc(dayLbl(r.startDate))}</b> ${esc(r.startTime)}–${esc(r.endTime === '00:00' ? '24:00' : r.endTime)}${cin ? ' · <em>ingecheckt</em>' : live ? ' · <em>nu</em>' : until(s).toLowerCase() === dayLbl(r.startDate).toLowerCase() ? '' : ` · ${esc(until(s))}`}</span>${!cin && hasRem(r) && now < s + 30 * 60e3 ? `<span class="kr-bell" title="Herinnering staat in je agenda">${ico('bell')}</span>` : ''}</div>
               ${live ? `<div class="kr-acts"><button type="button" class="${cin ? 'red' : 'pri'}" data-act="${cin ? 'checkout' : 'checkin'}" data-r="${esc(r.resourceId)}" data-id="${esc(r.id)}" data-n="${dn}">${cin ? 'Uitchecken' : 'Inchecken'}</button></div>` : ''}</div>`;
           }).join('');
           h += `<p class="ko-hint">${ico('info')}Check in met de knop Inchecken of met de QR-code op je plek, binnen het eerste halfuur. 3 keer niet komen opdagen in 14 dagen = een week geen reservaties.</p>`;
@@ -359,7 +360,7 @@
       // favourite seats: free right now, and until when?
       // your favourites are probably next: get them ready
       setTimeout(() => { if (my === token) [...new Set(favs().concat(seatFavs().map((f) => f.loc)))].slice(0, 4).forEach(warm); }, 700);
-      get('/reservations').then((r) => { d.res = Array.isArray(r) ? r : []; store.set('kurt:res', { ts: Date.now(), v: d.res }); draw(d); }, () => { if (d.res === undefined) { d.res = []; draw(d); } });
+      get('/reservations').then((r) => { d.res = Array.isArray(r) ? r : []; store.set('kurt:res', { ts: Date.now(), v: d.res }); draw(d); if (my === token) ciOffer(d.res); }, () => { if (d.res === undefined) { d.res = []; draw(d); } });
       if (!cached || Date.now() - cached.ts > 3 * 60e3) {
         once('kurt:locs', locData).then((v) => { store.set('kurt:locs', { ts: Date.now(), v }); d.loc = v; draw(d); }, (e) => {
           if (my === token && !d.loc && !(e && e.auth)) put(sec, empty('warn', 'KURT reageert niet', 'Probeer het straks opnieuw.', `<p style="margin-top:14px"><a class="btn" href="${esc(ORIG('/'))}">Open KURT</a></p>`));
@@ -739,6 +740,7 @@
         if (act === 'gtime') { st.pick = true; draw(); return; }
         if (act === 'ggrp') { addGroup(GRPS()[Number(b.dataset.i)]); return; }
         if (act === 'done') { closeBook(); ss.del('tm4-kurt-g'); nav('#/'); return; }
+        if (act === 'rem') { if (lastBooked) { b.innerHTML = `${ico('check')}Herinnering toegevoegd`; addReminder(lastBooked, lastBooked.unit); } return; }
         if (act !== 'gbook' || b.disabled) return;
         b.disabled = true; b.innerHTML = '<span class="spin"></span> Reserveren…';
         try {
@@ -762,7 +764,8 @@
           store.set('kurt:mates', others.concat((store.get('kurt:mates') || []).filter((m) => !others.some((o) => o.uid === m.uid))).slice(0, 12));
           freshRes(); memoClear();
           kb.querySelector('.kb-when').hidden = true;
-          body.innerHTML = `<div class="kb-ok">${ico('check')}<b>Gereserveerd</b><span>${esc(nm(a.name))} · ${esc(dayLbl(day))} ${hm(start)}–${hm(end)}</span><span>${parts.length} personen. Check in met de QR-code in het lokaal, binnen het eerste halfuur.</span></div><button type="button" class="btn kb-go" data-act="done">Klaar</button>`;
+          body.innerHTML = `<div class="kb-ok">${ico('check')}<b>Gereserveerd</b><span>${esc(nm(a.name))} · ${esc(dayLbl(day))} ${hm(start)}–${hm(end)}</span><span>${parts.length} personen. Check in met de QR-code in het lokaal, binnen het eerste halfuur.</span></div><button type="button" class="btn ghost kb-rem" data-act="rem">${ico('bell')}Herinnering toevoegen</button><button type="button" class="btn kb-go" data-act="done">Klaar</button>`;
+          lastBooked = { resourceId: a.id, resourceName: res.name || a.name, startDate: day, startTime: hm(start), endDate, endTime, unit: a.unit };
         } catch (err) {
           st.err = err.message || 'Reserveren lukte niet'; draw();
         }
@@ -1071,6 +1074,7 @@
           return;
         }
         if (act === 'done') { closeBook(); nav('#/'); return; }
+        if (act === 'rem') { if (lastBooked) { b.innerHTML = `${ico('check')}Herinnering toegevoegd`; addReminder(lastBooked, lastBooked.unit); } return; }
         if (!book) return;
         if (act === 'end') { book.end = Number(b.dataset.m); book.draw(); return; }
         if (act !== 'book' || b.disabled) return;
@@ -1093,7 +1097,8 @@
           freshRes(); memoClear();
           book = null;
           kb.querySelector('.kb-when').hidden = true;
-          put(body, `<div class="kb-ok">${ico('check')}<b>Gereserveerd</b><span>${esc(nm(st.resourceName))} · ${esc(dayLbl(d.value))} ${esc(t.display)}–${hm(end)}</span><span>Check in met de QR-code op je plek, binnen het eerste halfuur.</span></div><button type="button" class="btn kb-go" data-act="done">Klaar</button>`);
+          put(body, `<div class="kb-ok">${ico('check')}<b>Gereserveerd</b><span>${esc(nm(st.resourceName))} · ${esc(dayLbl(d.value))} ${esc(t.display)}–${hm(end)}</span><span>Check in met de QR-code op je plek, binnen het eerste halfuur.</span></div><button type="button" class="btn ghost kb-rem" data-act="rem">${ico('bell')}Herinnering toevoegen</button><button type="button" class="btn kb-go" data-act="done">Klaar</button>`);
+          lastBooked = { resourceId: av.id, resourceName: st.resourceName || av.name, startDate: d.value, startTime: t.value, endDate, endTime, unit: av.unit };
         } catch (err) {
           book.draw();
           body.insertAdjacentHTML('afterbegin', `<p class="ko-hint err">${ico('warn')}${esc(err.message || 'Reserveren lukte niet')}</p>`);
@@ -1145,8 +1150,58 @@
       const kr = krList(c.v).map((r) => [r.id, r.sd, r.st, r.ed, r.et, r.n.replace(/[~!]/g, ' ')].join('~')).join('!');
       return u + (u.includes('?') ? '&' : '?') + 'kr=' + encodeURIComponent(kr);
     };
+    /* ---------- check-in reminder: an .ics with 2 items for the iPhone's own Agenda (alerts come from Agenda, also when Safari is closed)
+       item 1 = the booking, alert at the start; item 2 = 5 minutes at start+25, alert "nog 5 min". iOS shows the item's title in the
+       alert, not the VALARM text, so the second message needs its own item. Link in the item: #/ci/<resourceId>?d=<day>&t=<time> */
+    const remMap = () => { const m = store.get('kurt:rem') || {}; const now = Date.now(); Object.keys(m).forEach((k) => { if (m[k] < now - 864e5) delete m[k]; }); return m; };
+    const remKey = (r) => r.resourceId + '|' + r.startDate + '|' + r.startTime;
+    const hasRem = (r) => !!remMap()[remKey(r)];
+    const ciLink = (r) => K + '/#/ci/' + r.resourceId + '?d=' + r.startDate + '&t=' + encodeURIComponent(r.startTime);
+    function addReminder(r, unit) {
+      const s = fromYmd(r.startDate, r.startTime);
+      const e = r.endTime === '00:00' && r.endDate !== r.startDate ? fromYmd(r.endDate, '24:00') : fromYmd(r.endDate || r.startDate, r.endTime);
+      if (s + 25 * 60e3 < Date.now()) { toast('Deze reservatie is al meer dan 25 minuten bezig'); return; }
+      const isRoom = !/\d\s*$/.test(String(r.resourceName || ''));
+      const what = isRoom ? 'Groepsruimte ' + nm(r.resourceName) : nm(r.resourceName);
+      const u = unit || String(r.resourceName || '').split(' - ')[0];
+      const z = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+      const tx = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+      // fold long lines (max 75 bytes: 60 characters stays below that, also with é or –)
+      const fold = (l) => { let o = ''; while (l.length > 60) { o += l.slice(0, 60) + '\r\n '; l = l.slice(60); } return o + l; };
+      const link = ciLink(r), uid = 'kurt-' + r.resourceId + '-' + r.startDate + '-' + r.startTime.replace(':', '');
+      const ev = (id, a, b, title, desc, transp) => ['BEGIN:VEVENT', 'UID:' + id + '@toledo-mobile', 'DTSTAMP:' + z(Date.now()), 'DTSTART:' + z(a), 'DTEND:' + z(b),
+        'SUMMARY:' + tx(title), 'LOCATION:' + tx(u), 'URL:' + link, 'DESCRIPTION:' + tx(desc), transp ? 'TRANSP:TRANSPARENT' : 'TRANSP:OPAQUE',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + tx(title), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Toledo Mobile//Studieplek//NL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
+        .concat(ev(uid + '-a', s, e, 'Inchecken · ' + what, 'Check in binnen 30 minuten na de start, anders telt het als no-show.\n\nNu inchecken: ' + link, false))
+        .concat(ev(uid + '-b', s + 25 * 60e3, s + 30 * 60e3, 'Nog 5 min om in te checken', 'Als je dat nog niet gedaan hebt: ' + what + ', ' + u + '.\n\nNu inchecken: ' + link, true))
+        .concat(['END:VCALENDAR']);
+      const ics = lines.map(fold).join('\r\n') + '\r\n';
+      const m = remMap(); m[remKey(r)] = e; store.set('kurt:rem', m);
+      const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+      // iPhone: open the file itself, then iOS shows "Voeg toe aan agenda". Elsewhere: download it
+      if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) location.href = url;
+      else { const a = document.createElement('a'); a.href = url; a.download = 'studieplek-' + r.startDate + '.ics'; document.body.appendChild(a); a.click(); a.remove(); }
+      setTimeout(() => URL.revokeObjectURL(url), 60e3);
+    }
+    const resById = (id) => { const c = store.get('kurt:res'); return c && Array.isArray(c.v) ? c.v.find((x) => String(x.id) === String(id)) : null; };
+    const unitOf = (r) => { const c = store.get('kurt:locs'); const hit = libOf(r, c && c.v && c.v.tiles ? c.v.tiles.flatMap((t) => t.locations) : []); return hit && hit.unit ? hit.unit : ''; };
+    // opened from the link in the Agenda item: show Studieplek and offer the check-in for that booking
+    let ciWant = null;
+    function ciOffer(list) {
+      if (!ciWant) return;
+      const w = ciWant; ciWant = null;
+      const r = list.find((x) => String(x.resourceId) === w.rid && x.startDate === w.d && x.startTime === w.t);
+      if (!r) { toast('Deze reservatie staat er niet meer'); return; }
+      const b = sec.querySelector(`[data-act="checkin"][data-id="${CSS.escape(String(r.id))}"], [data-act="checkout"][data-id="${CSS.escape(String(r.id))}"]`);
+      if (!b) { toast('Inchecken kan vanaf 15 minuten voor het begin'); return; }
+      const card = b.closest('.card'); if (card) card.scrollIntoView({ block: 'center' });
+      if (b.dataset.act === 'checkout') { toast('Je bent al ingecheckt'); return; }
+      sheet({ title: 'Nu inchecken?', msg: b.dataset.n, actions: [{ label: 'Inchecken', run: () => validate(b, 10) }] });
+    }
     /* ---------- ⋯ menu on a reservation card: Vind mijn stoel, Uren aanpassen, Verwijderen */
     let menuEl = null;
+    let lastBooked = null;
     let menuBg = null;
     function closeMenu() {
       if (menuBg) { menuBg.remove(); menuBg = null; }
@@ -1157,7 +1212,10 @@
       const id = b.dataset.id, room = !!b.dataset.room;
       const m = document.createElement('div');
       m.className = 'kr-menu'; m.setAttribute('data-tm4', ''); m.setAttribute('role', 'menu');
-      m.innerHTML = `<button type="button" role="menuitem" data-m="find">${room ? 'Vind het lokaal' : 'Vind mijn stoel'}${ico('pin')}</button>`
+      const rr = resById(id);
+      const canRem = rr && fromYmd(rr.startDate, rr.startTime) + 25 * 60e3 > Date.now();
+      m.innerHTML = (canRem ? `<button type="button" role="menuitem" data-m="rem">${hasRem(rr) ? 'Herinnering opnieuw toevoegen' : 'Herinner mij'}${ico('bell')}</button>` : '')
+        + `<button type="button" role="menuitem" data-m="find">${room ? 'Vind het lokaal' : 'Vind mijn stoel'}${ico('pin')}</button>`
         + (b.dataset.edit ? `<button type="button" role="menuitem" data-m="edit">Uren aanpassen${PEN}</button>` : '')
         + `<button type="button" role="menuitem" class="red" data-m="del">Verwijderen${TRASH}</button>`;
       // an invisible layer over the whole page: a tap anywhere closes the menu (iOS sends no click for taps on plain text)
@@ -1177,7 +1235,8 @@
         if (!x) return;
         e.stopPropagation();
         closeMenu();
-        if (x.dataset.m === 'find') nav('#/s/' + id);
+        if (x.dataset.m === 'rem') { const q = resById(id); if (q) addReminder(q, unitOf(q)); }
+        else if (x.dataset.m === 'find') nav('#/s/' + id);
         else if (x.dataset.m === 'edit') editRes(id);
         else askCancel(id, b.dataset.n);
       });
