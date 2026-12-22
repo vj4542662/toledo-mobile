@@ -9,10 +9,10 @@ import { LoketFrame } from './loket.jsx';
 
 /** our four steps and the screen of KU Loket behind each: w says what it is about, k what KU Loket calls it */
 export const ISP_STEPS = [
-  { id: 'vakken', app: 'zr_0442', tab: 'boekOpo', t: 'Kies je vakken', w: 'Vink aan wat je dit jaar volgt en bewaar.', k: 'Selecteer je opleidingsonderdelen', tip: ['Een opleidingsonderdeel is gewoon een vak.', 'Vink elk vak aan dat je dit jaar volgt, ook een vak dat je herneemt.', 'Klik op Opslaan en lees de meldingen die je krijgt.'] },
-  { id: 'uurrooster', app: 'zr_0442', tab: 'reekskeuze', t: 'Kies je lesreeksen', w: 'Voor sommige vakken kies je zelf in welke reeks of groep je les volgt.', k: 'Vervolledig je uurrooster', tip: ['Bij "Nog te kiezen reeksen" zie je welke vakken nog een keuze vragen.', 'Let op lessen die op hetzelfde moment vallen.', 'Staat er niets? Dan hoef je hier niets te kiezen.'] },
+  { id: 'vakken', app: 'zr_0442', tab: 'boekOpo', t: 'Kies je vakken', w: 'Vink aan wat je dit jaar volgt en bewaar.', k: 'Selecteer je opleidingsonderdelen', tip: ['Een opleidingsonderdeel is gewoon een vak. Verplichte vakken en vakken die je moet hernemen, staan meestal al aangevinkt.', 'Vink aan wat je nog meer volgt, en vink uit wat je niet volgt.', 'Klik op Opslaan en lees de meldingen die je krijgt.'] },
+  { id: 'uurrooster', app: 'zr_0442', tab: 'reekskeuze', t: 'Kies je lesreeksen', w: 'Voor sommige vakken kies je zelf in welke reeks of groep je les volgt.', k: 'Vervolledig je uurrooster', tip: ['Links staan je vakken. Een groen vinkje betekent dat er niets meer te kiezen is.', 'Klap een ander vak open, kies je reeks uit de lijst en klik op Opslaan. Kijk ook na of er geen lessen samenvallen.', 'Kies ook als het niet verplicht is, want anders is je uurrooster onvolledig. Soms legt je faculteit op welke reeks je neemt.'] },
   { id: 'examens', app: 'zr_0363', tab: '', t: 'Leg je examens vast', w: 'Alleen als je opleiding dat vraagt vóór je indient.', k: 'Vervolledig je IER', tip: ['IER is je individueel examenrooster.', 'Een examen met een potlood erbij kan je zelf kiezen of wijzigen.', '"Kies examen" bewaart je keuze meteen. Momenten kunnen vol geraken.'] },
-  { id: 'indienen', app: 'zr_0442', tab: 'boekOpo', t: 'Dien je ISP in', w: 'Pas na het indienen kan je opleiding het goedkeuren.', k: 'Dien je ISP in', tip: ['Klik in KU Loket op Volgende tot je bij "Dien je ISP in" bent.', 'Kijk je vakken en studiepunten nog eens na en dien in.', 'De status wordt dan Ingediend. Blijft die op "Nog in te dienen" staan, lees dan de meldingen in KU Loket.'] },
+  { id: 'indienen', app: 'zr_0442', tab: 'boekOpo', t: 'Dien je ISP in', w: 'Kijk eerst alles na: daarna kan je zelf niets meer wijzigen.', k: 'Dien je ISP in', tip: ['Klik in KU Loket op Volgende tot je bij "Dien je ISP in" bent.', 'Kijk je vakken en studiepunten nog eens na. Een ingediend ISP is definitief: daarna kan je zelf niets meer wijzigen.', 'De status wordt dan Ingediend. Blijft die op "Nog in te dienen" staan, lees dan de meldingen in KU Loket.'] },
 ];
 
 /** what is done (true), what is left (false) and what only KU Loket can tell (null), per step */
@@ -29,12 +29,12 @@ function progress(isp, exams) {
 function Dates({ isp }) {
   const t = now();
   const L = [
-    isp.opens1 && [isp.opens1, 'ISP open', 'Je kan je vakken kiezen'], isp.closes1 && [isp.closes1, 'Deadline', 'Laatste dag om in te dienen'], isp.approve1 && [isp.approve1, 'Goedkeuring', 'Je krijgt een mail, meestal ten laatste op 15 november'],
+    isp.opens1 && [isp.opens1, 'ISP open', 'Je kan je vakken kiezen'], isp.closes1 && [isp.closes1, 'Deadline', 'Laatste dag om in te dienen'], isp.approve1 && [isp.approve1, 'Uiterlijk goedgekeurd', 'Normaal krijg je je mail al tegen 15 november'],
     isp.opens2 && [isp.opens2, 'ISP opnieuw open', 'Voor vakken van het tweede semester'], isp.closes2 && [isp.closes2, 'Tweede deadline', 'Laatste dag voor wijzigingen'],
   ].filter(Boolean);
   if (!L.length) return null;
   const ni = L.findIndex((x) => dayDiff(x[0], t) >= 0);
-  return <ol class="tmln">{L.map(([d, a, b], i) => <li key={d} class={cx(i < ni || ni < 0 ? 'past' : i === ni ? 'next' : '')}><i /><span><b>{a}</b><small>{b}</small></span><em>{dDate(d)}{i === ni ? <small>{dayDiff(d, t) === 0 ? 'vandaag' : dayDiff(d, t) === 1 ? 'morgen' : `nog ${dayDiff(d, t)} dagen`}</small> : null}</em></li>)}</ol>;
+  return <section class="box"><h3>Belangrijke data</h3><ol class="tmln">{L.map(([d, a, b], i) => <li key={d} class={cx(i < ni || ni < 0 ? 'past' : i === ni ? 'next' : '')}><i /><span><b>{a}</b><small>{b}</small></span><em>{dDate(d)}{i === ni ? <small>{dayDiff(d, t) === 0 ? 'vandaag' : dayDiff(d, t) === 1 ? 'morgen' : `nog ${dayDiff(d, t)} dagen`}</small> : null}</em></li>)}</ol><Source href={SOURCES.dates}>KU Leuven, deadlines van het ISP</Source></section>;
 }
 
 function Check({ ok, children }) { return <li class={ok === true ? 'ok' : ok === false ? 'no' : ''}>{ok === true ? <I.CircleCheck size={19} /> : ok === false ? <I.TriangleAlert size={19} /> : <I.Eye size={19} />}<span>{children}</span></li>; }
@@ -56,6 +56,7 @@ export function Isp({ step }) {
   const list = isp.groups.flatMap((g) => g.c.filter((c) => c.st === 'now').map((c) => ({ ...c, g: g.t })));
   const sem = [[1, 'Eerste semester', isp.sp.s1], [2, 'Tweede semester', isp.sp.s2], [0, 'Hele jaar', isp.sp.y]];
   const pick = (exams || []).filter((x) => x.choose).length, left = isp.series ? isp.series.left : null;
+  const who = <>Dat kan bij <a class="lk" href={H('/loket/zr_0442/communicatie')}>Contact in KU Loket</a>.</>;
   return (
     <Page title={<>Mijn ISP <span class="yr">{isp.year}-{Number(isp.year) + 1}</span><Tag tone={S.tone}>{S.t}</Tag></>} sub={[isp.prog, isp.spec].filter(Boolean).join(", ")} class="isp">
       <div class={cx('isp-top', st.tone)}>
@@ -77,6 +78,7 @@ export function Isp({ step }) {
                 <Check ok={left > 0 ? false : left === 0 ? true : undefined}>{left > 0 ? <>Er {left === 1 ? 'is' : 'zijn'} nog {plural(left, 'lesreeks', 'lesreeksen')} te kiezen. <a class="lk" href={H('/isp/uurrooster')}>Nu kiezen</a>.</> : left === 0 ? 'Al je lesreeksen zijn gekozen.' : <>Zijn al je lesreeksen gekozen? <a class="lk" href={H('/isp/uurrooster')}>Kijk het na</a>.</>}</Check>
                 <Check>Je hebt {total} studiepunten. Wil je dit jaar afstuderen, kijk dan na of je met deze vakken aan al je studiepunten komt.</Check>
               </ul>
+              <Note icon={I.TriangleAlert} tone="warn"><b>Indienen is definitief.</b> Daarna kan je zelf niets meer wijzigen aan je ISP.</Note>
             </section>
           ) : null}
           <section><div class="sec"><h2>Je vakken dit jaar</h2><span class="sub small">{total} studiepunten</span></div>
@@ -85,15 +87,19 @@ export function Isp({ step }) {
           </section>
         </div>
         <aside>
-          <section class="box"><h3>Belangrijke data</h3><Dates isp={isp} /></section>
+          <Dates isp={isp} />
           <section class="box"><h3>Vragen</h3>
             <Explain title="Wat is een ISP?"><p>Je individueel studieprogramma: de lijst van vakken die je dit jaar volgt. Zodra je ze bewaart, zie je je uurrooster. Een dag later staan de vakken vanzelf op Toledo.</p><p>Volg je twee opleidingen, dan vul je er per opleiding een in.</p></Explain>
-            <Explain title="Wat als ik te laat ben?"><p>Na de deadline kan je zelf niets meer wijzigen. Alleen je ISP-verantwoordelijke kan dat dan nog. Contacteer die zo snel mogelijk.</p></Explain>
-            <Explain title="Wanneer is het goedgekeurd?"><p>Je krijgt een mail, meestal ten laatste op 15 november en uitzonderlijk op 30 november. Hoor je niets, contacteer dan je ISP-verantwoordelijke.</p></Explain>
-            <Explain title="Kan ik later nog wisselen?"><p>Ja, in februari{isp.opens2 ? <>, van <b>{dDate(isp.opens2)}</b> tot en met <b>{dDate(isp.closes2)}</b></> : ''}. Dan kan je enkel nog vakken van het tweede semester wijzigen. Vakken van het eerste semester en jaarvakken liggen dan vast.</p></Explain>
+            <Explain title="Waarom kan ik nog niet indienen?"><p>Misschien moet je nog een verplichte lesreeks of een examenmoment kiezen. KU Loket zegt dan wat er ontbreekt.</p><p>In de eerste week dat het ISP open is, kunnen alleen studenten met enkel plichtvakken al indienen. Vanaf midden september kan iedereen.</p></Explain>
+            <Explain title="Kan ik nog iets wijzigen na het indienen?"><p>Nee, een ingediend ISP is definitief. Klopt er iets niet, contacteer dan je ISP-verantwoordelijke. {who}</p></Explain>
+            <Explain title="Wat als ik te laat ben?"><p>Na de deadline kan je zelf niets meer wijzigen. Alleen je ISP-verantwoordelijke kan dat dan nog. Contacteer die zo snel mogelijk. {who}</p></Explain>
+            <Explain title="Wanneer is het goedgekeurd?"><p>Je krijgt een mail, ten laatste op 15 november. Heb je dan nog niets gehoord, contacteer dan je ISP-verantwoordelijke. {who}</p><p>Uitzonderlijk duurt het tot 30 november.</p></Explain>
+            <Explain title="Kan ik later nog wisselen?"><p>Ja, {isp.opens2 ? <>van <b>{dDate(isp.opens2)}</b> tot en met <b>{dDate(isp.closes2)}</b></> : 'bij KU Leuven opent het ISP opnieuw in februari'}. Dan kan je enkel nog vakken van het tweede semester wijzigen. Vakken van het eerste semester en jaarvakken liggen dan vast.</p></Explain>
             <Explain title="Moet ik mijn examens nu al kiezen?"><p>Dat hangt af van je opleiding. Werkt die met vroege examenplanning, dan kan je je ISP pas indienen als al je momenten vastliggen. Anders krijg je je examenrooster na de goedkeuring, ten laatste vijf weken voor de eerste examenperiode.</p></Explain>
             <Explain title="Vrijstelling of buitenland?"><p>Dat vraag je apart aan: <a class="lk" href={H('/loket/zr_0332')}>vrijstellingen</a> of <a class="lk" href={H('/loket/zr_0122')}>studeren in het buitenland</a>.</p></Explain>
             <Source href={SOURCES.isp}>KU Leuven over het ISP</Source>
+            <Source href={SOURCES.faq}>filmpje en vragen over het invullen</Source>
+            <Source href={SOURCES.plan}>wanneer je wat kan doen</Source>
           </section>
         </aside>
       </div>

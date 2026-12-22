@@ -66,11 +66,12 @@ async function oneIsp(reg) {
     g.c.push({ code, t: str(n.title), sp: num(n.credits) || 0, sem: PER(n.offerPeriod), st, url: web(n.ectsURL), must: n.opoObligated === 'X' });
   });
   box.forEach((g) => { if (g.c.length) out.push({ t: g.t, c: g.c }); });
-  const spec = N.find((n) => n.otype === 'SP'), text = str(reg.deadlineText), Y = YEAR[yr] || {}, D = {};
-  Object.entries(Y).forEach(([k, v]) => { D[k] = fromYmd(v); });
+  const spec = N.find((n) => n.otype === 'SP'), text = str(reg.deadlineText), at = day(reg.deadlineDate), D = {};
+  Object.entries(YEAR[yr] || {}).forEach(([k, v]) => { D[k] = fromYmd(v); });
+  if (at && !Object.values(D).includes(at)) Object.keys(D).forEach((k) => { delete D[k]; }); // another school of the association, with its own calendar
   const sp = { s1: num(tot.firstPeriod), s2: num(tot.secondPeriod), y: num(tot.wholeYear) };
   if (sp.s1 == null) { const mine = out.flatMap((g) => g.c).filter((c) => c.st === 'now'), add = (k) => mine.filter((c) => c.sem === k).reduce((a, c) => a + c.sp, 0); Object.assign(sp, { s1: add(1), s2: add(2), y: add(0) }); }
-  return { id: pid, prog: str(reg.programmeDescription), spec: spec ? str(spec.description || spec.title) : '', year: yr, status: str(reg.status) || 'GI', state: text === 'open' ? 'open' : text === 'volgendeOpen' ? 'next' : 'closed', date: day(reg.deadlineDate), sp: { s1: sp.s1 || 0, s2: sp.s2 || 0, y: sp.y || 0 }, ...D, groups: out };
+  return { id: pid, prog: str(reg.programmeDescription), spec: spec ? str(spec.description || spec.title) : '', year: yr, status: str(reg.status) || 'GI', state: text === 'open' ? 'open' : text === 'volgendeOpen' ? 'next' : 'closed', date: at, sp: { s1: sp.s1 || 0, s2: sp.s2 || 0, y: sp.y || 0 }, ...D, groups: out };
 }
 export async function isp() {
   const S = 'ZC_ISP_ST_OPO_SRV', q = (p) => `RegistrationSet?$filter=${encodeURIComponent(`page eq '${p}'`)}`, soft = (p) => p.catch((e) => { if (e.auth) throw e; return null; });

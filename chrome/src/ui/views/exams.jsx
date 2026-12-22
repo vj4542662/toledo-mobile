@@ -35,7 +35,7 @@ export function Exams() {
         </div>
         <aside><section class="box"><h3>Vragen</h3>
           <Explain title="Kan ik een examen verplaatsen?"><p>Alleen als er in KU Loket een potlood bij staat. Je ziet dan welke andere momenten nog vrij zijn. Je nieuwe keuze wordt meteen bewaard.</p></Explain>
-          <Explain title="Kan het uur nog veranderen?"><p>Ja. Kijk je rooster de avond voor het examen na, en die ochtend nog eens.</p></Explain>
+          <Explain title="Kan het uur nog veranderen?"><p>Ja. Kijk je rooster de avond voor het examen na, en die ochtend nog eens.</p><p>Ook de duur kan anders zijn dan wat hier staat. Die hoor je bij het begin van het examen.</p></Explain>
           <Explain title="Kan ik me uitschrijven?"><p>Vanaf vier weken voor het examen, met de knop "Schrijf uit" in KU Loket. Voor een paper kan dat niet.</p><p>Let op: niet deelnemen kost je wel een examenkans, ook als je je uitschrijft.</p></Explain>
           <Explain title="Mijn examens staan er niet"><p>Niet elke campus werkt met dit examenrooster. Kijk dan op de website van je faculteit.</p></Explain>
           <Source href={SOURCES.ier}>KU Leuven over het examenrooster</Source>

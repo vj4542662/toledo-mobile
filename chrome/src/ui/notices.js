@@ -9,10 +9,14 @@ export const SOURCES = {
   start: 'https://www.kuleuven.be/onderwijs/student/pasingeschreven/isp-ier-hoe-zit-dat',
   enroll: 'https://toledo.kuleuven.be/studentenhandleiding-toledo/in-en-uitschrijven',
   dates: 'https://icts.kuleuven.be/docs/at/cm/isp/s/17_isp_overzicht_deadlines',
+  plan: 'https://www.kuleuven.be/onderwijs/student/examens/ier/ierschema', // when you may submit, and that a submitted ISP is final
+  faq: 'https://www.kuleuven.be/onderwijs/student/traject/hoe-vul-ik-mijn-isp-in',
+  closed: 'https://toledo.kuleuven.be/studentenhandleiding-toledo/veelgestelde-vragen',
 };
 export const ISP_STATUS = {
   NI: { t: 'Nog in te dienen', tone: 'orange' }, IG: { t: 'Ingediend', tone: 'blue' }, IB: { t: 'In behandeling', tone: 'blue' }, GG: { t: 'Goedgekeurd', tone: 'green' }, GI: { t: 'Nog niet beschikbaar', tone: '' },
 };
+const NAME = { NI: 'Je ISP is niet ingediend', IG: 'Je ISP is ingediend', IB: 'Je ISP is in behandeling', GG: 'Je ISP is goedgekeurd', GI: 'Je ISP is nog niet beschikbaar' };
 const days = (n) => (n <= 0 ? 'vandaag nog' : n === 1 ? 'nog tot morgen' : `nog ${n} dagen`);
 
 /** the state of the ISP in one sentence and one next step */
@@ -21,9 +25,13 @@ export function ispState(isp, at = now()) {
   const n = isp.date ? dayDiff(isp.date, at) : null;
   const second = isp.state === 'open' && isp.opens2 && dayDiff(isp.date, isp.opens2) >= 0; // the period in February
   if (isp.state === 'open' && isp.status === 'NI') return { tone: n <= 7 ? 'bad' : 'warn', open: true, second, n, title: `Je hebt ${days(n)} om je ISP in te dienen`, text: `De deadline is ${dLong(isp.date)}. Daarna sluit het ISP en kan je zelf niets meer wijzigen.`, act: 'Verder met mijn ISP' };
-  if (isp.state === 'open') return { tone: 'calm', open: true, second, n, title: second ? `Je kan je ISP aanpassen tot en met ${dDate(isp.date)}` : `Je ISP staat open tot en met ${dDate(isp.date)}`, text: second ? 'Alleen vakken van het tweede semester. Vakken van het eerste semester en jaarvakken liggen vast.' : (ISP_STATUS[isp.status] || {}).t || '', act: 'ISP aanpassen' };
-  if (isp.state === 'next') return { tone: 'calm', open: false, n, title: isp.status === 'GG' ? 'Je ISP is goedgekeurd' : (ISP_STATUS[isp.status] || { t: 'Je ISP' }).t, text: `Je kan je ISP opnieuw aanpassen vanaf ${dDate(isp.date)}.`, act: 'ISP bekijken' };
-  return { tone: 'calm', open: false, n, title: isp.status === 'GG' ? 'Je ISP is goedgekeurd' : (ISP_STATUS[isp.status] || { t: 'Je ISP' }).t, text: 'Je kan je ISP nu niet zelf aanpassen. Een wijziging vraag je aan je ISP-verantwoordelijke.', act: 'ISP bekijken' };
+  // KU Leuven: "zodra het ISP is doorgestuurd, is het definitief en kan je zelf geen aanpassingen meer doen"
+  if (isp.state === 'open' && isp.status === 'GI') return { tone: 'calm', open: false, n, title: NAME.GI, text: 'Sommige opleidingen openen het later. Je faculteit laat je weten wanneer je kan beginnen.', act: 'ISP bekijken' };
+  if (isp.state === 'open' && (isp.status !== 'GG' || !second)) return { tone: 'calm', open: false, sent: true, n, title: NAME[isp.status] || NAME.IG, text: `Dat is definitief: je kan er zelf niets meer aan wijzigen. Klopt er iets niet, contacteer dan je ISP-verantwoordelijke.${!second && isp.opens2 ? ` Vakken van het tweede semester kan je nog wijzigen vanaf ${dDate(isp.opens2)}.` : ''}`, act: 'ISP bekijken' };
+  if (isp.state === 'open') return { tone: 'calm', open: true, second, n, title: `Je kan je ISP aanpassen tot en met ${dDate(isp.date)}`, text: 'Alleen vakken van het tweede semester. Vakken van het eerste semester en jaarvakken liggen vast. Wijzig je iets, dien je ISP dan opnieuw in.', act: 'ISP aanpassen' };
+  // missed: only the ISP-verantwoordelijke can still help
+  if (isp.status === 'NI' && !(isp.state === 'next' && isp.opens1 && isp.date === isp.opens1)) return { tone: 'bad', open: false, n, title: NAME.NI, text: 'De deadline is voorbij en je kan zelf niets meer wijzigen. Contacteer zo snel mogelijk je ISP-verantwoordelijke.', act: 'ISP bekijken' };
+  return { tone: 'calm', open: false, n, title: NAME[isp.status] || 'Je ISP', text: isp.state === 'next' ? `Je kan je ISP opnieuw aanpassen vanaf ${dDate(isp.date)}.` : 'Je kan je ISP nu niet zelf aanpassen. Een wijziging vraag je aan je ISP-verantwoordelijke.', act: 'ISP bekijken' };
 }
 
 /** what is still open for the ISP, in words: ["1 lesreeks kiezen", "1 examenmoment kiezen"] */

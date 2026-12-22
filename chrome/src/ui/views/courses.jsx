@@ -6,7 +6,7 @@ import { CourseTile, Fix, Oops, Page, Source, failed, isNew, why } from '../part
 import { SOURCES } from '../notices.js';
 import { useCourses, useUpdates } from '../shell.jsx';
 import { api, H, refresh, savePref, toast, useData, useS } from '../store.js';
-import { cvars, cx, matches, plural } from '../util.js';
+import { cvars, cx, matches, plural, say } from '../util.js';
 import { ColorPick, toggleFav } from './course.jsx';
 
 const semName = (s) => (s === 1 ? 'Eerste semester' : s === 2 ? 'Tweede semester' : 'Hele jaar');
@@ -23,7 +23,7 @@ export function Courses() {
   const G = [...[1, 2, 0].map((s) => [semName(s), list.filter((c) => c.kind === 'vak' && c.sem === s)]), ['Communities', list.filter((c) => c.kind === 'community')]].filter((g) => g[1].length);
   const Row = ({ c }) => (
     <div class={cx('cr', !c.open && 'off')} style={cvars(c.color)}>
-      {c.open ? <a class="cr-m" href={H('/vak/' + c.pk)}><Cover code={c.code || c.title} color={c.color} src={c.img} /><span class="m"><b>{c.title}</b><small>{[c.code, (c.staff || []).slice(0, 2).map((s) => s.name).join(', ')].filter(Boolean).join(' · ')}</small></span></a> : <span class="cr-m"><Cover code={c.code || c.title} color={c.color} /><span class="m"><b>{c.title}</b><small>{c.code} · nog niet geopend door de docent</small></span></span>}
+      {c.open ? <a class="cr-m" href={H('/vak/' + c.pk)}><Cover code={c.code || c.title} color={c.color} src={c.img} /><span class="m"><b>{c.title}</b><small>{[c.code, (c.staff || []).slice(0, 2).map((s) => s.name).join(', ')].filter(Boolean).join(' · ')}</small></span></a> : <span class="cr-m"><Cover code={c.code || c.title} color={c.color} /><span class="m"><b>{c.title}</b><small>{[c.code, say(c, 'nog niet geopend door de docent')].filter(Boolean).join(' · ')}</small></span></span>}
       <span class="cr-e">{per[c.pk] ? <Tag tone="blue">{per[c.pk]} nieuw</Tag> : null}<span class="sub">{c.sp ? `${c.sp} studiepunten` : ''}</span>
         <Pop width={262} button={({ toggle }) => <button type="button" class="ib" title="Kleur kiezen" aria-label="Kleur kiezen" onClick={toggle}><i class="sqr" /></button>}><div class="mi-h">Kleur van dit vak</div><ColorPick c={c} /></Pop>
         <IconBtn icon={I.Star} label={c.fav ? 'Uit favorieten halen' : 'Bij je favorieten zetten'} on={c.fav} onClick={() => toggleFav(c)} />
@@ -33,7 +33,8 @@ export function Courses() {
   return (
     <Page title="Alle vakken" sub="Vakken met een ster staan links in je menu" acts={<Btn kind="pri" icon={I.Plus} href={H('/inschrijven')}>Inschrijven</Btn>}>
       <div class="bar"><div style={{ width: 300 }}><Find value={q} onInput={setQ} placeholder="Zoek op naam, code of docent" /></div>{years.length > 1 ? <div class="chips">{years.slice(0, 5).map((v) => <Chip key={v} on={v === y} onClick={() => setYr(v)}>{v}-{Number(v) + 1}</Chip>)}</div> : null}<span class="sp" /><Seg label="Weergave" value={view} onChange={(v) => savePref('cView', v)} items={[{ id: 'tegels', label: 'Tegels', icon: I.LayoutGrid }, { id: 'lijst', label: 'Lijst', icon: I.List }]} /></div>
-      {loading ? <Skel n={4} h={150} /> : err ? <Oops title="Je vakken laden niet" err={err} reload={reload} /> : G.length ? G.map(([t, l]) => <section key={t}><div class="sec"><h2>{t}</h2><span class="sub small">{plural(l.length, t === 'Communities' ? 'community' : 'vak', t === 'Communities' ? 'communities' : 'vakken')}</span></div>{view === 'tegels' ? <div class="cts four">{l.map((c) => (c.open ? <CourseTile c={c} n={per[c.pk]} key={c.pk} /> : <div class="ct off" style={cvars(c.color)} key={c.pk}><Cover code={c.code || c.title} color={c.color} /><span class="ct-b"><b>{c.title}</b><small>Nog niet geopend door de docent</small></span></div>))}</div> : <div class="crl">{l.map((c) => <Row c={c} key={c.pk} />)}</div>}</section>) : <Empty icon={I.Search} title="Geen vak gevonden">Zoek je een vak waar je nog niet voor ingeschreven bent? <a class="lk" href={H('/inschrijven')}>Ga naar inschrijven</a>.</Empty>}
+      {loading ? <Skel n={4} h={150} /> : err ? <Oops title="Je vakken laden niet" err={err} reload={reload} /> : G.length ? G.map(([t, l]) => <section key={t}><div class="sec"><h2>{t}</h2><span class="sub small">{plural(l.length, t === 'Communities' ? 'community' : 'vak', t === 'Communities' ? 'communities' : 'vakken')}</span></div>{view === 'tegels' ? <div class="cts four">{l.map((c) => (c.open ? <CourseTile c={c} n={per[c.pk]} key={c.pk} /> : <div class="ct off" style={cvars(c.color)} key={c.pk}><Cover code={c.code || c.title} color={c.color} /><span class="ct-b"><b>{c.title}</b><small>{say(c, 'Nog niet geopend door de docent')}</small></span></div>))}</div> : <div class="crl">{l.map((c) => <Row c={c} key={c.pk} />)}</div>}</section>) : <Empty icon={I.Search} title="Geen vak gevonden">Zoek je een vak waar je nog niet voor ingeschreven bent? <a class="lk" href={H('/inschrijven')}>Ga naar inschrijven</a>.</Empty>}
+      {!q && list.some((c) => !c.open) ? <div style={{ maxWidth: 720, marginTop: 30 }}><Explain title="Waarom kan ik een grijs vak niet openen?"><p>De docent heeft het nog niet opengezet. Een vak kan op Toledo ook uit meerdere cursussen bestaan, waarvan de docent er maar één gebruikt. De andere blijven dan het hele jaar dicht.</p><p>Wil je toch toegang, contacteer dan de docent.</p></Explain><Source href={SOURCES.closed}>studentenhandleiding Toledo, veelgestelde vragen</Source></div> : null}
     </Page>
   );
 }
