@@ -168,35 +168,41 @@ export async function announcements(pk) {
   const t = Date.now(), l = (await all(`${V1}courses/${pk}/announcements?limit=100`)).filter((a) => !a.isDraft && (!a.startDateRestriction || ms(a.startDateRestriction) <= t) && (!a.endDateRestriction || ms(a.endDateRestriction) >= t));
   return Promise.all(l.map(async (a) => ({ id: a.id, title: String(a.title || 'Aankondiging').trim(), author: (await userOf(a.creatorUserId)).name, date: ms(a.startDateRestriction || a.createdDate), read: !a.readStatus || a.readStatus.isRead !== false, body: text(a.body), pinned: !!(a.isPinned || a.pinned) })));
 }
+export const readAnnouncement = (pk, id) => write('PUT', `${V1}courses/${pk}/announcements/${id}/status`, { isRead: true });
 
-/* ---- discussions */
+/* ---- discussions. A discussion is a forum with one message in it: the question itself. What people write are replies to that message. */
 const msg = (m, meId, st) => ({ id: m.id, up: m.parentId || '', name: m.postAsAnonymous ? 'Anoniem' : full(m) || m.postedName || 'Onbekend', me: m.userId === meId, staff: !m.postAsAnonymous && st.has(m.userId), date: ms(m.postDate), html: m.lifecycle === 'DELETED' ? '<p><em>Dit bericht is verwijderd.</em></p>' : text(m.body), read: !m.messageStatus || m.messageStatus.isRead !== false, kidsN: (m.messageStatus && m.messageStatus.numberOfChildren) || 0, replies: [] });
 const forum = (pk, fid) => `${V1}courses/${pk}/discussionboards/default/forums/${fid}`;
 async function thread(pk, fid, meId, st) {
-  const seen = new Map(), top = [];
-  const add = (l) => l.filter((m) => m.lifecycle !== 'DRAFT').map((m) => { const x = msg(m, meId, st); if (!seen.has(x.id)) seen.set(x.id, x); return seen.get(x.id); });
+  const seen = new Map(), top = []; let first = false;
+  const add = (l) => l.filter((m) => m.lifecycle !== 'DRAFT').map((m) => { const x = msg(m, meId, st); if (m.postFirst) first = true; if (!seen.has(x.id)) seen.set(x.id, x); return seen.get(x.id); });
   add(await all(`${forum(pk, fid)}/messages?limit=100`, 5));
-  // answers that did not come along are asked per message
-  const ask1 = async (x) => { const have = [...seen.values()].filter((y) => y.up === x.id).length; if (x.kidsN > have) { const l = add(await soft(all(`${forum(pk, fid)}/messages/${x.id}/replies?limit=100`, 3), [])); l.forEach((y) => { if (!y.up || y.up === y.id) y.up = x.id; }); await Promise.all(l.map(ask1)); } };
-  await Promise.all([...seen.values()].map(ask1));
+  // answers don't come along with a message, they are asked per message
+  const deeper = async (x) => { const have = [...seen.values()].filter((y) => y.up === x.id).length; if (x.kidsN > have) { const l = add(await soft(all(`${forum(pk, fid)}/messages/${x.id}/replies?limit=100`, 3), [])); l.forEach((y) => { if (!y.up || y.up === y.id) y.up = x.id; }); await Promise.all(l.map(deeper)); } };
+  await Promise.all([...seen.values()].map(deeper));
   for (const x of seen.values()) { const p = x.up && x.up !== x.id ? seen.get(x.up) : null; if (p) p.replies.push(x); else top.push(x); }
-  const by = (a, b) => a.date - b.date; seen.forEach((x) => x.replies.sort(by));
-  return { msgs: top.sort((a, b) => b.date - a.date), n: seen.size, unread: [...seen.values()].filter((x) => !x.read && !x.me).length };
+  const by = (a, b) => a.date - b.date; seen.forEach((x) => x.replies.sort(by)); top.sort(by);
+  return { top, first, all: [...seen.values()] };
 }
+/** the topics of a course; a teacher can put them in folders */
+const topics = async (pk, id = 'INTERACTIVE', up = '') => (await Promise.all((await all(`${V1}courses/${pk}/contents/${id}/children?limit=100`)).filter((x) => x.visibility !== 'HIDDEN').map((x) => (/folder/.test(handler(x)) ? soft(topics(pk, x.id, String(x.title || '').trim()), []) : [{ x, up }])))).flat();
 export async function discussions(pk, meId, lead) {
-  const l = (await all(`${V1}courses/${pk}/contents/INTERACTIVE/children?limit=100`)).filter((x) => x.visibility !== 'HIDDEN'), st = new Set((lead || []).map((s) => s.id));
-  const out = await Promise.all(l.map(async (x) => {
-    const d = (x.contentDetail && (x.contentDetail['resource/x-bb-forumlink'] || x.contentDetail[handler(x)])) || {}, fid = d.id || (d.forum && d.forum.id); if (!fid) return null;
-    const [f, t] = await Promise.all([soft(get(forum(pk, fid)), {}), soft(thread(pk, fid, meId, st), { msgs: [], n: 0, unread: 0 })]);
-    const who = x.creatorUserId || (f && f.creatorUserId) || d.creatorUserId, u = who ? await userOf(who) : null, end = ms(f && f.endDate), g = x.genericReadOnlyData || {};
-    const last = Math.max(0, ...t.msgs.map(function m(y) { return Math.max(y.date, ...y.replies.map(m)); }));
-    return { id: x.id, fid, title: String(x.title || (f && f.title) || 'Discussie').trim(), by: (u && u.name) || '', staff: !!u && st.has(u.id), date: ms((f && (f.createdDate || f.startDate)) || x.createdDate || x.modifiedDate), last, unread: t.unread, n: t.n, html: text(f && f.description) || text(x.description), canPost: !(f && f.isAvailable === false) && !(end && end < Date.now()), graded: !!g.hasGradeColumn, due: ms(g.dueDate), msgs: t.msgs };
+  const st = new Set((lead || []).map((s) => s.id));
+  const out = await Promise.all((await topics(pk)).map(async ({ x, up }) => {
+    const d = (x.contentDetail && (x.contentDetail['resource/x-bb-forumlink'] || x.contentDetail[handler(x)])) || {}, fid = d.id; if (!fid) return null;
+    const [f, t] = await Promise.all([soft(get(forum(pk, fid)), {}), soft(thread(pk, fid, meId, st), { top: [], all: [] })]);
+    const q = t.top.length === 1 ? t.top[0] : null, msgs = (q ? q.replies : t.top).slice().sort((a, b) => b.date - a.date), rest = t.all.filter((m) => m !== q), end = ms(f && f.endDate), g = x.genericReadOnlyData || {};
+    return { id: x.id, fid, root: q ? q.id : '', title: String(x.title || (f && f.title) || 'Discussie').trim(), set: up, by: q ? q.name : '', staff: !!(q && q.staff), mine: !!(q && q.me), date: q ? q.date : ms(f && f.createdDate) || ms(x.modifiedDate), last: Math.max(0, ...rest.map((m) => m.date)), unread: t.all.filter((m) => !m.read && !m.me).length, n: rest.length, html: (q && q.html) || text(f && f.description), first: !!t.first && !rest.some((m) => m.me), canPost: !(f && f.isAvailable === false) && !(end && end < Date.now()), until: end, graded: !!g.hasGradeColumn, due: ms(g.dueDate), msgs };
   }));
   return out.filter(Boolean).sort((a, b) => (b.last || b.date) - (a.last || a.date));
 }
 const said = (me, html, x) => ({ body: { rawText: html, displayText: html }, subject: null, lifecycle: 'PUBLISHED', postAsAnonymous: false, userId: me.id, postedName: me.name, postDate: new Date().toISOString(), editDate: new Date().toISOString(), ...x });
-export const post = (pk, fid, me, html) => write('POST', `${forum(pk, fid)}/messages`, said(me, html, { forumId: fid, parentId: null }));
 export const reply = (pk, fid, mid, me, html) => write('POST', `${forum(pk, fid)}/messages/${mid}/replies`, said(me, html, { forumId: fid, parentId: mid }));
+/** marks what you just read, message by message, the way Toledo itself does */
+export const readTopic = (pk, d) => { const todo = []; const w = (l) => l.forEach((m) => { if (!m.read && !m.me) todo.push(m.id); w(m.replies); }); w(d.msgs); if (d.root && d.unread > todo.length) todo.push(d.root); return Promise.all(todo.map((id) => line(() => write('PATCH', `${forum(pk, d.fid)}/messages/${id}/states`, { readStateInd: true })))); };
+/** some courses let students start a topic themselves */
+export const canStart = async (pk) => { const x = await soft(get(`${V1}courses/${pk}/contents/INTERACTIVE`), {}), m = x && x.permissions && x.permissions.contentHandlerPermissionMap; return !!(m && m.createDiscussion); };
+export const post = (pk, d, me, html) => (d.root ? reply(pk, d.fid, d.root, me, html) : write('POST', `${forum(pk, d.fid)}/messages`, said(me, html, { forumId: d.fid, parentId: null })));
 
 /* ---- grades of tests and assignments */
 const WORD = { complete: 'Voltooid', completed: 'Voltooid', incomplete: 'Onvolledig', pass: 'Geslaagd', passed: 'Geslaagd', fail: 'Niet geslaagd', failed: 'Niet geslaagd' };
@@ -225,7 +231,9 @@ export async function conversations(pk, meId) {
   }))).sort((a, b) => b.date - a.date);
 }
 export const conversation = async (pk, id, meId) => (await all(`${V1}courses/${pk}/conversations/${id}/messages?limit=100`, 5)).map((m) => chat(m, meId)).sort((a, b) => a.date - b.date);
-export const newConversation = (pk, ids, html, mail) => write('POST', `${V1}courses/${pk}/conversations?sendEmailToParticipants=${!!mail}`, { participantIds: ids, messages: [{ body: { rawText: html, displayText: '' } }], canBeRepliedTo: true });
+/** some courses only allow answering, or no messages at all */
+export async function mailRules(pk) { const [o, l] = await Promise.all([soft(get(`${V1}courses/${pk}/conversations/options`), {}), soft(get(`${V1}courses/${pk}/conversations?limit=1&offset=0`), {})]); return { create: !(l && l.permissions && l.permissions.create === false), reply: !(o && o.isMessagesReadOnly), staffOnly: /instructor|staff/i.test((o && o.messageOption) || '') }; }
+export const newConversation = (pk, ids, html, mail = true) => write('POST', `${V1}courses/${pk}/conversations?sendEmailToParticipants=${!!mail}`, { participantIds: ids, messages: [{ body: { rawText: html, displayText: '' } }], canBeRepliedTo: true });
 export const say = (pk, id, html) => write('POST', `${V1}courses/${pk}/conversations/${id}/messages`, { body: { rawText: html, displayText: '' } });
 
 /* ---- groups */

@@ -24,7 +24,7 @@ const RULES = [
   ['POST', ULTRA, new RegExp(`^/learn/api/v1/${C}/discussionboards/default/forums/${ID}/messages(/${ID}/replies)?$`), 'discussie'],
   ['PATCH', ULTRA, new RegExp(`^/learn/api/v1/${C}/discussionboards/default/forums/${ID}/messages/${ID}/states$`), 'discussie gelezen'],
   ['POST', ULTRA, new RegExp(`^/learn/api/v1/${C}/conversations(/${ID}/messages)?$`), 'bericht'],
-  ['PATCH', ULTRA, new RegExp(`^/learn/api/v1/${C}/(conversations|announcements)/${ID}(/states|/messages/${ID})?$`), 'gelezen'],
+  ['PUT', ULTRA, new RegExp(`^/learn/api/v1/${C}/announcements/${ID}/status$`), 'gelezen'],
   ['POST', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items$/, 'agenda'],
   ['PATCH', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
   ['DELETE', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
