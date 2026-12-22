@@ -1,0 +1,179 @@
+/* A pretend Toledo for testing: the portal, Blackboard, KU Loket and Kaltura on one local server, answering in the shapes the
+   real ones use, about the invented student of the demo. Nothing here talks to the real sites.
+   node test/mock/server.mjs [port]; GET /__log gives every write, POST /__set {"out":["ultra"]} signs a site out. */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:https';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mock, ME } from '../../src/data/mock.js';
+
+const WEEK = 7 * 864e5, T0 = new Date(2026, 8, 29, 12, 24).getTime(), SHIFT = Math.round((Date.now() - T0) / WEEK) * WEEK;
+const move = (t) => (t ? shiftDay(t) : 0);
+function shiftDay(t) { const d = new Date(t); d.setDate(d.getDate() + SHIFT / 864e5); return d.getTime(); } // by calendar day, so 08:30 stays 08:30
+const iso = (t) => new Date(move(t)).toISOString(), p2 = (n) => String(n).padStart(2, '0');
+const sapDay = (t) => { const d = new Date(move(t)); return `/Date(${Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())})/`; }, sapTime = (t) => { const d = new Date(t); return `PT${p2(d.getHours())}H${p2(d.getMinutes())}M00S`; }, dmy = (t) => { const d = new Date(move(t)); return `${p2(d.getDate())}-${p2(d.getMonth() + 1)}-${d.getFullYear()}`; };
+const C = await mock.courses(), byPk = new Map(C.map((c) => [c.pk, c]));
+C.forEach((c) => { c.lu = c.kind === 'vak' ? `ULTRA-B-KUL-${c.code}-2627` : `ULTRA-C-KUL-${c.pk.replace(/\D/g, '')}`; });
+const people = new Map([[ME.id, { id: '_1_1', name: ME.name, email: ME.email }]]); let pid = 100;
+const who = (n) => { for (const p of people.values()) if (p.name === n) return p; const p = { id: `_${++pid}_1`, name: n, email: n.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').trim().replace(/ +/g, '.') + '@kuleuven.be' }; people.set(p.id, p); return p; };
+const user = (n) => { const p = typeof n === 'string' ? who(n) : n, [g, ...f] = p.name.split(' '); return { id: p.id, givenName: g, familyName: f.join(' '), preferredDisplayName: p.name, emailAddress: p.email }; };
+const MEID = '_1_1';
+
+/* ---- Blackboard: contents as a flat list with parents */
+const items = new Map(); let n = 5000;
+const fileJson = (f) => ({ fileName: f.name, mimeType: { pdf: 'application/pdf' }[f.ext] || 'application/octet-stream', fileSize: f.size, permanentUrl: `/bbcswebdav/pid-1/${encodeURIComponent(f.name)}`, viewerUrl: '', resourceUrl: `/bbcswebdav/pid-1/${encodeURIComponent(f.name)}` });
+const anchor = (f) => `<a href="${fileJson(f).permanentUrl}" data-bbtype="attachment" data-bbfile='${JSON.stringify({ ...fileJson(f), displayName: f.name, linkName: f.name, render: 'attachment' }).replace(/'/g, '&#39;')}'>${f.name}</a>`;
+const kaltura = (v, t) => `<a href="#" data-bbtype="embedded-app" data-bbfile='${JSON.stringify({ url: `https://kaltura-kaf.edu.kuleuven.cloud/browseandembed/index/media/entryid/0_${v.replace(/[^a-z0-9]/g, '').padEnd(8, 'x').slice(0, 8)}/showDescription/false`, title: t, linkRefId: '_77_1', deploymentId: '1' })}'></a>`;
+function add(pk, up, x) {
+  const id = /^_\d+_1$/.test(x.id) ? x.id : `_${++n}_1`, base = { id, parentId: up, title: x.title, modifiedDate: iso(x.date || T0 - 6 * 864e5), state: { done: 'Completed', started: 'Started' }[x.state] || 'None', visibility: 'VISIBLE', isReviewable: true, permissions: { canUpdateReviewState: true }, contentDetail: {}, __pk: pk, __new: !!x.isNew, __old: x.id };
+  const put = (h, d) => { base.contentHandler = h; base.contentDetail = { [h]: d }; items.set(id, base); return id; };
+  if (x.kind === 'folder') { put('resource/x-bb-folder', {}); x.kids.forEach((k) => add(pk, id, k)); } else if (x.kind === 'doc') { put('resource/x-bb-folder', { isBbPage: true }); items.set(`_${++n}_1`, { id: `_${n}_1`, parentId: id, title: 'ultraDocumentBody', contentHandler: 'resource/x-bb-document', contentDetail: {}, body: { rawText: x.body + (x.files || []).map((f) => anchor(f.file)).join(''), displayText: x.body + (x.files || []).map((f) => anchor(f.file)).join('') }, __pk: pk }); } else if (x.kind === 'file') put('resource/x-bb-file', { file: fileJson(x.file) });
+  else if (x.kind === 'video') { put('resource/x-bb-folder', { isBbPage: true }); items.set(`_${++n}_1`, { id: `_${n}_1`, parentId: id, title: 'ultraDocumentBody', contentHandler: 'resource/x-bb-document', contentDetail: {}, body: { rawText: kaltura(x.id, x.title) }, __pk: pk }); } else if (x.kind === 'link') put('resource/x-bb-externallink', { url: x.url });
+  else put('resource/x-bb-asmt-test-link', { assessment: { id: 'a1' }, gradingColumn: { id: col(pk, id), dueDate: x.due ? iso(x.due) : null, possible: x.task.points, assessmentSubtype: x.kind === 'task' ? 'Assignment' : 'Test' } }), (base.__task = x.task);
+  return id;
+}
+const cols = new Map(), col = (pk, id) => { const k = `_${900000 + Number(id.split('_')[1])}_1`; cols.set(k, { pk, cid: id }); return k; };
+const kidsOf = (pk, up) => [...items.values()].filter((x) => x.__pk === pk && x.parentId === up).map(({ __pk, __new, __old, __task, ...x }) => x);
+for (const c of C) for (const x of await mock.contents(c.pk)) add(c.pk, 'ROOT', x);
+// a page with everything on it: text, a file in between, two weblectures and a film from YouTube
+add('_90103_1', 'ROOT', { id: 'mix', kind: 'doc', title: 'Week 2: regressie in het kort', body: `<h2>Voor de les</h2><p>Lees <strong>hoofdstuk 3</strong> en bekijk dit bestand:</p>${anchor({ name: 'Voorbereiding week 2.pdf', ext: 'pdf', size: 310000 })}<p>Daarna de eerste opname.</p>${kaltura('mixeen', 'Regressie, deel 1')}<p>En de tweede:</p>${kaltura('mixtwee', 'Regressie, deel 2')}<p>Nog een filmpje:</p><a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" data-bbtype="video" data-bbfile='{"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","title":"Uitleg op YouTube"}'>Uitleg</a><p>Vragen? Zie de <a href="https://ultra.edu.kuleuven.cloud/ultra/courses/_90103_1/announcements">aankondigingen</a>.</p>` });
+const msgUser = (m) => (m.me ? { id: MEID, name: ME.name } : who(m.name));
+
+/* ---- discussions, announcements, messages, groups, gradebook */
+const boards = {}; let f0 = 300, mid = 7000;
+for (const c of C) {
+  boards[c.pk] = (await mock.discussions(c.pk)).map((d) => {
+    const fid = `_${++f0}_1`, root = `_${++mid}_1`, all = [], mk = (m, up) => { const u = msgUser(m), id = `_${++mid}_1`; all.push({ id, parentId: up, userId: u.id, ...user(u), id2: 0, body: { rawText: m.html }, postDate: iso(m.date), lifecycle: 'PUBLISHED', messageStatus: { isRead: m.read !== false, numberOfChildren: m.replies.length } }); all[all.length - 1].id = id; m.replies.forEach((r) => mk(r, id)); };
+    const a = who(d.by); all.push({ ...user(a), id: root, parentId: null, userId: a.id, subject: d.title, body: { rawText: d.html }, postDate: iso(d.date), lifecycle: 'PUBLISHED', messageStatus: { isRead: true, numberOfChildren: d.msgs.length } }); d.msgs.forEach((m) => mk(m, root));
+    return { fid, cid: `_${++n}_1`, title: d.title, all, date: iso(d.date) };
+  });
+}
+const anns = {}, convs = {}; let a0 = 200, c0 = 400;
+for (const c of C) {
+  anns[c.pk] = (await mock.announcements(c.pk)).map((a) => ({ id: `_${++a0}_1`, title: a.title, body: { rawText: a.body, displayText: a.body }, createdDate: iso(a.date), creatorUserId: who(a.author).id, isDraft: false, readStatus: { isRead: a.read }, __old: a.id }));
+  convs[c.pk] = (await mock.conversations(c.pk)).map((v) => ({ id: `_${++c0}_1`, participantIds: [MEID, ...v.who.map((x) => who(x).id)], includesAllMembers: false, unreadCount: v.unread, totalCount: v.msgs.length, updatedDate: iso(v.date), canBeRepliedTo: true, all: v.msgs.map((m, i) => ({ id: `_${c0}${i}_1`, sender: user(msgUser(m)), senderId: msgUser(m).id, body: { rawText: m.html }, postDate: iso(m.date), isRead: m.read })) }));
+}
+const agenda = await mock.agenda(), exams = await mock.exams(), updates = await mock.updates(), isp = await mock.isp(), study = await mock.study();
+
+/* ---- answers */
+const state = { out: [], log: [], hits: {} };
+const page = (rows) => ({ results: rows, paging: { nextPage: '' } }), od = (rows) => ({ d: { results: rows } });
+const loc = (r) => ({ results: r ? [{ mnemonic: r.code.split(' ')[0], roomNumber: r.code.split(' ')[1], roomName: r.name.toUpperCase(), locationId: r.id }] : [] });
+const newItem = (u) => { const c = C.find((x) => x.title === u.source); const x = c && [...items.values()].find((y) => y.__pk === c.pk && (y.__old === u.cid || y.title === u.title)); return x ? x.id : ''; };
+function portal(m, p, q, body) {
+  if (m !== 'GET') return m === 'PATCH' ? {} : null;
+  if (p === 'user') return { userId: ME.nr, givenName: ME.given, familyName: ME.family, language: 'nl' };
+  if (p === 'enrollments') return C.map((c, i) => ({ id: `e${i}`, learningUnitId: c.lu, title: c.code ? `${c.title} [${c.code}]` : c.title, color: c.color, favorite: c.fav, semester: { 1: 'SEMESTER1', 2: 'SEMESTER2' }[c.sem] || 'YEAR', academicYear: c.code ? '2627' : '0', type: c.kind === 'vak' ? 'course' : 'community', available: c.open, official: c.official, role: 'Learner', link: `https://icts-p-toledo-journey.cloud.icts.kuleuven.be/learningUnits/ultraLink?batchUid=${c.lu}` }));
+  if (/^enrollments\/.+\/nl$/.test(p)) { const c = C.find((x) => p.includes(x.lu)); return { ectsLink: c.ects || null, description: '', instructors: c.staff.map((s) => { const [g, ...f] = s.name.split(' '); return { firstName: g, lastName: f.join(' ') }; }) }; }
+  if (p === 'events') return updates.map((u, i) => { const c = C.find((x) => x.title === u.source), k = u.kind === 'announcement' ? `?announcementId=${(anns[c.pk].find((a) => a.title === u.title) || {}).id || ''}` : u.kind === 'content' ? `?contentId=${newItem(u)}` : ''; return { id: `ev${i}`, type: u.kind === 'advalvas' ? 'advalvas' : 'blackboard', subType: u.kind, title: u.title, date: move(u.date), read: u.read, sourceId: c ? c.lu : '', source: c ? c.title : 'Ad Valvas', color: u.color, url: u.kind === 'advalvas' ? `https://icts-p-toledo-valvas.cloud.icts.kuleuven.be/student/messages/${800 + i}/external` : `https://ultra.edu.kuleuven.cloud/ultra/courses/${c.pk}/outline${k}` }; });
+  if (p === 'emails/unread') return { value: 4 };
+  if (p === 'links') return [{ links: [{ label: 'KURT', url: 'https://kurt3.ghum.kuleuven.be/' }, { label: 'LIMO', url: 'https://limo.libis.be/index.html' }, { label: 'KALTURA-MYMEDIA', url: 'https://ultra.edu.kuleuven.cloud/webapps/mymedia' }] }];
+  if (p === 'info') return [];
+  return null;
+}
+const colJson = (k, g) => ({ id: k, name: g.title, displayName: g.title, contentId: g.cid, score: { possible: g.max }, grading: { due: g.due ? iso(g.due) : null, attemptsAllowed: g.tries === 'Onbeperkt' ? 0 : 1 }, gradebookCategoryId: g.cat === 'Test' ? '_1_1' : '_2_1', availability: { available: 'Yes' } });
+const book = {}; for (const c of C) { const own = [...cols].filter(([, v]) => v.pk === c.pk), g = await mock.grades(c.pk); book[c.pk] = own.map(([k, v]) => { const x = items.get(v.cid), y = g.find((z) => z.title === x.title) || {}; return { ...y, k, cid: v.cid, title: x.title, max: x.__task.points, tries: x.__task.tries, due: y.due || 0, text: x.__task.text }; }).concat(g.filter((y) => !own.some(([, v]) => items.get(v.cid).title === y.title)).map((y, i) => ({ ...y, k: `_${880000 + i + Number(c.pk.split('_')[1])}_1`, cid: '' }))); }
+function learn(m, p, q, body) {
+  let r;
+  if (p === 'v1/users/me') return { id: MEID, givenName: ME.given, familyName: ME.family, studentId: '0789012', emailAddress: ME.email, avatar: null };
+  if (p === 'v1/users/me/memberships') return page(C.filter((c) => c.open).map((c) => ({ id: 'm' + c.pk, role: 'S', isAvailable: true, course: { id: c.pk, courseId: c.lu, displayName: c.code ? `${c.title} [${c.code}]` : c.title, isAvailable: true, isOrganization: c.kind === 'community' } })));
+  if ((r = /^v1\/users\/(_\d+_1)$/.exec(p))) { const u = people.get(r[1]) || (r[1] === MEID ? { id: MEID, name: ME.name, email: ME.email } : null); return u ? user(u) : null; }
+  if (p === 'v1/calendars/calendarItems') return page(agenda.filter((x) => x.kind === 'deadline' || (x.kind === 'eigen' && x.id.startsWith('own'))).map((x) => { const k = x.kind === 'deadline' ? [...cols].find(([, v]) => v.cid === x.cid) : null; return x.kind === 'eigen' ? { itemSourceId: '_31_1', itemSourceType: 'blackboard.data.calendar.CalendarEntry', calendarId: 'PERSONAL', title: x.title, startDate: iso(x.start), endDate: iso(x.end) } : { itemSourceId: k ? k[0] : x.id, itemSourceType: 'blackboard.platform.gradebook2.GradableItem', calendarId: x.pk, title: x.title, startDate: iso(x.start), endDate: iso(x.end), dynamicCalendarItemProps: { eventType: x.what === 'quiz' ? 'Test' : 'Assignment' } }; }));
+  if (/^public\/v1\/calendars\/items/.test(p)) return m === 'POST' ? { id: '_32_1', ...body } : {};
+  if ((r = /^(v1|public\/v[12])\/courses\/(_\d+_1)\/?(.*)$/.exec(p))) return course(m, r[1], r[2], r[3], q, body);
+  if (p === 'public/v1/lti/placements') return page([{ id: '_9_1', name: 'Wiskundebibliotheek', description: 'Oefenen met formules', allowStudents: true, availability: { available: 'Yes' }, launchLink: '/webapps/blackboard/execute/blti/launchPlacement?x=1' }]);
+  return null;
+}
+function course(m, v, pk, p, q, body) {
+  let r; const c = byPk.get(pk); if (!c) return null;
+  if (v === 'v1') {
+    if (p === '') return { id: pk, isBannerVisible: true, bannerImageThumbnail: null };
+    if (p === 'memberships') { const st = c.staff.map((s) => ({ userId: who(s.name).id, role: s.role === 'Assistent' ? 'T' : 'P', courseRole: { roleBucket: 'TEACHING' }, user: user(s.name) })); return page(q.get('roleBucket') ? st : [...st, ...['Emma Declercq', 'Jonas Maes', 'Sofie Aerts', 'Tuur Mertens', 'Youssef El Amrani'].map((x) => ({ userId: who(x).id, role: 'S', courseRole: { roleBucket: 'LEARNING' }, user: user(x) })), { userId: MEID, role: 'S', courseRole: { roleBucket: 'LEARNING' }, user: user({ id: MEID, name: ME.name, email: ME.email }) }]); }
+    if (p === 'contents/indicators') return page([...items.values()].filter((x) => x.__pk === pk && x.__new).map((x) => ({ contentId: x.id, newData: true })));
+    if (p === 'contents/INTERACTIVE') return { id: 'INTERACTIVE', permissions: { contentHandlerPermissionMap: { createDiscussion: pk === '_90103_1' } } };
+    if (p === 'contents/INTERACTIVE/children') return page(boards[pk].map((d) => ({ id: d.cid, title: d.title, contentHandler: 'resource/x-bb-forumlink', contentDetail: { 'resource/x-bb-forumlink': { id: d.fid } }, modifiedDate: d.date, visibility: 'VISIBLE', genericReadOnlyData: {} })));
+    if ((r = /^contents\/(ROOT|_\d+_1)\/children$/.exec(p))) return page(kidsOf(pk, r[1]));
+    if ((r = /^contents\/(_\d+_1)$/.exec(p))) return items.get(r[1]) || null;
+    if (p === 'announcements') return page(anns[pk]);
+    if ((r = /^announcements\/(_\d+_1)\/status$/.exec(p))) { const a = anns[pk].find((x) => x.id === r[1]); if (a) a.readStatus.isRead = true; return {}; }
+    if ((r = /^discussionboards\/default\/forums\/(_\d+_1)(?:\/(.*))?$/.exec(p))) {
+      const d = boards[pk].find((x) => x.fid === r[1]); if (!d) return null; let k; const t = r[2] || '';
+      if (!t) return { id: d.fid, title: d.title, isAvailable: true, createdDate: d.date };
+      if (t === 'messages' && m === 'GET') return page(d.all.slice(0, 1)); // the list only gives the question itself, like the real one
+      if ((k = /^messages\/(_\d+_1)\/states$/.exec(t))) { const x = d.all.find((y) => y.id === k[1]); if (x && body && body.readStateInd) x.messageStatus.isRead = true; return {}; }
+      if ((k = /^messages(?:\/(_\d+_1)\/replies)?$/.exec(t))) { if (m === 'GET') return page(d.all.filter((x) => x.parentId === k[1])); const x = { ...user({ id: MEID, name: ME.name, email: '' }), id: `_${++mid}_1`, parentId: k[1] || null, userId: MEID, body: body.body, postDate: new Date().toISOString(), lifecycle: 'PUBLISHED', messageStatus: { isRead: true, numberOfChildren: 0 } }; d.all.push(x); const up = d.all.find((y) => y.id === k[1]); if (up) up.messageStatus.numberOfChildren++; return x; }
+    }
+    if (p === 'conversations') { if (m === 'POST') { const x = { id: `_${++c0}_1`, participantIds: [MEID, ...body.participantIds], unreadCount: 0, totalCount: 1, updatedDate: new Date().toISOString(), canBeRepliedTo: true, all: body.messages.map((y) => ({ id: `_${c0}9_1`, sender: user({ id: MEID, name: ME.name, email: '' }), senderId: MEID, body: y.body, postDate: new Date().toISOString(), isRead: true })) }; convs[pk].unshift(x); return x; } return { ...page(convs[pk].map(({ all, ...x }) => ({ ...x, messages: all.slice(-1) }))), permissions: { create: pk !== '_90107_1' } }; }
+    if (p === 'conversations/options') return { messageOption: 'msg_to_anyone', isMessagesReadOnly: false };
+    if ((r = /^conversations\/(_\d+_1)\/messages$/.exec(p))) { const x = convs[pk].find((y) => y.id === r[1]); if (m === 'POST') { const y = { id: `_${++mid}_1`, sender: user({ id: MEID, name: ME.name, email: '' }), senderId: MEID, body: body.body, postDate: new Date().toISOString(), isRead: true }; x.all.push(y); return y; } x.unreadCount = 0; return page(x.all); }
+    if (p === 'groups') return page((GR[pk] || []).map((g) => ({ id: g.id, title: g.title, groupSetId: g.set ? 's' + g.set : null, isAvailable: true, isShowSignUp: !g.mine, maximumEnrollment: g.max, memberships: (g.members.length ? g.members : Array.from({ length: g.n }, (_, i) => ({ name: 'Student ' + i }))).map((x) => ({ userId: x.me ? MEID : who(x.name).id })), signUpSheet: g.canJoin || !g.mine ? { name: g.set, enrollmentStartDate: iso(T0 - 9 * 864e5), enrollmentEndDate: iso(g.until), isShowGroupMembers: true, allowMembersToChangeGroups: true } : null })));
+    if (p === 'groupsets') return page([...new Set((GR[pk] || []).map((g) => g.set))].map((s) => ({ id: 's' + s, title: s })));
+    if (p === 'collabultra/sessions') return page([{ id: 's1', name: 'Vragenuur met de assistent', startTime: iso(T0 + 2 * 864e5), endTime: iso(T0 + 2 * 864e5 + 36e5), active: true }, { id: 's2', name: c.title + ' (vaste ruimte)', startTime: iso(T0 - 30 * 864e5), noEndDate: true, courseRoomEnabled: true, active: true }]);
+    if (p === 'meetings') return page([0, 1, 2].map((i) => ({ id: 'mt' + i, title: `Les ${i + 1}`, start: iso(T0 - (i + 1) * WEEK) })));
+    if (p === 'attendanceRecords') return page([{ meetingId: 'mt0', status: 'Present' }, { meetingId: 'mt1', status: 'Late' }]);
+  }
+  if ((r = /^contents\/(_\d+_1)\/users\/_1_1\/reviewStatus$/.exec(p))) { const x = items.get(r[1]); if (m === 'PATCH') x.state = body.reviewed ? 'Completed' : 'None'; return { reviewed: x.state === 'Completed' }; }
+  if (v === 'public/v1' && (r = /^contents\/(_\d+_1)$/.exec(p))) { const k = [...cols].find(([, x]) => x.cid === r[1]), g = k && book[pk].find((x) => x.k === k[0]); return { id: r[1], contentHandler: { id: 'resource/x-bb-asmt-test-link', gradeColumnId: k && k[0], instructions: g && g.text } }; }
+  if (p === 'gradebook/categories') return page([{ id: '_1_1', title: 'Test' }, { id: '_2_1', title: 'Assignment' }]);
+  if (p === 'gradebook/columns') return page(book[pk].map((g) => colJson(g.k, g)));
+  if ((r = /^gradebook\/columns\/(_\d+_1)$/.exec(p))) { const g = book[pk].find((x) => x.k === r[1]); return g ? colJson(g.k, g) : null; }
+  if ((r = /^gradebook\/columns\/(_\d+_1)\/attempts$/.exec(p))) { const g = book[pk].find((x) => x.k === r[1]); return page(!g || g.status === 'open' ? [] : [{ id: 'at1', status: g.status === 'graded' ? 'Completed' : 'NeedsGrading', attemptDate: iso(g.on), modified: iso(g.on), feedback: g.feedback || '' }]); }
+  if (/^gradebook\/users\//.test(p)) return page(book[pk].filter((g) => g.status !== 'open').map((g) => ({ columnId: g.k, status: g.status === 'graded' ? 'Graded' : 'NeedsGrading', displayGrade: g.score != null ? { score: g.score, possible: g.max, scaleType: 'Score' } : undefined, lastRelevantDate: iso(g.on) })));
+  return null;
+}
+const GR = {}; for (const c of C) GR[c.pk] = await mock.groups(c.pk);
+function sap(p) {
+  if (/ZC_EP_SCHEDULE_SRV\/Events/.test(p)) return od(agenda.filter((x) => x.kind === 'les').map((x) => ({ date: sapDay(x.start), start_time: sapTime(x.start), end_time: sapTime(x.end), ola_description: x.title, workFormDesc: x.form, ects_code: x.code, EventLocationSet: loc(x.room), EventTeacherSet: { results: [{ name: x.people }] } })));
+  if (/EvaluationSet/.test(p)) return od(exams.map((x) => ({ moduleCode: x.code, moduleTitle: x.title, evaluationId: x.id, evaluationText: x.note, examDate: x.start ? sapDay(x.start) : null, examBegtime: x.start ? sapTime(x.start) : 'PT00H00M00S', examEndtime: x.start ? sapTime(x.end) : 'PT00H00M00S', toLocation: loc(x.room), toStaff: { results: [] }, hasAlternatives: !!x.choose, toExam: { results: x.choose ? [1, 2, 3].map((i) => ({ examId: i })) : [] }, updateFrom: x.choose ? sapDay(T0 - 9 * 864e5) : null, updateUntil: x.choose ? sapDay(x.choose.until) : null, deregisterFrom: x.out ? sapDay(x.out.from) : null, deregisterUntil: x.out ? sapDay(x.out.until) : null, deregisterAllowed: !!x.out })));
+  if (/RegistrationSet\(.*toStudyPointTotal/.test(p)) return { d: { firstPeriod: String(isp.sp.s1), secondPeriod: String(isp.sp.s2), wholeYear: String(isp.sp.y) } };
+  if (/RegistrationSet/.test(p)) return /reekskeuze/.test(p) ? od([{ programmeId: '51016899', reekskeuzeText: 'open', reekskeuzeDate: '30-06-2027' }]) : od([{ programmeId: '51016899', programmeDescription: isp.prog, academicYear: '2026', status: isp.status, deadlineText: 'open', deadlineDate: dmy(isp.date), ispPrio: '1' }]);
+  if (/IndividualStudyProgrammeSet/.test(p)) return od([{ otype: 'SP', nodeId: 'sp', title: 'Marketing', description: isp.spec }, ...isp.groups.flatMap((g, i) => [{ otype: 'CG', nodeId: 'g' + i, title: g.t, parentNodeId: 'sp' }, ...g.c.map((c) => ({ otype: 'SM', nodeId: c.code, parentNodeId: 'g' + i, title: c.t, ectsCode: c.code, credits: String(c.sp), bookingStatus: 'booked', offerPeriod: String(c.sem || 3), ectsURL: 'onderwijsaanbod.kuleuven.be/syllabi/n/' + c.code + 'N.htm' }))])]);
+  const s = study[0];
+  if (/toKeyNumbers/.test(p)) return od([{ keyName: 'diplomaPercentage', keyValue: String(s.pct) }]);
+  if (/toKeyNumber/.test(p)) return od([{ posStudyPoints: String(s.total) }]);
+  if (/toStudyProgress/.test(p)) return od([{ status: 'Behaald', credits: String(s.got) }, { status: 'Opgenomen', credits: String(s.now) }]);
+  if (/toAcyearTotal/.test(p)) return od(s.years.map((y) => ({ academicYear: y.y, toResultTotal: { results: y.c.map((c) => ({ moduleCode: c.code, moduleDescription: c.t, studyPoints: String(c.sp), resultTotal: c.n == null ? 'Vrijgesteld' : String(c.n), awStatus: c.n == null ? 'Vrijgesteld' : 'Behaald', numberOfBookings: '1', toRanking: { results: c.rk.map((k) => ({ code: k.g, lowGrade: String(k.lo), highGrade: String(k.hi), numberOfStudents: String(k.n), percentage: String(k.pct), myRanking: k.me ? 'X' : '' })) } })) } })));
+  if (/StudySet/.test(p)) return od([{ studyId: '1', oplName: s.name, isActive: true, acjaarDiplomaObtained: '0000', acjaarLaatsteInschrijving: '2026' }]);
+  if (/roomSet/.test(p)) { const id = (/'(\d+)'/.exec(p) || [])[1], x = agenda.find((y) => y.room && y.room.id === id); return { d: { number: x ? x.room.code : 'AGO 00.12', name: x ? x.room.name.toUpperCase() : 'AULA AGORA', buildingName: 'Gebouw B Handelswetenschappen', buildingNr: '415-02', buildingStreetHouseNr: 'Voorbeeldstraat 12', buildingPostalCode: '3000', buildingCity: 'Leuven', capacity: '320', type: 'Auditorium', mediaSet: { results: [] }, resourceSet: { results: [{ group: 'Audiovisueel', description: 'Beamer', quantity: '2' }, { group: 'Audiovisueel', description: 'Microfoon', quantity: '1' }, { group: 'Toegankelijkheid', description: 'Rolstoelplaats', quantity: '2' }, { group: 'x', description: 'Examencapaciteit', quantity: '160' }] }, responsibleSet: { results: [] } } }; }
+  return null;
+}
+const rowsHtml = (l, act) => `<html><body><table><thead><tr><th>Type</th><th>ID</th><th>Periode</th><th>Titel</th><th></th></tr></thead>${l.map((x) => `<tr><td>${x.kind === 'community' ? 'Community' : 'Cursus'}</td><td>${x.lu}</td><td>${x.period || ''}</td><td>${x.title}${x.code ? ` [${x.code}]` : ''}</td><td><form method="post" action="/learningUnits/${act}"><input type="hidden" name="_csrf" value="tok"><input type="hidden" name="${act === 'enroll' ? 'lu_id' : 'learningUnitId'}" value="${x.lu}"><button type="submit" ${x.open ? '' : 'disabled'}>${x.open ? (act === 'enroll' ? 'Inschrijven' : 'Uitschrijven') : 'Gesloten'}</button></form></td></tr>`).join('')}</table></body></html>`;
+const CAT = [{ lu: 'ULTRA-B-KUL-HAW40A-2627', kind: 'vak', title: 'Duurzaam ondernemen', code: 'HAW40A', period: '2026-2027', open: true }, { lu: 'ULTRA-C-KUL-990011', kind: 'community', title: 'Studentenkoor Leuven', open: true }, { lu: 'ULTRA-B-KUL-JUR12B-2627', kind: 'vak', title: 'Duurzaamheid en recht', code: 'JUR12B', period: '2026-2027', open: false }];
+const mineLu = C.map((c) => ({ lu: c.lu, kind: c.kind, title: c.title, code: c.code, period: '2026-2027', open: c.kind === 'community' }));
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length 64>>stream\nBT /F1 28 Tf 72 740 Td (Slides hoofdstuk 2: vraag en aanbod) Tj ET\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>');
+const FILM = process.env.MOCK_FILM && existsSync(process.env.MOCK_FILM) ? readFileSync(process.env.MOCK_FILM) : Buffer.alloc(300000, 1);
+const old = (t) => `<!DOCTYPE html><html class="orig" style="background:red"><head><title>${t} ORIGINEEL</title><script>window.__orig=1;document.documentElement.setAttribute('data-ran','1')</script></head><body><h1>Originele ${t}</h1><script>window.__later=1;window.app={"xsrf":"tok-123"}</script></body></html>`;
+const film = (e) => `<!DOCTYPE html><html><body style="margin:0;background:#111"><video id="v" src="https://cfvod.kaltura.com/film/${e}/360.mp4" style="width:100%;height:100vh" controls muted></video><script>
+const v=document.getElementById('v'),S={duration:6741,progressive:[[360,'360'],[540,'540'],[720,'720']].map(([h,q])=>({id:q,url:'https://cfvod.kaltura.com/film/${e}/'+q+'.mp4',height:h,width:h*16/9,bandwidth:h*1000,mimetype:'video/mp4'}))};
+class P{constructor(c){this.c=c}async getMediaConfig(m){if(!m.entryId)throw 1;return{sources:S}}}
+const L={},pl={config:{provider:{partnerId:1}},sources:{},Event:{Core:{PLAY:'play',PLAYING:'playing',PAUSE:'pause',TIME_UPDATE:'timeupdate',SEEKED:'seeked',ENDED:'ended'}},addEventListener:(n,f)=>v.addEventListener(n,f),get currentTime(){return v.currentTime},set currentTime(t){v.currentTime=t;window.__seek=t},get duration(){return 6741},play:()=>v.play().catch(()=>{}),getMediaInfo:()=>({entryId:'${e}'})};
+window.KalturaPlayer={getPlayers:()=>({a:pl}),providers:{Provider:P}};
+</script></body></html>`;
+
+const dir = mkdtempSync(join(tmpdir(), 'mock-')); execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', dir + '/k.pem', '-out', dir + '/c.pem', '-days', '2', '-subj', '/CN=mock'], { stdio: 'ignore' });
+const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileSync(dir + '/c.pem') }, async (req, res) => {
+  const host = req.headers.host.split(':')[0], u = new URL(req.url, 'https://' + host), m = req.method; let raw = ''; for await (const x of req) raw += x;
+  let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = Object.fromEntries(new URLSearchParams(raw)); }
+  const key = m + ' ' + host + u.pathname; state.hits[key] = (state.hits[key] || 0) + 1;
+  if (m !== 'GET' && m !== 'OPTIONS' && !u.pathname.startsWith('/__')) state.log.push({ m, host, path: u.pathname + u.search, body, origin: req.headers.origin || '', xsrf: req.headers['x-blackboard-xsrf'] || '' });
+  const send = (code, type, b, h = {}) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', ...h }); res.end(b); }, json = (o, c = 200) => send(c, 'application/json;charset=utf-8', JSON.stringify(o)), html = (h) => send(200, 'text/html;charset=utf-8', h), go = (to) => send(302, 'text/plain', '', { location: to });
+  if (u.pathname === '/__log') return json({ log: state.log, hits: state.hits }); if (u.pathname === '/__set') { Object.assign(state, body); return json(state.out); }
+  const out = (s) => state.out.includes(s), wait = state.slow ? new Promise((r) => setTimeout(r, state.slow)) : null; if (wait) await wait;
+  if (host === 'toledo.kuleuven.be') { if (u.pathname.startsWith('/portal/api/')) { if (out('portal')) return go('https://idp.kuleuven.be/login'); const r = portal(m, u.pathname.slice(12), u.searchParams, body); return r ? json(r) : json({}, 404); } return u.pathname.startsWith('/portal') ? html(old('portaal')) : html('<h1>Toledo</h1>'); }
+  if (host === 'ultra.edu.kuleuven.cloud') {
+    if (u.pathname.startsWith('/learn/api/')) { if (out('ultra')) return json({ message: 'API request is not authenticated.' }, 401); if (m !== 'GET' && req.headers['x-blackboard-xsrf'] !== 'tok-123') return json({ message: 'xsrf' }, 403); const r = learn(m, u.pathname.slice(11), u.searchParams, body); return r ? json(r) : json({ status: 404, message: 'niet gevonden: ' + u.pathname }, 404); }
+    if (u.pathname.startsWith('/bbcswebdav/')) return send(200, 'application/pdf', PDF);
+    if (u.pathname.includes('launchLink')) return go('https://kaltura-kaf.edu.kuleuven.cloud/embed/' + ((/entryid\/([0-9]_\w+)/.exec(decodeURIComponent(u.search)) || [])[1] || '0_onbekend'));
+    if (u.pathname.startsWith('/ultra')) return html(old('Blackboard'));
+  }
+  if (host === 'webwsp.aps.kuleuven.be') { if (u.pathname.includes('/odata/')) { if (out('loket')) return go('https://idp.kuleuven.be/login'); const r = sap(decodeURIComponent(u.pathname.split('/sap/opu/odata/sap/')[1]) + decodeURIComponent(u.search)); return r ? json(r) : json({}, 404); } if (u.pathname.endsWith('start_up')) { state.out = state.out.filter((x) => x !== 'loket'); return json({}); } return html('<body style="margin:0;font-family:Arial"><div id="shell-header" style="height:48px;background:#1d8db0;color:#fff">KU Loket balk</div><div style="padding:24px"><h2>KU Loket: <span id="h"></span></h2></div><script>h.textContent=location.hash</script></body>'); }
+  if (host.startsWith('icts-p-toledo-valvas')) { const i = Number((/messages\/(\d+)/.exec(u.pathname) || [])[1]) - 800; return html(`<div><input id="from" value="Communicatie FEB"><input id="recipients" value="Studenten FEB"><input id="startDate" value="20/12/2026"><textarea id="message">${((updates[i] || {}).text || '<p>Tekst</p>').replace(/</g, '&lt;')}</textarea></div>`); }
+  if (host.startsWith('icts-p-toledo-journey')) { if (u.pathname.endsWith('ultraLink')) { state.out = state.out.filter((x) => x !== 'ultra'); const c = C.find((x) => x.lu === u.searchParams.get('batchUid')); return go(`https://ultra.edu.kuleuven.cloud/ultra/courses/${c ? c.pk : ''}/outline`); } return go('https://icts-p-toledo-bizz-ui.cloud.icts.kuleuven.be' + u.pathname + u.search); }
+  if (host.startsWith('icts-p-toledo-bizz-ui')) { const act = u.pathname.split('/').pop(), q = (u.searchParams.get('query') || '').toLowerCase(); if (m === 'POST') { if (/^chrome-extension:/.test(req.headers.origin || '')) return send(403, 'text/html', 'Invalid CORS request'); if (act === 'enroll') { const x = CAT.find((y) => y.lu === body.lu_id); if (x) mineLu.push({ ...x, open: true }); } else { const i = mineLu.findIndex((y) => y.lu === body.learningUnitId); if (i >= 0) mineLu.splice(i, 1); } return html(rowsHtml(act === 'enroll' ? CAT : mineLu, act)); } return html(rowsHtml(act === 'enroll' ? CAT.filter((x) => (x.title + (x.code || '')).toLowerCase().includes(q)) : mineLu, act)); }
+  if (host.startsWith('icts-p-toledo-bbsearch')) { const w = JSON.stringify(body).match(/"_all":\{"query":"([^"]+)","boost"/g).map((x) => /query":"([^"]+)/.exec(x)[1].toLowerCase()); return json({ hits: { hits: [...items.values()].filter((x) => x.title !== 'ultraDocumentBody' && !/folder/.test(x.contentHandler) && w.every((k) => (x.title + byPk.get(x.__pk).title).toLowerCase().includes(k))).map((x) => ({ _id: x.id, _source: { title: x.title, courseId: x.__pk, contentId: x.id, courseTitle: byPk.get(x.__pk).title, contentHandler: x.contentHandler, modified: x.modifiedDate } })) } }); }
+  if (host === 'kaltura-kaf.edu.kuleuven.cloud') return html(film(u.pathname.split('/').pop()));
+  if (host === 'cfvod.kaltura.com') { const r = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ''), a = r ? +r[1] : 0, b = r && r[2] ? Math.min(+r[2], FILM.length - 1) : FILM.length - 1; return send(r ? 206 : 200, 'video/mp4', FILM.subarray(a, b + 1), { 'accept-ranges': 'bytes', 'access-control-allow-origin': '*', 'content-length': b - a + 1, ...(r ? { 'content-range': `bytes ${a}-${b}/${FILM.length}` } : {}) }); }
+  return html(`<h1>${host}</h1>`);
+});
+server.listen(Number(process.argv[2]) || 8443, '127.0.0.1', () => console.log('mock', server.address().port));

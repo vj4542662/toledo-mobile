@@ -23,37 +23,45 @@ export const setPrefs = (p) => { prefs = p; };
 export function savePref(k, v) { prefs.set(k, v); set({ [k]: v }); }
 
 /* ---- data */
-const mem = new Map(); // key -> { v, ts, err, busy, subs }
-const slot = (k) => { let s = mem.get(k); if (!s) { s = { v: undefined, ts: 0, err: null, busy: null, subs: new Set() }; mem.set(k, s); } return s; };
+const mem = new Map(); // key -> { v, ts, err, busy, subs, fn, ttl }
+const slot = (k) => { let s = mem.get(k); if (!s) { s = { v: undefined, ts: 0, err: null, busy: null, subs: new Set(), fn: null, ttl: 0 }; mem.set(k, s); } return s; };
 let disk = null; // { get(key) -> {v, ts} | undefined, set(key, {v, ts}) }
 export const setDisk = (d) => { disk = d; };
+const kept = (k, s) => { if (s.v === undefined && !s.ts && disk) { const d = disk.get(k); if (d) { s.v = d.v; s.ts = d.ts; } } return s; };
+const tell = (s) => s.subs.forEach((f) => f());
 function load(k, fn) {
   const s = slot(k);
   if (s.busy) return s.busy;
-  s.busy = Promise.resolve().then(fn).then((v) => { s.v = v; s.ts = Date.now(); s.err = null; if (disk) disk.set(k, { v, ts: s.ts }); }, (e) => { s.err = e || new Error('?'); })
-    .finally(() => { s.busy = null; s.subs.forEach((f) => f()); });
-  s.subs.forEach((f) => f());
+  s.busy = Promise.resolve().then(fn).then((v) => { s.v = v; s.ts = Date.now(); s.err = null; if (disk) disk.set(k, { v, ts: s.ts }); }, (e) => { s.err = e || new Error('?'); s.no = Date.now(); })
+    .finally(() => { s.busy = null; tell(s); });
+  tell(s);
   return s.busy;
 }
 /** data by key: what was kept comes back at once, and is refreshed when it is older than ttl (ms) */
 export function useData(k, fn, ttl = 6e4) {
   const [, tick] = useReducer((n) => n + 1, 0);
   const f = useRef(fn); f.current = fn;
-  const s = k ? slot(k) : null;
-  if (s && s.v === undefined && !s.ts && disk) { const d = disk.get(k); if (d) { s.v = d.v; s.ts = d.ts; } }
+  const s = k ? kept(k, slot(k)) : null;
   useEffect(() => {
     if (!s) return undefined;
-    s.subs.add(tick);
-    if (!s.busy && (s.v === undefined || Date.now() - s.ts > ttl)) load(k, () => f.current());
+    s.subs.add(tick); s.fn = () => f.current(); s.ttl = ttl;
+    if (!s.busy && (s.v === undefined || Date.now() - s.ts > ttl)) load(k, s.fn);
     return () => { s.subs.delete(tick); };
   }, [k]);
   if (!s) return { data: undefined, loading: false, err: null, reload: () => {} };
-  return { data: s.v, loading: !!s.busy && s.v === undefined, busy: !!s.busy, err: s.v === undefined ? s.err : null, stale: s.err, ts: s.ts, reload: () => load(k, () => f.current()) };
+  return { data: s.v, loading: s.v === undefined && !s.err, busy: !!s.busy, err: s.v === undefined && !s.busy ? s.err : null, stale: s.err, ts: s.ts, reload: () => load(k, () => f.current()) };
 }
 export const peek = (k) => { const s = mem.get(k); return s ? s.v : undefined; };
 /** change kept data at once (after an action), and let every screen that shows it follow */
-export function mutate(k, fn) { const s = slot(k); s.v = typeof fn === 'function' ? fn(s.v) : fn; if (disk) disk.set(k, { v: s.v, ts: s.ts || Date.now() }); s.subs.forEach((f) => f()); }
+export function mutate(k, fn) { const s = kept(k, slot(k)); s.v = typeof fn === 'function' ? fn(s.v) : fn; if (disk && s.v !== undefined) disk.set(k, { v: s.v, ts: s.ts || Date.now() }); tell(s); }
 export const refresh = (k, fn) => load(k, fn);
+/** newer data that another tab already fetched */
+export function take(k, d) { const s = mem.get(k); if (s && !s.busy && d && d.ts >= s.ts) { s.v = d.v; s.ts = d.ts; s.err = null; tell(s); } }
+/** what is on the screen stays up to date while you look at it, and right away when you come back to the tab */
+export function keepFresh() {
+  const look = () => { if (document.visibilityState === 'visible') mem.forEach((s, k) => { if (s.subs.size && s.fn && !s.busy && Date.now() - Math.max(s.ts, s.no || 0) > Math.max(s.ttl, 12e4)) load(k, s.fn); }); };
+  document.addEventListener('visibilitychange', look); setInterval(look, 6e4);
+}
 
 /* ---- navigation: inside the app a page is a short path such as /vak/_1_1/inhoud. "nav" turns it into a real address. */
 let nav = { url: (p) => '#' + p, path: () => '/', push: () => {} };

@@ -34,9 +34,9 @@ export async function lessons(from, to) {
   return rows(j).map((e) => {
     const d = day(e.date), s = time(e.start_time), t = time(e.end_time), raw = str(e.ola_description || e.workFormDesc), [room, more] = rooms(e.EventLocationSet), code = str(e.ects_code);
     if (!d || s < 0) return null;
-    const start = at(d, s), end = t > s ? at(d, t) : start + 2 * 36e5, id = `les-${start}-${code || raw}-${room ? room.code : ''}`;
+    const start = at(d, s), known = t > s, end = known ? at(d, t) : start + 2 * 36e5, id = `les-${start}-${code || raw}-${room ? room.code : ''}`;
     if (seen.has(id)) return null; seen.add(id);
-    return { id, kind: EXAM.test(raw) ? 'examen' : 'les', start, end, title: raw.replace(EXAM, '') || 'Les', code, form: EXAM.test(raw) ? 'Examen' : str(e.workFormDesc), group: str(e.groupinfo_general), room, more, people: list(e.EventTeacherSet).map((x) => str(x.name || x.fullName)).filter(Boolean).join(', ') };
+    return { id, kind: EXAM.test(raw) ? 'examen' : 'les', start, end, ...(known ? {} : { noEnd: true }), title: raw.replace(EXAM, '') || 'Les', code, form: EXAM.test(raw) ? 'Examen' : str(e.workFormDesc), group: str(e.groupinfo_general), room, more, people: list(e.EventTeacherSet).map((x) => str(x.name || x.fullName)).filter(Boolean).join(', ') };
   }).filter(Boolean);
 }
 
@@ -46,7 +46,7 @@ export async function exams() {
   return rows(await get('ZC_IER_SRV', 'EvaluationSet?$expand=toLocation,toStaff,toExam')).map((x) => {
     const d = day(x.examDate), s = time(x.examBegtime), e = time(x.examEndtime), [room, more] = rooms(x.toLocation), code = str(x.moduleCode), alt = list(x.toExam);
     const cf = day(x.updateFrom), cu = end(day(x.updateUntil)), of = day(x.deregisterFrom), ou = end(day(x.deregisterUntil)), can = (yes(x.hasAlternatives) || alt.length > 1) && (!cf || cf <= t) && !!cu && cu >= t;
-    return { id: `ex-${code}-${str(x.evaluationId || x.examId || x.objectId) || d}`, kind: 'examen', start: d ? at(d, Math.max(0, s)) : 0, end: d ? (e > s ? at(d, e) : at(d, Math.max(0, s)) + 2 * 36e5) : 0, allDay: !!d && s <= 0, title: str(x.moduleTitle).replace(EXAM, '') || 'Examen', code, form: 'Examen', note: str(x.evaluationText), room, more, people: list(x.toStaff).map((p) => str(p.name || p.fullName)).filter(Boolean).join(', '),
+    return { id: `ex-${code}-${str(x.evaluationId || x.examId || x.objectId) || d}`, kind: 'examen', start: d ? at(d, Math.max(0, s)) : 0, end: d ? (e > s ? at(d, e) : at(d, Math.max(0, s)) + 2 * 36e5) : 0, allDay: !!d && s <= 0, ...(d && e <= s ? { noEnd: true } : {}), title: str(x.moduleTitle).replace(EXAM, '') || 'Examen', code, form: 'Examen', note: str(x.evaluationText), room, more, people: list(x.toStaff).map((p) => str(p.name || p.fullName)).filter(Boolean).join(', '),
       choose: !d && can ? { until: cu, n: alt.length } : null, swap: d && can ? { until: cu } : null, out: of || ou ? { from: of, until: ou, ok: yes(x.deregisterAllowed) } : null };
   }).filter((x) => x.code || x.start).sort((a, b) => (a.start || Infinity) - (b.start || Infinity));
 }
@@ -73,11 +73,12 @@ async function oneIsp(reg) {
   return { id: pid, prog: str(reg.programmeDescription), spec: spec ? str(spec.description || spec.title) : '', year: yr, status: str(reg.status) || 'GI', state: text === 'open' ? 'open' : text === 'volgendeOpen' ? 'next' : 'closed', date: day(reg.deadlineDate), sp: { s1: sp.s1 || 0, s2: sp.s2 || 0, y: sp.y || 0 }, ...D, groups: out };
 }
 export async function isp() {
-  const S = 'ZC_ISP_ST_OPO_SRV', q = (p) => `RegistrationSet?$filter=${encodeURIComponent(`page eq '${p}'`)}`;
-  const [a, b] = await Promise.all([get(S, q('boekOpo')), get(S, q('reekskeuze')).catch((e) => { if (e.auth) throw e; return null; })]);
+  const S = 'ZC_ISP_ST_OPO_SRV', q = (p) => `RegistrationSet?$filter=${encodeURIComponent(`page eq '${p}'`)}`, soft = (p) => p.catch((e) => { if (e.auth) throw e; return null; });
+  // KU Loket only lists the courses with a choice of lesson series when everything under them is asked along
+  const [a, b] = await Promise.all([get(S, q('boekOpo')), soft(get(S, q('reekskeuze') + '&$expand=toRkModules/toRkModuleComponents/toRkEventCollections/toRkEvents')).then((r) => r || soft(get(S, q('reekskeuze'))))]);
   const regs = rows(a).filter((r) => str(r.programmeId)).sort((x, y) => (Number(x.ispPrio) || 9) - (Number(y.ispPrio) || 9)); if (!regs.length) return null;
   const all = await Promise.all(regs.slice(0, 3).map(oneIsp)), ser = rows(b);
-  all.forEach((x) => { const r = ser.find((y) => str(y.programmeId) === x.id) || ser[0]; x.series = r ? { left: null, state: str(r.reekskeuzeText) === 'open' ? 'open' : 'closed', date: day(r.reekskeuzeDate) } : null; });
+  all.forEach((x) => { const r = ser.find((y) => str(y.programmeId) === x.id) || ser[0]; x.series = r ? { left: r.toRkModules && r.toRkModules.results ? list(r.toRkModules).filter((m) => !yes(m.selectionCompleted)).length : null, state: str(r.reekskeuzeText) === 'open' ? 'open' : 'closed', date: day(r.reekskeuzeDate) } : null; });
   return { ...all[0], also: all.slice(1).map((x) => ({ id: x.id, prog: x.prog, status: x.status, state: x.state, date: x.date })) };
 }
 

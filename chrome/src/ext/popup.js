@@ -1,0 +1,31 @@
+/* The small window under the icon: on or off, and nothing you have to think about. */
+const $ = (id) => document.getElementById(id);
+const PORTAL = 'https://toledo.kuleuven.be', ULTRA = 'https://ultra.edu.kuleuven.cloud';
+let tab = null, at = null; // where you are: null (elsewhere), {mode:'app'|'tool'|'orig'} or {mode:'plain'} for Toledo without us
+
+function show(on) {
+  $('on').checked = on;
+  $('say').textContent = on ? 'Staat aan' : 'Staat uit';
+  $('more').textContent = !on ? 'Je ziet de gewone Toledo van KU Leuven. Zet de schakelaar aan om de nieuwe weergave terug te krijgen.'
+    : at && at.mode === 'orig' ? 'In dit tabblad kijk je naar de gewone Toledo.'
+      : at && at.mode === 'tool' ? 'Dit scherm is van Toledo zelf, omdat je hier iets invult of indient.'
+        : 'Zet hem uit om de gewone Toledo te zien. Je blijft op dezelfde pagina en er gaat niets verloren.';
+  const b = $('open');
+  b.hidden = !!at && !(on && (at.mode === 'orig' || at.mode === 'plain'));
+  b.textContent = at ? 'Toon de nieuwe weergave' : 'Toledo openen';
+}
+(async () => {
+  const s = await chrome.runtime.sendMessage({ op: 'state' });
+  $('ver').textContent = s.version;
+  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab && tab.url && [PORTAL, ULTRA].includes(new URL(tab.url).origin)) at = (await chrome.tabs.sendMessage(tab.id, { op: 'where' }).catch(() => null)) || { mode: 'plain' };
+  show(s.on);
+  $('on').onchange = async (e) => { const on = e.target.checked; show(on); await chrome.runtime.sendMessage({ op: 'power', on }); at = at && { mode: on ? 'app' : 'plain' }; show(on); };
+  $('open').onclick = async (e) => {
+    e.preventDefault();
+    if (!at) await chrome.tabs.create({ url: PORTAL + '/portal/' });
+    else if (at.mode === 'orig') await chrome.tabs.sendMessage(tab.id, { op: 'enter' }).catch(() => chrome.tabs.reload(tab.id));
+    else await chrome.tabs.reload(tab.id);
+    window.close();
+  };
+})();

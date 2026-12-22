@@ -1,0 +1,90 @@
+/* Runs before Toledo's own page starts. A page we have a screen for is replaced; every other page stays Toledo's own,
+   with a small way back (see guest.js). */
+import css1 from '../ui/style.css';
+import css2 from '../ui/views.css';
+import font from '../assets/manrope.woff2';
+import icon from '../assets/icon.svg';
+import { user } from '../data/portal.js';
+import { me } from '../data/ultra.js';
+import { mount } from '../ui/app.jsx';
+import { keepFresh, S, set, setApi, setDisk, setNav, setPrefs, take } from '../ui/store.js';
+import { api, leave, url } from './api.js';
+import { data, flushDisk, forget, onOthers, openDisk, pref, prefs } from './disk.js';
+import { guest } from './guest.js';
+import { homeOf, toPath, toUrl } from './routes.js';
+import { HERE, watch } from './session.js';
+
+const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* private mode */ } } };
+const DARK = 'tmx-dark'; // the look, readable at once: storage of the extension answers too late for the first paint
+const isDark = () => { let t = 'auto'; try { t = localStorage.getItem(DARK) || 'auto'; } catch { /* default */ } return t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches); };
+const el = (t, a = {}, ...kids) => { const e = document.createElement(t); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
+
+function takeOver() {
+  // a page that is only stopped halfway is never drawn by Chrome; opened and closed it is a finished, empty page
+  document.open(); document.close();
+  const root = document.documentElement || document.appendChild(document.createElement('html'));
+  for (const a of [...root.attributes]) root.removeAttribute(a.name);
+  const app = el('div', { id: 'app' });
+  root.lang = 'nl';
+  root.style.cssText = `height:100%;background:${isDark() ? '#0c1418' : '#e8f0f3'}`;
+  root.replaceChildren(
+    el('head', {}, el('meta', { charset: 'utf-8' }), el('meta', { name: 'viewport', content: 'width=device-width,initial-scale=1' }), el('title', {}, 'Toledo'), el('link', { rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,' + encodeURIComponent(icon) })),
+    el('body', { style: 'margin:0;height:100%' }, app),
+  );
+  const sheet = new CSSStyleSheet(); sheet.replaceSync(css1 + css2); document.adoptedStyleSheets = [sheet];
+  try { document.fonts.add(new FontFace('TM Manrope', font.buffer.slice(font.byteOffset, font.byteOffset + font.byteLength), { weight: '200 800' })); } catch { /* the system font is fine too */ }
+  // scripts of the page that were already on their way must not start any more
+  new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeName === 'SCRIPT') n.remove(); }))).observe(root, { childList: true, subtree: true });
+  // the frame of the app while the first data is on its way
+  const w = el('div', { class: 'tmx wait' + (isDark() ? ' dark' : '') + (innerWidth <= 1120 ? ' mini' : '') }, el('main', { class: 'sheet' })); app.append(w);
+  return app;
+}
+
+/** who is signed in. In a new tab we wait for the answer, so nobody ever sees a page of the student before them. */
+async function who() {
+  const k = HERE === 'portal' ? 'pt' : 'bb', p = HERE === 'portal' ? await user() : await me(), id = p && p.id; if (!id) return;
+  const w = pref.get('who') || {};
+  if (w[k] && w[k] !== id) await forget();
+  pref.set('who', { ...(w[k] && w[k] !== id ? {} : w), [k]: id }); ss.set('tmx-who', id);
+}
+
+async function start(p0) {
+  const app = takeOver();
+  await openDisk();
+  let p = p0;
+  // Blackboard forgets where you were going when it has to sign you in first
+  const want = pref.get('want'); if (want) pref.set('want', null);
+  if (HERE === 'ultra' && p === '/') { if (want && Date.now() - want.ts < 6e5 && homeOf(want.p) === location.origin) { location.replace(toUrl(want.p)); return; } }
+  if (homeOf(p) !== location.origin) { location.replace(url(p)); return; }
+  history.replaceState(history.state, '', toUrl(p));
+  const st = prefs(); try { localStorage.setItem(DARK, st.theme || 'auto'); } catch { /* only for the first paint */ }
+  setApi(api); setDisk(data); setPrefs(pref); set({ theme: 'auto', ...st });
+  setNav({
+    url, path: toPath,
+    push(u, replace) {
+      const x = new URL(u, location.href), q = toPath(x.href); if (q === null) return false;
+      if (x.origin !== location.origin || homeOf(q) !== location.origin) { pref.set('want', { p: q, ts: Date.now() }); flushDisk(); return false; }
+      history[replace ? 'replaceState' : 'pushState'](null, '', toUrl(q)); return true;
+    },
+  });
+  onOthers((kind, k, v) => (kind === 'data' ? take(k, v) : set({ [k]: v })));
+  watch(() => S.path, () => set({ out: true }));
+  const seen = ss.get('tmx-who'), first = who();
+  if (!seen) await Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, 6e3))]);
+  else first.catch(() => {});
+  app.replaceChildren(); mount(app); keepFresh();
+}
+
+chrome.runtime.onMessage.addListener((m, s, answer) => {
+  if (s.id !== chrome.runtime.id || !m) return undefined;
+  if (m.op === 'where') answer({ mode }); else if (m.op === 'leave') { answer({ ok: 1 }); if (mode === 'app') leave(); else location.reload(); } else if (m.op === 'enter') { answer({ ok: 1 }); ss.set('tmx-orig', null); location.reload(); }
+  return undefined;
+});
+let mode = 'app';
+if (window.top === window) {
+  const u = new URL(location.href);
+  // ?tmx=0 shows the original in this tab, until you ask for our screen again
+  if (u.searchParams.get('tmx') === '0') { ss.set('tmx-orig', '1'); u.searchParams.delete('tmx'); history.replaceState(history.state, '', u.href); }
+  const p = toPath(location.href);
+  if (ss.get('tmx-orig')) { mode = 'orig'; guest('orig', () => { ss.set('tmx-orig', null); location.reload(); }); } else if (p === null) { mode = 'tool'; guest('tool'); } else start(p).catch((e) => { console.error('Toledo Desktop', e); });
+}

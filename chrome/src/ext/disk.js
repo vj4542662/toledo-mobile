@@ -6,14 +6,16 @@ const mem = new Map();
 let todo = {}, timer = 0;
 const flush = () => { clearTimeout(timer); timer = 0; const w = todo; todo = {}; if (Object.keys(w).length) area.set(w).catch(() => {}); };
 const put = (k, v) => { mem.set(k, v); todo[k] = v; if (!timer) timer = setTimeout(flush, 400); };
-addEventListener('pagehide', flush);
 
 export async function openDisk() {
+  addEventListener('pagehide', flush);
   const all = area.getKeys ? await area.get((await area.getKeys()).filter((k) => !k.startsWith('t:'))) : await area.get(null);
   for (const k in all) if (!k.startsWith('t:')) mem.set(k, all[k]);
 }
 export const data = { get: (k) => mem.get('c:' + k), set: (k, x) => put('c:' + k, { v: x.v, ts: x.ts, by: me }) };
 export const pref = { get: (k) => mem.get('p:' + k), set: (k, v) => put('p:' + k, v) };
+/** every setting at once, for the start of a page */
+export const prefs = () => { const o = {}; mem.forEach((v, k) => { if (k.startsWith('p:')) o[k.slice(2)] = v; }); return o; };
 /** other tabs: what they read or changed is shown here as well */
 export function onOthers(f) {
   chrome.storage.onChanged.addListener((ch, a) => {

@@ -1,0 +1,80 @@
+/* What the screens can ask for: the data, plus everything only an extension can do. */
+import * as live from '../data/live.js';
+import { KALTURA, NetError, PORTAL, ULTRA } from '../net.js';
+import { toHtml } from '../ui/clean.js';
+import { S } from '../ui/store.js';
+import { flushDisk, forget, pref } from './disk.js';
+import { original, toPath, toUrl } from './routes.js';
+import { fresh, HERE, state } from './session.js';
+
+const say = async (m) => { let r; try { r = await chrome.runtime.sendMessage(m); } catch (e) { throw new NetError('extensie', { nl: 'De extensie is net bijgewerkt. Herlaad deze pagina.' }); } if (r && r.err) throw new NetError(r.err, { nl: r.nl }); return r; };
+export const url = (p) => toUrl(p, { lu: live.luOf, any: live.anyLu, fresh: () => HERE === 'ultra' || fresh() });
+
+/* ---- files */
+const named = (f) => (f.ext && !new RegExp(`\\.${f.ext}$`, 'i').test(f.name || '') ? `${f.name || 'bestand'}.${f.ext}` : f.name);
+const download = (f, dir) => say({ op: 'save', url: f.url, name: named(f), dir });
+
+/* ---- weblectures: the player is Kaltura's own, in a frame. Our script in that frame tells how far it is and which files there are. */
+const films = new Map(), asked = new Map(); // video -> [{h, url, size}], video -> who is waiting for it
+const inside = (w, frame) => { for (let i = 0; w && i < 6; i++) { if (w === frame.contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; };
+const heard = new Set();
+let hears = false; // from the first player on: a page that was just taken over has no listeners yet
+const hear = () => { if (!hears) { hears = true; addEventListener('message', (e) => { if (e.origin === KALTURA && e.data && e.data.tmx === 'video') heard.forEach((f) => f(e)); }); } };
+const player = {
+  /** f({time, playing, sec}) for the player in this frame, until the returned function is called */
+  listen(frame, f, id) {
+    const on = (e) => {
+      if (!frame || !inside(e.source, frame)) return;
+      frame.__tmx = e.source; const d = e.data;
+      if (d.files && d.files.length) { films.set(id, d.files); (asked.get(id) || []).forEach((ok) => ok(d.files)); asked.delete(id); }
+      f({ time: d.time, playing: d.playing, sec: d.sec });
+    };
+    hear(); heard.add(on); return () => heard.delete(on);
+  },
+  seek(frame, t) { if (frame && frame.__tmx) frame.__tmx.postMessage({ tmx: 'seek', t }, KALTURA); },
+};
+const LABEL = { 1080: 'Beste kwaliteit', 720: 'Hoge kwaliteit', 540: 'Gewone kwaliteit', 480: 'Lagere kwaliteit', 360: 'Klein bestand' };
+const label = (h) => (h ? `${LABEL[[1080, 720, 540, 480, 360].find((x) => h >= x - 20) || 360]} (${h}p)` : 'Video');
+const list = (v) => (films.has(v.id) ? Promise.resolve(films.get(v.id)) : new Promise((ok, no) => { asked.set(v.id, [...(asked.get(v.id) || []), ok]); setTimeout(() => no(new NetError('geen antwoord', { nl: 'De videospeler antwoordt niet. Herlaad de pagina en wacht tot de video er staat.' })), 4e4); }));
+async function videoFiles(v) {
+  if (v.yt) return [];
+  const l = await list(v), seen = new Set(), out = l.filter((f) => f.url && !seen.has(f.h) && seen.add(f.h)).sort((a, b) => b.h - a.h);
+  return Promise.all(out.map(async (f, i) => ({ h: f.h, url: f.url, label: label(f.h), size: (await say({ op: 'size', url: f.url }).catch(() => ({}))).size || Math.round((f.rate || 0) / 8 * (v.sec || 0)), note: i === 0 ? 'scherpste beeld' : i === out.length - 1 && out.length > 1 ? 'snelst binnen' : '' })));
+}
+
+/* ---- what was written out, kept in the browser */
+const T = chrome.storage.local, tk = (v) => 't:' + v.id, stale = (t) => (t && t.state === 'busy' && Date.now() - (t.ts || 0) > 9e4 ? { ...t, state: 'part' } : t);
+const transcript = {
+  modelSize: __MODEL_SIZE__,
+  ready: () => !!pref.get('model'),
+  watch(v, f) {
+    let on = true, last; const k = tk(v), put = (t) => { last = t; if (on) f(stale(t) || { state: 'none' }); };
+    T.get(k).then((o) => put(o[k]));
+    const ch = (c, a) => { if (a === 'local' && c[k]) put(c[k].newValue); }; chrome.storage.onChanged.addListener(ch);
+    const i = setInterval(() => { if (last && last.state === 'busy') put(last); }, 3e4); // says so when the work stopped without a word
+    return () => { on = false; clearInterval(i); chrome.storage.onChanged.removeListener(ch); };
+  },
+  async start(v, name) { const l = await videoFiles(v), s = l[l.length - 1]; if (!s) throw new NetError('geen bestand', { nl: 'Van deze video krijgt de extensie geen geluid.' }); return say({ op: 'trStart', v: { id: v.id, url: s.url, sec: v.sec || 0 }, name }); },
+  stop: (v) => say({ op: 'trStop', id: v.id }),
+  clear: (v) => T.remove(tk(v)),
+  drop: () => say({ op: 'trDrop' }).then(() => pref.set('model', null)),
+};
+const transcripts = async () => { const keys = T.getKeys ? (await T.getKeys()).filter((k) => k.startsWith('t:')) : Object.keys(await T.get(null)).filter((k) => k.startsWith('t:')), o = await T.get(keys); return keys.filter((k) => o[k] && o[k].state === 'done').map((k) => k.slice(2)); };
+
+/* ---- back to the original */
+export function leave(p = S.path) {
+  const to = original(p); flushDisk();
+  if (to.split('#')[0] === location.href.split('#')[0]) { history.replaceState(null, '', to); location.reload(); } else location.assign(to);
+}
+export const api = {
+  ...live, toHtml, download, player, videoFiles, transcript, transcripts,
+  base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
+  downloadVideo: (v, q, name) => say({ op: 'save', url: q.url, name: name + '.mp4' }),
+  speed: () => pref.get('speed') || 30,
+  original: (pk) => live.originalOf(pk),
+  off: () => say({ op: 'power', on: false }),
+  async logout() { const to = live.logoutUrl(); await forget(); location.assign(to); },
+  version: chrome.runtime.getManifest().version,
+  by: 'Gemaakt met behulp van AI door Jeremy Verschueren.',
+  state,
+};

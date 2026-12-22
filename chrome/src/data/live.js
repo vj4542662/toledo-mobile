@@ -184,4 +184,4 @@ export const toolUrl = (pk, k) => ({ aanwezigheid: o(`courses/${pk}/outline/atte
 export const originalOf = (pk) => o(`courses/${pk}/outline?tmx=0`);
 export const enrollUrl = JOURNEY + '/learningUnits/enroll';
 export const notifUrl = o('stream/notification/settings'), profileUrl = o('profile');
-export const logoutUrl = PORTAL + '/Shibboleth.sso/Logout';
+export const logoutUrl = () => linkOf('LOGOUT') || PORTAL + '/portal/Shibboleth.sso/Logout';
