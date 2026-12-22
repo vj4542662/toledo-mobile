@@ -1,7 +1,8 @@
 /* Signing in again without being asked, as long as you are still signed in at KU Leuven itself.
    Every site keeps its own session: the portal, Blackboard and KU Loket. */
-import { ask, LOKET, onNet, PORTAL, ULTRA } from '../net.js';
+import { ask, BIZZ, DOOR, LOKET, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
 import { anyLu, luOf } from '../data/live.js';
+import { flushDisk, pref } from './disk.js';
 import { ultraLink, WANT } from './routes.js';
 
 export const HERE = location.origin === PORTAL ? 'portal' : 'ultra';
@@ -11,20 +12,39 @@ let last = Number(localStorage.getItem('tmx-ok')) || 0;
 /** Blackboard answered not long ago, so a course can open straight away */
 export const fresh = () => Date.now() - last < 45 * 6e4;
 
-/* KU Loket signs in through its own start page; a hidden frame does the same without leaving this page */
-let waking = null, slept = 0;
-function wake() {
-  if (waking) return waking;
-  if (HERE !== 'portal' || Date.now() - slept < 6e4) return Promise.resolve(false);
-  const f = document.createElement('iframe'); f.src = LOKET + '/sap/bc/ui2/start_up?so=%2A&action=%2A&sap-language=NL'; f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.style.display = 'none'; document.body.appendChild(f);
-  waking = (async () => { for (const ms of [1500, 1500, 3000, 4000]) { await wait(ms); try { await ask(`${LOKET}/sap/opu/odata/sap/ZC_ISP_ST_OPO_SRV/RegistrationSet?$format=json&sap-client=200&$top=1&$filter=page%20eq%20'boekOpo'`); return true; } catch (e) { if (!e.auth) return e.status > 0; } } slept = Date.now(); return false; })().finally(() => { f.remove(); waking = null; });
-  return waking;
+/* KU Loket, the search, Ad Valvas and enrolling each sign you in through their own start page. On the portal a hidden frame does
+   that without leaving the page (it is the same site); from Blackboard it takes a tab that is open for a moment. */
+const TRY = {
+  loket: () => ask(`${LOKET}/sap/opu/odata/sap/ZC_ISP_ST_OPO_SRV/RegistrationSet?$format=json&sap-client=200&$top=1&$filter=page%20eq%20'boekOpo'`),
+  zoeken: () => ask(SEARCH + '/index/_search?size=0&from=0', { method: 'POST', json: { query: { match_all: {} } } }),
+  valvas: () => ask(VALVAS + '/student/messages', { as: 'html' }),
+  inschrijven: () => ask(BIZZ + '/learningUnits/unenroll', { as: 'html' }),
+};
+const inside = async (at) => { try { await TRY[at](); return true; } catch (e) { return !e.auth && e.status > 0; } };
+async function frame(at) {
+  const f = document.createElement('iframe'); f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.style.display = 'none'; f.src = DOOR[at]; document.body.appendChild(f);
+  try { for (const ms of [1200, 1500, 2500, 3500]) { await wait(ms); if (await inside(at)) return true; } return false; } finally { f.remove(); }
 }
-export async function withLoket(fn) { try { return await fn(); } catch (e) { if (!e.auth || !(await wake())) throw e; return fn(); } }
+const tab = (at) => chrome.runtime.sendMessage({ op: 'visit', at }).then((r) => !!(r && r.ok) && inside(at), () => false);
+const waking = {}, slept = {}, seen = {};
+function wake(at, asked) {
+  if (waking[at]) return waking[at];
+  if (Date.now() - (slept[at] || 0) < (asked ? 8e3 : 6e4)) return Promise.resolve(false);
+  waking[at] = (async () => {
+    if (HERE === 'portal' && await frame(at)) return true;
+    // a tab, even for a moment, only when you are waiting for the answer
+    if (asked && Date.now() - (seen[at] || 0) > 5 * 6e4) { seen[at] = Date.now(); if (await tab(at)) return true; }
+    slept[at] = Date.now(); return false;
+  })().finally(() => { delete waking[at]; });
+  return waking[at];
+}
+/** asked: you are waiting for this, it is not a refresh in the background */
+export const within = (at, asked) => async (fn) => { try { return await fn(); } catch (e) { if (!e.auth || e.at !== at || !(await wake(at, asked))) throw e; return fn(); } };
+export const withLoket = within('loket');
 
 /** loads this page again in a way that signs you in; you come back where you were */
 export function signIn(path) {
-  if (HERE === 'portal') { location.reload(); return; }
+  if (HERE === 'portal') { pref.set('want', { p: path, ts: Date.now() }); flushDisk(); location.reload(); return; } // the sign-in page forgets what stands after #
   const pk = (/^\/vak\/(_\d+_\d+)/.exec(path) || [])[1], lu = (pk && luOf(pk)) || anyLu();
   location.replace(lu ? ultraLink(lu) + WANT + encodeURIComponent(path) : ULTRA + '/ultra/course?tmx=0');
 }

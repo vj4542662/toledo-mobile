@@ -1,6 +1,6 @@
 /* The service worker. It asks other sites on behalf of our pages, switches the extension on and off, saves files,
    and passes work to the page that writes out weblectures. It never starts anything on its own. */
-import { allowed, BIZZ, direct, KALTURA, LOKET, MEDIA, PORTAL, SEARCH, ULTRA } from '../net.js';
+import { allowed, BIZZ, direct, DOOR, KALTURA, LOKET, MEDIA, PORTAL, SEARCH, ULTRA } from '../net.js';
 import { transcribe } from '../transcribe/desk.js';
 
 const HOSTS = [PORTAL, ULTRA];
@@ -59,9 +59,25 @@ async function size({ url }) {
   stop.abort(); return { size: n };
 }
 
+/* ---- signing in at a service: its start page in a tab you don't have to look at, closed again as soon as it has arrived */
+async function visit({ at }, s) {
+  const url = DOOR[at]; if (!url || !s.tab || !ours(s.url)) return {};
+  const t = await chrome.tabs.create({ url, active: false, index: s.tab.index + 1, windowId: s.tab.windowId }), home = new URL(url).origin;
+  const ok = await new Promise((done) => {
+    let still = 0;
+    const end = (v) => { chrome.tabs.onUpdated.removeListener(on); clearTimeout(last); clearTimeout(still); done(v); };
+    // we can only read the address of the service itself: a page that is finished without one is the sign-in page, waiting for you
+    const on = (id, c, now) => { if (id !== t.id) return; clearTimeout(still); if (now.status !== 'complete') return; if (now.url && new URL(now.url).origin === home) end(true); else still = setTimeout(() => end(false), 2500); };
+    const last = setTimeout(() => end(false), 15e3);
+    chrome.tabs.onUpdated.addListener(on);
+  });
+  await chrome.tabs.remove(t.id).catch(() => {});
+  return { ok };
+}
+
 const OPS = {
   net: async ({ url, method, headers: h, body }, s) => { if (!s.tab || !ours(s.url) || !allowed(method || 'GET', url)) return { status: 0, err: 'niet op de lijst' }; await ready; return direct({ url, method, headers: h, body }); },
-  power, save, size, state: async () => ({ on: await isOn(), version: chrome.runtime.getManifest().version }), ...transcribe,
+  power, save, size, visit, state: async () => ({ on: await isOn(), version: chrome.runtime.getManifest().version }), ...transcribe,
 };
 chrome.runtime.onMessage.addListener((m, sender, answer) => {
   const f = sender.id === chrome.runtime.id && m && !m.to && OPS[m.op]; if (!f) return undefined;

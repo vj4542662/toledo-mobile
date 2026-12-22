@@ -52,9 +52,9 @@ async function start(p0) {
   const app = takeOver();
   await openDisk();
   let p = p0;
-  // Blackboard forgets where you were going when it has to sign you in first
+  // the way through the sign-in page forgets where you were going
   const want = pref.get('want'); if (want) pref.set('want', null);
-  if (HERE === 'ultra' && p === '/') { if (want && Date.now() - want.ts < 6e5 && homeOf(want.p) === location.origin) { location.replace(toUrl(want.p)); return; } }
+  if (want && Date.now() - want.ts < 6e5 && homeOf(want.p) === location.origin && (HERE === 'ultra' ? p === '/' : !location.hash)) { if (HERE === 'ultra') { location.replace(toUrl(want.p)); return; } p = want.p; }
   if (homeOf(p) !== location.origin) { location.replace(url(p)); return; }
   history.replaceState(history.state, '', toUrl(p));
   const st = prefs(); try { localStorage.setItem(DARK, st.theme || 'auto'); } catch { /* only for the first paint */ }

@@ -44,6 +44,8 @@ export const changes = (method, url) => (rule(method, url) || [])[3] || '';
 
 export class NetError extends Error { constructor(m, x) { super(m); this.name = 'NetError'; Object.assign(this, x); } }
 
+/** a page that changes nothing and needs you to be signed in, to find out why something else failed */
+const CALM = { [PORTAL]: PORTAL + '/portal/api/user', [BIZZ]: BIZZ + '/learningUnits/unenroll', [SEARCH]: SEARCH + '/' };
 /** the request itself, used on the page for its own site and in the service worker for the others */
 export async function direct({ url, method = 'GET', headers, body }) {
   if (!allowed(method, url)) return { status: 0, err: 'niet op de lijst' };
@@ -52,7 +54,12 @@ export async function direct({ url, method = 'GET', headers, body }) {
   try {
     const r = await fetch(url, { method, headers, body, credentials: 'include', signal: stop.signal, cache: 'no-store' });
     return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', text: r.status === 204 ? '' : await r.text() };
-  } catch (e) { return { status: 0, err: String((e && e.message) || e) }; } finally { clearTimeout(t); }
+  } catch (e) {
+    // without a session a site sends you to the sign-in page of KU Leuven. A script can't follow there and only hears that it failed
+    const again = stop.signal.aborted ? '' : method === 'GET' ? url : CALM[new URL(url).origin];
+    const r = again && await fetch(again, { credentials: 'include', redirect: 'manual', cache: 'no-store' }).catch(() => null);
+    return r && r.type === 'opaqueredirect' ? { status: 401 } : { status: 0, err: String((e && e.message) || e) };
+  } finally { clearTimeout(t); }
 }
 
 export const site = (u) => ({ [PORTAL]: 'portal', [ULTRA]: 'ultra', [LOKET]: 'loket', [VALVAS]: 'valvas', [BIZZ]: 'inschrijven', [JOURNEY]: 'inschrijven', [SEARCH]: 'zoeken' })[new URL(u).origin] || '';
@@ -85,6 +92,9 @@ export async function ask(url, { method = 'GET', headers, json, form, as = 'json
   if (!r.text) return null;
   try { return JSON.parse(r.text); } catch { throw new NetError('onverwacht antwoord', { status: r.status, at }); }
 }
+
+/** the page of a service that signs you in without a question, as long as you are signed in at KU Leuven itself */
+export const DOOR = { loket: LOKET + '/sap/bc/ui2/start_up?so=%2A&action=%2A&sap-language=NL', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll' };
 
 /** at most n at the same time */
 export function pool(n) {

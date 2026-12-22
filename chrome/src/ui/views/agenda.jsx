@@ -70,7 +70,7 @@ function Grid({ days, items, onOpen, onNew, one }) {
                 const hgt = Math.max(24, y(x.end, d) - y(x.start, d) - 3);
                 return (
                   <button type="button" key={x.id} class={cx('ev', x.kind, x.end < t && 'past', hgt < 40 ? 'flat' : hgt < 86 && 'mid')} onClick={(e) => onOpen(x, e)} style={{ ...cvars(colorOf(x)), top: y(x.start, d) + 1, height: hgt, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}>
-                    <b><Name x={x} one={one} /></b><span>{hours(x)}</span>{x.room || x.place ? <span class="r">{x.room ? x.room.name || x.room.code : x.place}</span> : null}
+                    <b><Name x={x} one={one} /></b><span>{n > 1 && days.length > 1 ? hm(x.start) : hours(x)}</span>{x.room || x.place ? <span class="r">{x.room ? x.room.name || x.room.code : x.place}</span> : null}
                   </button>
                 );
               })}
@@ -156,13 +156,20 @@ export function EvCard({ x, close, onEdit }) {
   );
 }
 
+const mins = (h) => +h.slice(0, 2) * 60 + +h.slice(3, 5), clock = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+/** a time in quarters of an hour, always in 24 hours, whatever language Chrome is in */
+function Time({ v, set, after }) {
+  const l = Array.from({ length: 96 }, (_, i) => clock(i * 15)); if (after) l.push('23:59'); if (!l.includes(v)) l.push(v);
+  return <select value={v} onChange={(e) => set(e.currentTarget.value)}>{l.sort().filter((x) => !after || x > after).map((x) => <option key={x} value={x}>{x}</option>)}</select>;
+}
 export function NewItem({ at, item, onClose }) {
   const s0 = item ? item.start : at || Math.ceil(now() / 36e5) * 36e5;
   const [v, set] = useState({ title: item ? item.title : '', d: ymd(s0), a: hm(s0), b: hm(item ? item.end : s0 + 36e5), note: item ? item.note || '' : '' });
-  const [busy, setBusy] = useState(false);
-  const tm = (d, h) => fromYmd(d) + (+h.slice(0, 2) * 60 + +h.slice(3, 5)) * 6e4;
+  const [busy, setBusy] = useState(false), [cal, setCal] = useState(false);
   const start = new Date(fromYmd(v.d)); start.setHours(+v.a.slice(0, 2), +v.a.slice(3, 5));
-  const ok = v.title.trim() && v.d && v.a && v.b && tm(v.d, v.b) > tm(v.d, v.a);
+  const ok = v.title.trim() && v.d && v.b > v.a;
+  // a later start moves the end along, so it lasts as long as before
+  const from = (a) => set({ ...v, a, b: clock(Math.min(1439, mins(a) + Math.max(15, mins(v.b) - mins(v.a)))) });
   const save = async () => {
     setBusy(true);
     const end = new Date(fromYmd(v.d)); end.setHours(+v.b.slice(0, 2), +v.b.slice(3, 5));
@@ -174,7 +181,8 @@ export function NewItem({ at, item, onClose }) {
     <Modal title={item ? 'Item wijzigen' : 'Nieuw item in je agenda'} width={460} onClose={onClose} foot={<><Btn kind="ghost" onClick={onClose}>Annuleren</Btn><Btn kind="pri" disabled={!ok} busy={busy} onClick={save}>Bewaren</Btn></>}>
       <div class="form">
         <label><span>Titel</span><input {...f('title')} placeholder="Bijvoorbeeld: groepswerk" onKeyDown={(e) => { if (e.key === 'Enter' && ok) save(); }} /></label>
-        <div class="form-3"><label><span>Dag</span><input type="date" {...f('d')} /></label><label><span>Van</span><input type="time" {...f('a')} /></label><label><span>Tot</span><input type="time" {...f('b')} /></label></div>
+        <div class="form-3"><label><span>Dag</span><button type="button" class={cx('fld', cal && 'on')} aria-expanded={cal} onClick={() => setCal(!cal)}><span class="ell">{cap(dMid(fromYmd(v.d)))}</span><I.CalendarDays size={16} /></button></label><label><span>Van</span><Time v={v.a} set={from} /></label><label><span>Tot</span><Time v={v.b} after={v.a} set={(b) => set({ ...v, b })} /></label></div>
+        {cal ? <div class="fcal"><Mini value={fromYmd(v.d)} range={[fromYmd(v.d), addDays(fromYmd(v.d), 1)]} onPick={(d) => { set({ ...v, d: ymd(d) }); setCal(false); }} /></div> : null}
         <label><span>Notitie</span><textarea rows={3} {...f('note')} /></label>
         <p class="small sub">Dit komt in je persoonlijke kalender van Toledo.</p>
       </div>

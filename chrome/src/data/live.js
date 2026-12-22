@@ -10,7 +10,7 @@ import { mutate, peek } from '../ui/store.js';
 import { addDays, monday } from '../ui/util.js';
 import { data as disk, pref } from '../ext/disk.js';
 import { toPath } from '../ext/routes.js';
-import { withLoket } from '../ext/session.js';
+import { within, withLoket } from '../ext/session.js';
 
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 const going = new Map();
@@ -85,7 +85,7 @@ export async function updates() {
 export async function markRead(ids) { const s = new Set(ids), l = ((kept('ev')) || []).filter((e) => s.has(e.id)); if (l.length) { await P.markRead(l); disk.set('ev', { v: kept('ev').map((e) => (s.has(e.id) ? { ...e, read: true } : e)), ts: disk.get('ev').ts }); } }
 export const mail = async () => ({ unread: await part('ml', 2 * MIN, P.unreadMail) });
 export const info = () => part('info', 30 * MIN, P.info);
-export const valvas = (id) => part('av:' + id, 30 * DAY, () => X.valvas(id));
+export const valvas = (id) => part('av:' + id, 30 * DAY, () => within('valvas', true)(() => X.valvas(id)));
 
 /* ---- agenda: lessons and exams from KU Loket, deadlines and own items from Blackboard */
 const give = (l) => { const C = inCourses(); return (l || []).map((x) => { const c = (x.pk && C.pk[x.pk]) || (x.code && C.code[x.code.toLowerCase()]); return c ? { ...x, pk: c.pk, color: c.color, code: x.code || c.code, title: !x.title || (x.title.length >= 25 && c.title.startsWith(x.title)) ? c.title : x.title } : { pk: '', color: 0, code: '', ...x }; }); };
@@ -129,8 +129,8 @@ export async function delItem(id) { await U.delItem(id); disk.set('ag-bb', { v: 
 /** after a visit to a screen of KU Loket itself: what was kept may be out of date */
 export const renewLoket = () => ['ex', 'ex-end', 'ag-near', 'ag-all'].forEach((k) => { const d = disk.get(k); if (d) disk.set(k, { v: d.v, ts: 0 }); });
 export const isp = async () => { const v = await withLoket(K.isp); setTimeout(() => mutate('courses', (l) => (l ? dress(l) : l)), 100); return v; };
-export const study = () => withLoket(K.study);
-export const room = (id) => part('rm:' + id, 7 * DAY, () => withLoket(() => K.room(id)));
+export const study = () => within('loket', true)(K.study);
+export const room = (id) => part('rm:' + id, 7 * DAY, () => within('loket', true)(() => K.room(id)));
 
 /* ---- one course */
 const late = new Map(); // pages of a course that arrived, put in the tree together
@@ -174,11 +174,12 @@ export const tools = (pk) => U.tools(pk);
 
 /* ---- search, enrolling, your choices */
 /** a hit opens on the page of the course where it sits; only what has no such page opens as Toledo gives it */
-export async function search(q, o) { const C = inCourses(); return (await X.search(q, o)).map(({ at, file, ...h }) => { const c = C.pk[h.pk], p = at ? toPath(at) : null; return { ...h, course: (c && c.title) || P.cleanTitle(h.course), color: c ? c.color : 0, p: p && p !== '/' ? p : '', url: p && p !== '/' ? '' : at || file }; }); }
-export const enrollable = X.enrollable;
-export const enrolled = X.enrolled;
-export async function enroll(x) { await X.enroll(x); disk.set('enr', { v: kept('enr'), ts: 0 }); mored = false; }
-export async function unenroll(x) { await X.unenroll(x); disk.set('enr', { v: (kept('enr') || []).filter((c) => c.lu !== x.lu), ts: 0 }); }
+export async function search(q, o) { const C = inCourses(); return (await within('zoeken', true)(() => X.search(q, o))).map(({ at, file, ...h }) => { const c = C.pk[h.pk], p = at ? toPath(at) : null; return { ...h, course: (c && c.title) || P.cleanTitle(h.course), color: c ? c.color : 0, p: p && p !== '/' ? p : '', url: p && p !== '/' ? '' : at || file }; }); }
+const enrolling = within('inschrijven', true);
+export const enrollable = (q) => enrolling(() => X.enrollable(q));
+export const enrolled = () => enrolling(X.enrolled);
+export async function enroll(x) { await enrolling(() => X.enroll(x)); disk.set('enr', { v: kept('enr'), ts: 0 }); mored = false; }
+export async function unenroll(x) { await enrolling(() => X.unenroll(x)); disk.set('enr', { v: (kept('enr') || []).filter((c) => c.lu !== x.lu), ts: 0 }); }
 const again = (c, k, v) => { const d = disk.get('enr'); if (d) disk.set('enr', { v: d.v.map((x) => (x.eid === c.eid ? { ...x, [k]: v } : x)), ts: d.ts }); };
 export async function fav(c, on) { if (!c.eid) throw new NetError('onbekend'); await P.favourite(c.eid, on); again(c, 'fav', on); }
 /** Toledo keeps the colour when it can; otherwise this computer does */

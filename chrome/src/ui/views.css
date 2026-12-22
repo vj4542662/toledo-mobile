@@ -196,7 +196,7 @@ a.ct:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px var(--sep),var(
 .ev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .ev.mid b{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis}.ev.flat{flex-direction:row;gap:7px;align-items:center;padding:0 9px}.ev.flat b{-webkit-line-clamp:1}
 .ev.past{background:color-mix(in srgb,var(--c) 8%,var(--card));color:color-mix(in srgb,var(--text) 46%,var(--card))}.ev.past b{color:color-mix(in srgb,var(--ink) 58%,var(--card))}.tmx.dark .ev.past{background:color-mix(in srgb,var(--c) 14%,var(--card))}
-.ev.eigen,.ev.plek{background:var(--card)!important;box-shadow:inset 0 0 0 1.5px var(--sep2)}.ev.eigen b,.ev.plek b{color:var(--text)}
+.ev.eigen,.ev.plek{background:var(--card)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 42%,var(--card))}
 .ev.examen{background:var(--c)!important;color:#fff}.ev.examen b{color:#fff}
 .wk-n{position:absolute;left:-1px;right:0;height:2px;background:var(--red);z-index:3;pointer-events:none}.wk-n::before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--red)}
 .mo{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 16px 16px 22px}
@@ -224,7 +224,9 @@ button.evr{display:flex;width:100%;padding:8px 12px}
 .evc-f{display:flex;gap:8px;flex-wrap:wrap}
 .form{display:grid;gap:15px}.form label{display:grid;gap:6px;min-width:0}.form label>span{font-weight:700;font-size:13px}
 .form input,.form textarea,.form select{width:100%;min-width:0;padding:9px 13px;border:0;border-radius:12px;background:var(--bg);font-weight:500;outline:0;resize:vertical;min-height:42px}
-.form input:focus,.form textarea:focus,.form select:focus{box-shadow:inset 0 0 0 2px var(--accent)}
+.form input:focus,.form textarea:focus,.form select:focus,.fld.on{box-shadow:inset 0 0 0 2px var(--accent)}
+.fld{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:9px 13px;border-radius:12px;background:var(--bg);font-weight:500;text-align:left}.fld .ell{flex:1}.fld svg{color:var(--sub)}
+.fcal{padding:12px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--sep2)}.fcal .mini-m{margin:0}
 .tmx select{appearance:none;-webkit-appearance:none;padding-right:36px!important;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:5px 5px;background-position:right 18px center,right 13px center;background-repeat:no-repeat;cursor:pointer}
 .form-3{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
 

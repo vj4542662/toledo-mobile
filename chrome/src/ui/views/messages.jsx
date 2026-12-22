@@ -24,8 +24,9 @@ export function NewMessage({ pk, onClose }) {
   const left = (ppl || []).filter((p) => !p.me && !(rules && rules.staffOnly && !p.staff) && !to.some((x) => key(x) === key(p)) && matches(p.name, q)).slice(0, 7);
   const send = async (t) => {
     const r = await api.send(cid, to, t);
-    mutate('conv:' + cid, (l) => [{ id: (r && r.id) || 'n' + now(), who: to.map((p) => p.name), unread: 0, date: now(), pk: cid, n: 1, last: { id: 'm' + now(), name: me ? me.name : '', me: true, date: now(), html: bubble(t), read: true, replies: [] } }, ...(l || [])]);
-    toast('Verstuurd'); onClose(); go(pk ? `/vak/${cid}/berichten/${(r && r.id) || ''}` : '/berichten');
+    const v = { id: (r && r.id) || 'n' + now(), who: to.map((p) => p.name), unread: 0, date: now(), pk: cid, n: 1, last: { id: 'm' + now(), name: me ? me.name : '', me: true, date: now(), html: bubble(t), read: true, replies: [] } };
+    mutate('conv:' + cid, (l) => [v, ...(l || [])]); mutate('conv', (l) => (l ? [v, ...l] : l));
+    toast('Verstuurd'); onClose(); go(`${pk ? `/vak/${cid}` : ''}/berichten/${v.id}`);
   };
   return (
     <Modal title="Nieuw bericht" width={560} onClose={onClose}>

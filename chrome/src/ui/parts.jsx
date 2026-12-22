@@ -30,10 +30,21 @@ export const Sec = ({ title, more, href, onMore, children, class: c }) => (
 
 /* ---- when something does not load: what is wrong and what you can do */
 const WHO = { portal: 'Toledo', ultra: 'Toledo', loket: 'KU Loket', valvas: 'Ad Valvas', zoeken: 'De zoekfunctie van Toledo', inschrijven: 'De inschrijflijst van Toledo' };
-export const why = (e) => (e && e.nl) || (e && e.auth ? (e.at === 'loket' ? 'KU Loket vraagt dat je je opnieuw aanmeldt. Doe dat in een nieuw tabblad en probeer het hier dan opnieuw.' : 'Je bent afgemeld. Herlaad de pagina om je opnieuw aan te melden.') : e && (e.status === 403 || e.status === 404) ? `${WHO[e.at] || 'Toledo'} geeft dit niet vrij voor jou.` : `${WHO[e && e.at] || 'Toledo'} antwoordt nu niet. Probeer het straks opnieuw.`);
-export const Oops = ({ title, err, reload, icon = I.TriangleAlert }) => (
-  <Empty icon={icon} title={title} action={<div class="oops">{err && err.auth && err.at === 'loket' ? <Btn kind="pri" icon={I.ExternalLink} href="https://webwsp.aps.kuleuven.be/sap/bc/ui2/flp?sap-language=NL" newTab>Aanmelden bij KU Loket</Btn> : null}<Btn icon={I.RefreshCw} onClick={err && err.auth && err.at !== 'loket' ? () => location.reload() : reload}>{err && err.auth && err.at !== 'loket' ? 'Pagina herladen' : 'Opnieuw proberen'}</Btn></div>}>{why(err)}</Empty>
-);
+/** another service that wants you to sign in again: its page, or '' when it is this site itself */
+const doorOf = (e) => (e && e.auth && api.door && api.door(e.at)) || '';
+export const why = (e) => (e && e.nl) || (doorOf(e) ? `${WHO[e.at]} vraagt dat je je opnieuw aanmeldt. Doe dat in een nieuw tabblad en kom dan terug.` : e && e.auth ? 'Je bent afgemeld. Meld je opnieuw aan, je komt daarna terug op deze pagina.' : e && (e.status === 403 || e.status === 404) ? `${WHO[e.at] || 'Toledo'} geeft dit niet vrij voor jou.` : `${WHO[e && e.at] || 'Toledo'} antwoordt nu niet. Probeer het straks opnieuw.`);
+/** the buttons that belong to it. Signed in over there in another tab? Then this page tries again as soon as you are back. */
+export function Fix({ err, reload, small }) {
+  const door = doorOf(err);
+  useEffect(() => {
+    if (!door || !reload) return undefined;
+    const f = () => { if (document.visibilityState === 'visible') reload(); };
+    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
+  }, [door, reload]);
+  if (err && err.auth && !door) return <Btn small={small} kind="pri" onClick={() => (api.signIn ? api.signIn() : location.reload())}>Opnieuw aanmelden</Btn>;
+  return <>{door ? <Btn small={small} kind="pri" icon={I.ExternalLink} href={door} newTab>Aanmelden</Btn> : null}<Btn small={small} icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn></>;
+}
+export const Oops = ({ title, err, reload, icon = I.TriangleAlert }) => <Empty icon={icon} title={title} action={<div class="oops"><Fix err={err} reload={reload} /></div>}>{why(err)}</Empty>;
 export const failed = (e, t) => toast((e && e.nl) || t || 'Dat is niet gelukt. Probeer het nog eens.');
 
 /* ---- text a teacher or a student wrote, cleaned. With "at" ({pk, id, files, videos}) the files, weblectures and buttons in it stand where they were put. */
