@@ -1,11 +1,14 @@
 /* What the screens can ask for: the data, plus everything only an extension can do. */
 import * as live from '../data/live.js';
-import { KALTURA, NetError, PORTAL, ULTRA } from '../net.js';
+import * as P from '../data/portal.js';
+import * as U from '../data/ultra.js';
+import * as X from '../data/services.js';
+import { ask, KALTURA, LOKET, NetError, PORTAL, ULTRA, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
 import { S } from '../ui/store.js';
 import { flushDisk, forget, pref } from './disk.js';
 import { original, toPath, toUrl } from './routes.js';
-import { fresh, HERE, state } from './session.js';
+import { fresh, HERE, signIn, withLoket } from './session.js';
 
 const say = async (m) => { let r; try { r = await chrome.runtime.sendMessage(m); } catch (e) { throw new NetError('extensie', { nl: 'De extensie is net bijgewerkt. Herlaad deze pagina.' }); } if (r && r.err) throw new NetError(r.err, { nl: r.nl }); return r; };
 export const url = (p) => toUrl(p, { lu: live.luOf, any: live.anyLu, fresh: () => HERE === 'ultra' || fresh() });
@@ -66,8 +69,16 @@ export function leave(p = S.path) {
   const to = original(p); flushDisk();
   if (to.split('#')[0] === location.href.split('#')[0]) { history.replaceState(null, '', to); location.reload(); } else location.assign(to);
 }
+/** asks every service one small question that changes nothing; says which ones answer, never what they answered */
+const TRY = [
+  ['Toledo, startpagina', () => P.user()], ['Toledo, vakken', () => U.me()], ['Updates', () => P.events()],
+  ['KU Loket', () => withLoket(() => ask(`${LOKET}/sap/opu/odata/sap/ZC_ISP_ST_OPO_SRV/RegistrationSet?$format=json&sap-client=200&$top=1&$filter=page%20eq%20'boekOpo'`))],
+  ['Zoeken in je vakken', () => X.search('les', { size: 1 })], ['Ad Valvas', () => ask(VALVAS + '/student/messages', { as: 'html' })], ['Inschrijven', () => X.enrolled()],
+];
+const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, ms: Date.now() - t, s: e.auth ? 'niet aangemeld' : e.status ? 'fout ' + e.status : String(e.message || e).slice(0, 60) }; } }));
+
 export const api = {
-  ...live, toHtml, download, player, videoFiles, transcript, transcripts,
+  ...live, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, ...(__TRANSCRIBE__ ? { transcript, transcripts } : {}),
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: (v, q, name) => say({ op: 'save', url: q.url, name: name + '.mp4' }),
   speed: () => pref.get('speed') || 30,
@@ -75,6 +86,5 @@ export const api = {
   off: () => say({ op: 'power', on: false }),
   async logout() { const to = live.logoutUrl(); await forget(); location.assign(to); },
   version: chrome.runtime.getManifest().version,
-  by: 'Gemaakt met behulp van AI door Jeremy Verschueren.',
-  state,
+  by: 'Gemaakt met behulp van AI door Jeremy Verschueren. Toledo Desktop is een onafhankelijk project en is niet verbonden aan, goedgekeurd door of geassocieerd met KU Leuven. Je studiegegevens blijven op je eigen computer en gaan nooit naar de maker. Gebruik op eigen risico.',
 };

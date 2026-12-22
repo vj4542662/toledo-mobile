@@ -1,8 +1,9 @@
 /* A weblecture: watch, download in the quality you want, and let your own computer write out what is said. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Explain, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
-import { api, H, toast, useData } from '../store.js';
-import { clamp, cx, dLong, dur, durWords, fold, fsize } from '../util.js';
+import { Film, failed, learnSec, secOf, why } from '../parts.jsx';
+import { api, toast, useData } from '../store.js';
+import { clamp, cx, dDate, dur, durWords, fold, fsize } from '../util.js';
 import { saveText } from './agenda.jsx';
 
 const stamp = (s, ms) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return [h, m].map((n) => String(n).padStart(2, '0')).join(':') + ':' + (ms ? x.toFixed(3).padStart(6, '0').replace('.', ms) : String(Math.floor(x)).padStart(2, '0')); };
@@ -39,22 +40,25 @@ function DemoVideo({ x, time, playing, seek, toggle }) {
   );
 }
 
-function DownloadBtn({ x, name }) {
-  const { data } = useData('vq:' + x.video.id, () => (api.videoFiles ? api.videoFiles(x.video) : []), 30 * 6e4);
-  const list = data || [];
+const SHARE = 'https://www.kuleuven.be/onderwijs/student/examens/toelichting-delen-van-leer-en-examenmateriaal';
+/** the file itself, in every quality KU Leuven keeps of it. The player has to be there first: it knows where the files are. */
+function DownloadBtn({ v, name }) {
+  const { data, err, reload } = useData('~vq:' + v.id, () => api.videoFiles(v), 30 * 6e4);
+  const get = async (q, close) => { close(); if (api.demo) return toast('In dit voorbeeld wordt niets echt gedownload'); try { await api.downloadVideo(v, q, name); toast('De download is gestart. Je vindt de video bij je downloads in Chrome.'); } catch (e) { failed(e, 'Downloaden is niet gelukt. Probeer het nog eens.'); } return undefined; };
   return (
-    <Pop width={320} button={({ toggle }) => <Btn kind="pri" icon={I.Download} onClick={toggle}>Video downloaden</Btn>}>
+    <Pop width={330} align="left" button={({ toggle }) => <Btn kind="pri" icon={I.Download} onClick={toggle}>Video downloaden</Btn>}>
       {(close) => (
         <>
-          {list.length ? list.map((q) => <MenuItem key={q.h} icon={I.Video} sub={[fsize(q.size), q.note].filter(Boolean).join(' · ')} onClick={() => { close(); api.downloadVideo(x.video, q, name); toast(api.demo ? 'In dit voorbeeld wordt niets echt gedownload' : 'De download is gestart. Je vindt hem bij je downloads in Chrome.'); }}>{q.label}</MenuItem>) : <div class="mi-h">De kwaliteiten worden opgezocht...</div>}
-          <p class="pop-n">Voor eigen gebruik bij het studeren. Wat je wel en niet mag delen, lees je in de <a href="https://www.kuleuven.be/onderwijs/student/examens/toelichting-delen-van-leer-en-examenmateriaal" target="_blank" rel="noopener">toelichting van KU Leuven</a>.</p>
+          {data && data.length ? data.map((q) => <MenuItem key={q.h} icon={I.Video} sub={[fsize(q.size), q.note].filter(Boolean).join(' · ')} onClick={() => get(q, close)}>{q.label}</MenuItem>)
+            : err || data ? <div class="pop-n"><p>{err ? why(err) : 'Van deze video krijgt de extensie geen bestand.'}</p><Btn small icon={I.RefreshCw} onClick={reload}>Opnieuw zoeken</Btn></div> : <div class="mi-h"><i class="spin" /> De kwaliteiten worden opgezocht</div>}
+          <p class="pop-n">Voor eigen gebruik bij het studeren. Wat je wel en niet mag delen, lees je in de <a href={SHARE} target="_blank" rel="noopener">toelichting van KU Leuven</a>.</p>
         </>
       )}
     </Pop>
   );
 }
 
-function Transcript({ x, name, time, seek, tr, start, stop }) {
+function Transcript({ sec, name, time, seek, tr, start, stop }) {
   const [q, setQ] = useState('');
   const [follow, setFollow] = useState(true);
   const box = useRef(null);
@@ -62,12 +66,12 @@ function Transcript({ x, name, time, seek, tr, start, stop }) {
   const cur = ps.findIndex((p, i) => time >= p.a && (i === ps.length - 1 || time < ps[i + 1].a));
   useEffect(() => { if (!follow || q || !box.current || cur < 0 || time < 1) return; const e = box.current.querySelector('.cur'); if (e) box.current.scrollTo({ top: e.offsetTop - box.current.clientHeight / 3, behavior: 'smooth' }); }, [cur]);
   const hits = q.trim().length > 1 ? ps.filter((p) => fold(p.text).includes(fold(q.trim()))) : ps;
-  const est = api.speed ? x.video.sec / api.speed() : x.video.sec / 40;
+  const est = sec / (api.speed ? api.speed() : 40);
   if (!tr || tr.state === 'none') {
     return (
       <div class="trs-0">
         <span class="empty-i"><I.Captions size={26} /></span><b>Laat deze les uitschrijven</b>
-        <p>Je computer luistert naar de opname en typt mee. Dat duurt ongeveer {durWords(Math.max(60, est))} voor deze les van {durWords(x.video.sec)}. Je kan intussen gewoon verder werken.</p>
+        <p>Je computer luistert naar de opname en typt mee.{sec ? ` Dat duurt ongeveer ${durWords(Math.max(60, est))} voor deze les van ${durWords(sec)}.` : ''} Je kan intussen gewoon verder werken.</p>
         <Btn kind="pri" icon={I.Captions} onClick={start}>Uitschrijven</Btn>
         <p class="small">De opname verlaat je computer niet. Automatische tekst bevat soms fouten, zeker bij namen en vaktermen.</p>
       </div>
@@ -76,6 +80,7 @@ function Transcript({ x, name, time, seek, tr, start, stop }) {
   return (
     <div class="trs">
       {tr.state === 'busy' ? <div class="trs-b"><span><b>{tr.phase || 'Aan het uitschrijven'}</b><small>{tr.left ? `nog ongeveer ${durWords(tr.left)}` : ''}</small></span><Progress v={tr.p * 100} /><IconBtn icon={I.X} size={17} label="Stoppen" onClick={stop} /></div> : null}
+      {tr.state === 'part' ? <Note icon={I.Captions} action={<Btn small onClick={start}>Verder</Btn>}>Het uitschrijven stopte halverwege. Wat er al staat, blijft bewaard.</Note> : null}
       {tr.state === 'error' ? <Note tone="warn" icon={I.TriangleAlert} action={<Btn small onClick={start}>Opnieuw</Btn>}>{tr.err || 'Uitschrijven is niet gelukt.'}</Note> : null}
       <div class="trs-h"><div class="grow"><Find value={q} onInput={setQ} placeholder="Zoek in de tekst" /></div>
         <IconBtn icon={I.Copy} size={18} label="Tekst kopiëren" onClick={() => { navigator.clipboard.writeText(FORMATS.txt[2](tr)).then(() => toast('Tekst gekopieerd'), () => toast('Kopiëren lukt hier niet')); }} />
@@ -94,26 +99,30 @@ function Transcript({ x, name, time, seek, tr, start, stop }) {
 }
 
 export function Player({ c, x }) {
-  const [time, setTime] = useState(0), [playing, setPlaying] = useState(false), [ask, setAsk] = useState(false);
+  const v = x.video, T = api.transcript;
+  const [time, setTime] = useState(0), [playing, setPlaying] = useState(false), [ask, setAsk] = useState(false), [sec, setSec] = useState(secOf(v));
   const name = `${c.title} - ${x.title}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/ +/g, ' ').trim();
   const [tr, setTr] = useState(null);
-  useEffect(() => (api.transcript ? api.transcript.watch(x.video, setTr) : undefined), [x.video.id]);
-  useEffect(() => { if (!playing || !api.demo) return undefined; const i = setInterval(() => setTime((t) => Math.min(x.video.sec, t + 1)), 1000); return () => clearInterval(i); }, [playing]);
+  useEffect(() => (T ? T.watch(v, setTr) : undefined), [v.id]);
+  useEffect(() => { if (!playing || !api.demo) return undefined; const i = setInterval(() => setTime((t) => Math.min(sec, t + 1)), 1000); return () => clearInterval(i); }, [playing]);
   const frame = useRef(null);
-  useEffect(() => (api.player ? api.player.listen(frame.current, (s) => { if (s.time != null) setTime(s.time); if (s.playing != null) setPlaying(s.playing); }) : undefined), [x.video.id]);
+  useEffect(() => (api.player && !v.yt ? api.player.listen(frame.current, (s) => { if (s.time != null) setTime(s.time); if (s.playing != null) setPlaying(s.playing); if (s.sec) { setSec(Math.round(s.sec)); learnSec(v, s.sec); } }, v.id) : undefined), [v.id]);
   const seek = (s) => { setTime(s); if (api.player) api.player.seek(frame.current, s); else setPlaying(true); };
-  const start = () => { if (api.transcript.ready && !api.transcript.ready()) setAsk(true); else api.transcript.start(x.video, name); };
-  const none = !tr || tr.state === 'none';
+  const go = () => T.start({ ...v, sec }, name).catch((e) => failed(e));
+  const start = () => { if (T.ready && !T.ready()) setAsk(true); else go(); };
+  const none = !T || !tr || tr.state === 'none';
+  if (v.yt) return <><Film src={v.src} title={x.title} /><div class="pl-b"><Btn icon={I.ExternalLink} href={'https://www.youtube.com/watch?v=' + v.yt} newTab>Openen op YouTube</Btn></div>{x.note ? <p class="txt">{x.note}</p> : null}</>;
   return (
-    <div class={cx('pl-g', none && 'none')}>
+    <div class={cx('pl-g', none && 'none', !T && 'one')}>
       <div class="pl-v">
-        {api.demo ? <DemoVideo x={x} time={time} playing={playing} seek={(s) => setTime(clamp(s, 0, x.video.sec))} toggle={() => setPlaying(!playing)} /> : <iframe ref={frame} class="scr" src={x.video.src} title={x.title} allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" allowFullScreen />}
-        <div class="pl-b"><DownloadBtn x={x} name={name} />{none ? <Btn class="only-n" icon={I.Captions} onClick={start}>Laten uitschrijven</Btn> : null}<span class="sub">{[durWords(x.video.sec), x.date ? 'opgenomen op ' + dLong(x.date) : ''].filter(Boolean).join(' · ')}</span></div>
+        {api.demo ? <DemoVideo x={{ ...x, video: { ...v, sec } }} time={time} playing={playing} seek={(s) => setTime(clamp(s, 0, sec))} toggle={() => setPlaying(!playing)} /> : <iframe ref={frame} class="scr" src={v.src} title={x.title} allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />}
+        <div class="pl-b"><DownloadBtn v={{ ...v, sec }} name={name} />{T && none ? <Btn class="only-n" icon={I.Captions} onClick={start}>Laten uitschrijven</Btn> : null}<span class="sub">{[sec ? durWords(sec) : '', x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ')}</span></div>
+        {x.note ? <p class="txt pl-n">{x.note}</p> : null}
       </div>
-      <div class="pl-t"><Transcript x={x} name={name} time={time} seek={seek} tr={tr} start={start} stop={() => api.transcript.stop(x.video)} /></div>
+      {T ? <div class="pl-t"><Transcript sec={sec} name={name} time={time} seek={seek} tr={tr} start={start} stop={() => T.stop(v)} /></div> : null}
       {ask ? (
-        <Modal title="Eenmalig: spraakherkenning ophalen" width={500} onClose={() => setAsk(false)} foot={<><Btn kind="ghost" onClick={() => setAsk(false)}>Nu niet</Btn><Btn kind="pri" onClick={() => { setAsk(false); api.transcript.start(x.video, name); }}>Ophalen en uitschrijven</Btn></>}>
-          <p style={{ marginBottom: 12 }}>Om zelf te kunnen uitschrijven haalt de extensie één keer een taalmodel op, van ongeveer {fsize(api.transcript.modelSize)}. Daarna staat het op je computer en werkt het altijd meteen.</p>
+        <Modal title="Eenmalig: spraakherkenning ophalen" width={500} onClose={() => setAsk(false)} foot={<><Btn kind="ghost" onClick={() => setAsk(false)}>Nu niet</Btn><Btn kind="pri" onClick={() => { setAsk(false); go(); }}>Ophalen en uitschrijven</Btn></>}>
+          <p style={{ marginBottom: 12 }}>Om zelf te kunnen uitschrijven haalt de extensie één keer een taalmodel op, van ongeveer {fsize(T.modelSize)}. Daarna staat het op je computer en werkt het altijd meteen.</p>
           <Explain title="Wat gebeurt er met de opname?"><p>Niets: de opname en de tekst blijven op je eigen computer. Er is geen dienst of account bij betrokken.</p></Explain>
           <Explain title="Op welke computer werkt dit goed?"><p>Het vlotst op een recente computer met een goede grafische chip, zoals een Mac met een M-chip. Op een oudere computer duurt het langer. Na de eerste les weet de extensie hoe snel jouw computer is en klopt de schatting beter.</p></Explain>
         </Modal>

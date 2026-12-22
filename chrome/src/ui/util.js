@@ -29,6 +29,8 @@ export const dMid = (t) => `${dowS(t)} ${dayNum(t)} ${monthS(t)}`;
 export const dDate = (t) => { const d = new Date(t); return `${d.getDate()} ${month(t)}${d.getFullYear() !== new Date(now()).getFullYear() ? ' ' + d.getFullYear() : ''}`; };
 export const weekNo = (t) => { const d = new Date(sod(t)); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const w1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - w1) / DAY - 3 + ((w1.getDay() + 6) % 7)) / 7); };
 
+/** the hours of a lesson or an exam, as far as KU Loket knows them */
+export const hours = (x, sep = ' – ') => (x.allDay ? 'Uur volgt' : x.noEnd || x.end <= x.start ? hm(x.start) : hm(x.start) + sep + hm(x.end));
 /** "vandaag", "morgen", "gisteren" or the date */
 export function relDay(t, at = now()) {
   const n = dayDiff(t, at);

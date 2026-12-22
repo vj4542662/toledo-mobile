@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { LOKET, loketById } from '../apps.js';
 import { Btn, Empty, Find, I, IconBtn, Note } from '../kit.jsx';
 import { Page } from '../parts.jsx';
-import { api, H } from '../store.js';
+import { api, H, refresh } from '../store.js';
 import { cx, matches } from '../util.js';
 
 export const loketUrl = (app, tab) => `https://webwsp.aps.kuleuven.be/sap/bc/ui2/flp?sap-language=NL#${app}-display${tab ? `&/?tab=${tab}` : ''}`;
@@ -27,7 +27,9 @@ function DemoLoket({ cur }) {
 export function LoketFrame({ app, tab, steps, back, title, sub }) {
   const x = loketById(app), el = useRef(null);
   const [wait, setWait] = useState(true), [help, setHelp] = useState(true);
-  useEffect(() => { setWait(true); const t = setTimeout(() => setWait(false), 12e3); return () => clearTimeout(t); }, [app, tab]);
+  useEffect(() => { const t = setTimeout(() => setWait(false), 12e3); return () => clearTimeout(t); }, []);
+  // something may have changed in there: what we show about it is asked again when you go to another step or leave
+  useEffect(() => () => { if (/0442|0363/.test(app) && api.renewLoket) setTimeout(() => { api.renewLoket(); refresh('isp', () => api.isp()); refresh('exams', () => api.exams()); refresh('agenda', () => api.agenda()); }, 400); }, [app, tab]);
   const cur = steps && steps.cur, i = cur ? steps.list.indexOf(cur) : -1;
   return (
     <div class="lf">
@@ -42,7 +44,7 @@ export function LoketFrame({ app, tab, steps, back, title, sub }) {
           {api.demo ? <DemoLoket cur={cur} /> : <iframe ref={el} src={loketUrl(app, tab)} title={title || (x && x.n) || 'KU Loket'} onLoad={() => setWait(false)} />}
           {wait && !api.demo ? <div class="lf-w"><i class="spin" />KU Loket wordt geopend</div> : null}
         </div>
-        {cur && help ? <aside class="lf-s"><b>Stap {i + 1} van {steps.list.length}</b><h2>{cur.t}</h2><p>{cur.w}</p><ul>{cur.tip.map((t) => <li key={t}><I.Check size={16} />{t}</li>)}</ul><div class="lf-n">{steps.list[i + 1] ? <Btn kind="pri" href={H('/isp/' + steps.list[i + 1].id)}>Volgende: {steps.list[i + 1].t.toLowerCase()}</Btn> : <Btn kind="pri" href={H('/isp')}>Terug naar mijn ISP</Btn>}</div></aside> : null}
+        {cur && help ? <aside class="lf-s"><b>Stap {i + 1} van {steps.list.length}</b><h2>{cur.t}</h2><p>{cur.w}</p><p class="small">In KU Loket heet dit "{cur.k}".</p><ul>{cur.tip.map((t) => <li key={t}><I.Check size={16} />{t}</li>)}</ul><div class="lf-n">{steps.list[i + 1] ? <Btn kind="pri" href={H('/isp/' + steps.list[i + 1].id)}>Volgende: {steps.list[i + 1].t.toLowerCase()}</Btn> : <Btn kind="pri" href={H('/isp')}>Terug naar mijn ISP</Btn>}</div></aside> : null}
       </div>
     </div>
   );

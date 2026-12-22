@@ -9,6 +9,7 @@ import { toHtml } from '../ui/clean.js';
 import { mutate, peek } from '../ui/store.js';
 import { addDays, monday } from '../ui/util.js';
 import { data as disk, pref } from '../ext/disk.js';
+import { toPath } from '../ext/routes.js';
 import { withLoket } from '../ext/session.js';
 
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
@@ -82,16 +83,23 @@ export async function updates() {
   return l.filter((e) => e.kind !== 'due' && e.date <= Date.now() + HOUR).map((e) => { const c = C.lu[e.lu] || C.pk[e.pk]; return { id: e.id, kind: e.kind, title: e.title, date: e.date, read: e.read, pk: e.pk || N[e.lu] || (c && c.pk) || '', color: (c && c.color) || e.color, source: (c && c.title) || e.source, aid: e.aid, cid: e.cid, vid: e.vid, link: e.kind === 'advalvas' ? `${VALVAS}/student/messages/${e.vid}/external` : e.kind === 'other' || e.kind === 'course' ? e.url : '', type: e.type, sub: e.sub }; });
 }
 export async function markRead(ids) { const s = new Set(ids), l = ((kept('ev')) || []).filter((e) => s.has(e.id)); if (l.length) { await P.markRead(l); disk.set('ev', { v: kept('ev').map((e) => (s.has(e.id) ? { ...e, read: true } : e)), ts: disk.get('ev').ts }); } }
-export const mail = async () => ({ unread: await part('mail', 2 * MIN, P.unreadMail) });
+export const mail = async () => ({ unread: await part('ml', 2 * MIN, P.unreadMail) });
 export const info = () => part('info', 30 * MIN, P.info);
 export const valvas = (id) => part('av:' + id, 30 * DAY, () => X.valvas(id));
 
 /* ---- agenda: lessons and exams from KU Loket, deadlines and own items from Blackboard */
 const give = (l) => { const C = inCourses(); return (l || []).map((x) => { const c = (x.pk && C.pk[x.pk]) || (x.code && C.code[x.code.toLowerCase()]); return c ? { ...x, pk: c.pk, color: c.color, code: x.code || c.code, title: !x.title || (x.title.length >= 25 && c.title.startsWith(x.title)) ? c.title : x.title } : { pk: '', color: 0, code: '', ...x }; }); };
-export const exams = async () => give(await part('ex', 10 * MIN, () => withLoket(K.exams)));
+/** KU Loket's list of exams doesn't say when an exam ends, its timetable does */
+async function ends(l) {
+  const t = (l || []).filter((x) => x.noEnd && x.start).map((x) => x.start); if (!t.length) return;
+  await ok(part('ex-end', 6 * HOUR, async () => (await withLoket(() => K.lessons(Math.min(...t), Math.max(...t)))).filter((x) => x.kind === 'examen' && !x.noEnd).map(({ start, end, code, title }) => ({ start, end, code, title }))));
+}
+const whole = (l) => { const e = kept('ex-end') || []; return (l || []).map((x) => { const m = x.noEnd && e.find((y) => y.start === x.start && (y.code === x.code || y.title === x.title)); if (!m) return x; const { noEnd, ...r } = x; return { ...r, end: m.end }; }); };
+const myExams = async () => { const l = await part('ex', 10 * MIN, () => withLoket(K.exams)); await ends(l); return whole(l); };
+export const exams = async () => give(await myExams());
 const span = () => { const y = acYear(); return [new Date(y, 8, 14).getTime(), new Date(y + 1, 8, 20).getTime()]; };
 function compose() {
-  const near = kept('ag-near'), all = kept('ag-all'), ex = kept('ex') || [], cal = kept('ag-bb') || [], ev = kept('ev') || [], N = nums();
+  const near = kept('ag-near'), all = kept('ag-all'), ex = whole(kept('ex')), cal = kept('ag-bb') || [], ev = kept('ev') || [], N = nums();
   const les = [...((near && near.l) || []), ...((all || []).filter((x) => !near || x.start < near.a || x.start >= near.b))], days = new Set(ex.filter((x) => x.start).map((x) => x.code + new Date(x.start).toDateString()));
   const out = [...give(les.filter((x) => x.kind !== 'examen' || !days.has(x.code + new Date(x.start).toDateString()))), ...give(ex.filter((x) => x.start))];
   const dl = new Map(), key = (pk, t) => pk + Math.round(t / 6e4);
@@ -102,7 +110,7 @@ function compose() {
 }
 export async function agenda() {
   const t = Date.now(), a = addDays(monday(t), -7), b = addDays(a, 63), [y0, y1] = span();
-  await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await withLoket(() => K.lessons(a, addDays(b, -1))) })), ok(part('ex', 10 * MIN, () => withLoket(K.exams))), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));
+  await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await withLoket(() => K.lessons(a, addDays(b, -1))) })), ok(myExams()), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));
   setTimeout(async () => {
     const cal = kept('ag-bb') || [], pks = [...new Set(cal.filter((x) => x.kind === 'deadline' && x.start > t - 7 * DAY).map((x) => x.pk))].slice(0, 12);
     await Promise.all([ok(part('ag-all', 6 * HOUR, () => withLoket(() => K.lessons(y0, y1)))), ...pks.map((pk) => ok(grades(pk, 10 * MIN)))]);
@@ -118,6 +126,8 @@ export async function addItem(x) {
 export async function delItem(id) { await U.delItem(id); disk.set('ag-bb', { v: (kept('ag-bb') || []).filter((x) => x.id !== id), ts: Date.now() }); redo(); }
 
 /* ---- KU Loket */
+/** after a visit to a screen of KU Loket itself: what was kept may be out of date */
+export const renewLoket = () => ['ex', 'ex-end', 'ag-near', 'ag-all'].forEach((k) => { const d = disk.get(k); if (d) disk.set(k, { v: d.v, ts: 0 }); });
 export const isp = async () => { const v = await withLoket(K.isp); setTimeout(() => mutate('courses', (l) => (l ? dress(l) : l)), 100); return v; };
 export const study = () => withLoket(K.study);
 export const room = (id) => part('rm:' + id, 7 * DAY, () => withLoket(() => K.room(id)));
@@ -126,13 +136,14 @@ export const room = (id) => part('rm:' + id, 7 * DAY, () => withLoket(() => K.ro
 const late = new Map(); // pages of a course that arrived, put in the tree together
 function place(pk, v) {
   const m = late.get(pk) || new Map(); m.set(v.id, v); if (late.has(pk)) return; late.set(pk, m);
-  setTimeout(() => { late.delete(pk); const f = (x) => (m.has(x.id) ? { ...x, ...m.get(x.id) } : x.kids ? { ...x, kids: x.kids.map(f) } : x); mutate('cont:' + pk, (l) => (l || []).map(f)); }, 350);
+  setTimeout(() => { late.delete(pk); const f = (x) => (m.has(x.id) ? { ...x, lazy: undefined, ...m.get(x.id) } : x.kids ? { ...x, kids: x.kids.map(f) } : x); mutate('cont:' + pk, (l) => (l || []).map(f)); }, 350);
 }
 export async function contents(pk) { const l = await U.tree(pk, peek('cont:' + pk) || kept('cont:' + pk)); setTimeout(() => U.fill(pk, l, (v) => place(pk, v)), 30); return l; }
 /** reads one page at once, when someone opens it before its turn */
 export const page = async (pk, x) => { const v = await U.page(pk, x); place(pk, v); return v; };
 export const task = async (pk, id) => U.task(pk, id, await meId());
 export async function complete(pk, id, on) { await U.complete(pk, id, await meId(), on); }
+export const counts = (pk) => U.counts(pk);
 export const announcements = async (pk) => { ok(staffOf(pk)); return U.announcements(pk); };
 export async function readAnnouncement(pk, id) { const e = (kept('ev') || []).find((x) => x.aid === id && !x.read); await Promise.all([U.readAnnouncement(pk, id), e ? ok(markRead([e.id])) : null]); }
 export const discussions = async (pk) => U.discussions(pk, await meId(), await ok(staffOf(pk)));
@@ -162,7 +173,8 @@ export const attendance = async (pk) => U.attendance(pk, await meId());
 export const tools = (pk) => U.tools(pk);
 
 /* ---- search, enrolling, your choices */
-export async function search(q, o) { const C = inCourses(); return (await X.search(q, o)).map((h) => { const c = C.pk[h.pk] || C.lu[h.lu]; return { ...h, pk: (c && c.pk) || h.pk, course: (c && c.title) || P.cleanTitle(h.course), color: c ? c.color : 0, url: h.cid && (h.pk || c) ? '' : h.url }; }); }
+/** a hit opens on the page of the course where it sits; only what has no such page opens as Toledo gives it */
+export async function search(q, o) { const C = inCourses(); return (await X.search(q, o)).map(({ at, file, ...h }) => { const c = C.pk[h.pk], p = at ? toPath(at) : null; return { ...h, course: (c && c.title) || P.cleanTitle(h.course), color: c ? c.color : 0, p: p && p !== '/' ? p : '', url: p && p !== '/' ? '' : at || file }; }); }
 export const enrollable = X.enrollable;
 export const enrolled = X.enrolled;
 export async function enroll(x) { await X.enroll(x); disk.set('enr', { v: kept('enr'), ts: 0 }); mored = false; }

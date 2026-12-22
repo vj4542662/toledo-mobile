@@ -163,6 +163,12 @@ export async function complete(pk, id, meId, on) {
   if (s && !!s.reviewed !== !!on) throw new NetError('niet bewaard', { nl: 'Toledo bewaarde dit niet.' });
 }
 
+/* ---- what is new, in numbers for the tabs */
+export async function counts(pk) {
+  const b = `${V1}courses/${pk}/`, [a, d, c] = await Promise.all(['announcements/counts', 'discussionboards/count', 'conversations/counts'].map((p) => soft(get(b + p), {}))), n = (x) => Number(x && x.unreadCount) || 0;
+  return { ann: n(a), disc: n(d), conv: n(c) };
+}
+
 /* ---- announcements */
 export async function announcements(pk) {
   const t = Date.now(), l = (await all(`${V1}courses/${pk}/announcements?limit=100`)).filter((a) => !a.isDraft && (!a.startDateRestriction || ms(a.startDateRestriction) <= t) && (!a.endDateRestriction || ms(a.endDateRestriction) >= t));

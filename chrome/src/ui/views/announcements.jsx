@@ -1,7 +1,7 @@
 /* Tab Aankondigingen: titles on the left, the message on the right. */
 import { useEffect, useState } from 'preact/hooks';
 import { Avatar, Btn, Empty, Find, I, Skel, Tag } from '../kit.jsx';
-import { Html, Split, mailto, useNarrow } from '../parts.jsx';
+import { Html, Oops, Split, mailto, useNarrow } from '../parts.jsx';
 import { plain } from '../clean.js';
 import { api, H, mutate, useData } from '../store.js';
 import { ago, cap, cx, dLong, hm, matches } from '../util.js';
@@ -13,12 +13,14 @@ export function readAnn(pk, a) {
   if (api.readAnnouncement) api.readAnnouncement(pk, a.id).catch(() => {});
 }
 export function AnnBody({ a, c, more }) {
+  // the one who wrote it, or else the first teacher; only with an address there is something to send to
+  const to = ((c && c.staff) || []).filter((s) => s.email).sort((x, y) => (y.name === a.author ? 1 : 0) - (x.name === a.author ? 1 : 0))[0];
   return (
     <article class="rd">
       <h2 class="rd-t">{a.title}</h2>
       <div class="by"><Avatar name={a.author} size={40} color={c ? c.color : 0} /><span class="m"><b>{a.author || (c && c.title)}</b><small>{cap(dLong(a.date))} om {hm(a.date)}</small></span></div>
-      <Html html={a.body} />
-      {c && (c.staff || []).length ? <div class="go"><Btn icon={I.Mail} href={mailto(c.staff.filter((s) => s.name === a.author).concat(c.staff).slice(0, 1), 'Re: ' + a.title)} newTab>Antwoorden per mail</Btn>{more}</div> : null}
+      <Html html={a.body} at={c ? { pk: c.pk } : undefined} />
+      {to || more ? <div class="go">{to ? <Btn icon={I.Mail} href={mailto([to], 'Re: ' + a.title)} newTab>{to.name === a.author ? 'Antwoorden per mail' : 'Mail ' + to.name}</Btn> : null}{more}</div> : null}
     </article>
   );
 }
@@ -30,7 +32,7 @@ export function Announcements({ c, pk, id }) {
   const nar = useNarrow();
   useEffect(() => { if (cur && !cur.read && !(nar && !id)) { const t = setTimeout(() => readAnn(pk, cur), 900); return () => clearTimeout(t); } return undefined; }, [cur && cur.id, id, nar]);
   if (loading) return <div class="tabp"><Skel n={6} /></div>;
-  if (err) return <Empty icon={I.TriangleAlert} title="De aankondigingen laden niet" action={<Btn icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn>} />;
+  if (err) return <Oops title="De aankondigingen laden niet" err={err} reload={reload} />;
   if (!list.length) return <Empty icon={I.Megaphone} title="Nog geen aankondigingen">Berichten van de docent aan iedereen in het vak komen hier.</Empty>;
   return (
     <Split id="annw" sel={!!id} back={[H(`/vak/${pk}/aankondigingen`), 'Alle aankondigingen']} list={(

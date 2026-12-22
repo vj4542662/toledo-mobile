@@ -1,4 +1,5 @@
 /* A quiet drawing per course, made from its code: the same course always gets the same one. */
+import { useState } from 'preact/hooks';
 import { cvars } from './util.js';
 
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -23,9 +24,10 @@ const G = [
   () => [0, 1, 2].map((i) => <rect x={150 + i * 24} y={22 + i * 17} width="76" height="104" rx="12" fill="var(--c)" fill-opacity={0.16 + i * 0.09} transform={`rotate(${10 - i * 7} ${188 + i * 24} ${74 + i * 17})`} />),
 ];
 export function Cover({ code, color, class: c, src }) {
+  const [bad, setBad] = useState('');
   return (
     <div class={'cov ' + (c || '')} style={cvars(color)} aria-hidden="true">
-      {src ? <img src={src} alt="" loading="lazy" /> : <svg viewBox="0 0 280 150" preserveAspectRatio="xMaxYMid slice">{G[(hash(code) >>> 7) % G.length]()}</svg>}
+      {src && bad !== src ? <img src={src} alt="" loading="lazy" onError={() => setBad(src)} /> : <svg viewBox="0 0 280 150" preserveAspectRatio="xMaxYMid slice">{G[(hash(code) >>> 7) % G.length]()}</svg>}
     </div>
   );
 }

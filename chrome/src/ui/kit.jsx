@@ -34,7 +34,7 @@ export function Seg({ items, value, onChange, label }) {
 }
 
 export const Avatar = ({ name, size = 34, me, color, src }) => (
-  <span class={cx('av', me && 'me')} style={{ width: size, height: size, fontSize: Math.round(size * 0.38), ...(color ? cvars(color) : {}) }} aria-hidden="true">{src ? <img src={src} alt="" /> : initials(name).toUpperCase()}</span>
+  <span class={cx('av', me && 'me')} style={{ width: size, height: size, fontSize: Math.round(size * 0.38), ...(color ? cvars(color) : {}) }} aria-hidden="true">{initials(name).toUpperCase()}{src ? <img src={src} alt="" onError={(e) => e.currentTarget.remove()} /> : null}</span>
 );
 export const Dot = ({ c }) => <i class="dot" style={cvars(c)} />;
 

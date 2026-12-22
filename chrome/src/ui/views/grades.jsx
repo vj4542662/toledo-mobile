@@ -1,15 +1,20 @@
 /* Cijfers: Toledo's own results (tests and assignments) of one course or of all courses. Final results live on Studievoortgang. */
 import { useMemo, useState } from 'preact/hooks';
 import { Btn, Dot, Empty, I, KindIcon, Note, Progress, Skel, Tag } from '../kit.jsx';
-import { Html, Page } from '../parts.jsx';
+import { Html, Oops, Page } from '../parts.jsx';
 import { useCourses } from '../shell.jsx';
 import { api, H, useData } from '../store.js';
 import { cap, cvars, cx, dDate, dLong, hm, left, nf, now, plural, relDay } from '../util.js';
 
 const pct = (g) => (g.max > 0 && g.score != null ? (g.score / g.max) * 100 : null);
-export const Score = ({ g }) => (g.status === 'graded' ? <span class="sco">{g.text || <>{nf(g.score)}{g.max ? <small>/{nf(g.max)}</small> : null}</>}</span> : g.status === 'sent' ? <Tag tone="blue">Wacht op verbetering</Tag> : g.due && g.due < now() ? <Tag tone="red">Niet ingediend</Tag> : <span class="sub">Nog te maken</span>);
+export const Score = ({ g }) => (g.status === 'graded' ? <span class="sco">{g.text || <>{nf(g.score)}{g.max ? <small>/{nf(g.max)}</small> : null}</>}</span> : g.status === 'sent' ? <Tag tone="blue">Wacht op verbetering</Tag> : g.busy ? <Tag tone="orange">Bezig, niet ingediend</Tag> : !g.cid ? <span class="sub">Nog geen punten</span> : g.due && g.due < now() ? <Tag tone="red">Niet ingediend</Tag> : <span class="sub">Nog te maken</span>);
 const isQuiz = (g) => /test|quiz|toets/i.test(g.cat || '');
 
+/** what the teacher wrote with it is asked for when you open the row */
+function Feedback({ g, pk }) {
+  const { data, loading, err } = useData(g.feedback || !api.feedback ? null : `fb:${pk}:${g.id}`, () => api.feedback(pk, g.id), 10 * 6e4), html = g.feedback || data;
+  return html ? <div class="fb"><b>Feedback van de docent</b><Html html={html} at={{ pk }} /></div> : loading ? <Skel n={1} h={46} /> : <p class="sub">{err ? 'De feedback laadt nu niet.' : 'De docent schreef geen feedback.'}</p>;
+}
 function Row({ g, pk, open, onOpen }) {
   const p = pct(g);
   return (
@@ -25,8 +30,8 @@ function Row({ g, pk, open, onOpen }) {
       {open ? (
         <div class="gr-b">
           {g.on ? <p><b>{g.status === 'graded' ? 'Verbeterd' : 'Ingediend'}</b> op {dLong(g.on)} om {hm(g.on)}</p> : null}
-          {g.feedback ? <div class="fb"><b>Feedback van de docent</b><Html html={g.feedback} /></div> : g.status === 'graded' ? <p class="sub">De docent schreef geen feedback.</p> : null}
-          <Btn small href={H(`/vak/${pk}/inhoud/${g.cid || g.id}`)}>{g.status === 'open' ? 'Naar de opdracht' : 'Bekijk je indiening'}</Btn>
+          {g.status === 'graded' ? <Feedback g={g} pk={pk} /> : null}
+          {g.cid ? <Btn small href={H(`/vak/${pk}/inhoud/${g.cid}`)}>{g.status === 'open' ? (isQuiz(g) ? 'Naar de test' : 'Naar de opdracht') : 'Bekijk je indiening'}</Btn> : <p class="sub">{g.status === 'open' ? 'De docent zet hier later een resultaat bij. Je hoeft op Toledo niets in te dienen.' : 'Bij dit resultaat hoort geen opdracht op Toledo.'}</p>}
         </div>
       ) : null}
     </div>
@@ -36,7 +41,7 @@ export function CourseGrades({ pk }) {
   const { data, loading, err, reload } = useData('gr:' + pk, () => api.grades(pk), 2 * 6e4);
   const [open, setOpen] = useState('');
   if (loading) return <div class="tabp"><Skel n={5} h={60} /></div>;
-  if (err) return <Empty icon={I.TriangleAlert} title="De cijfers laden niet" action={<Btn icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn>} />;
+  if (err) return <Oops title="De cijfers laden niet" err={err} reload={reload} />;
   const l = (data || []).slice().sort((a, b) => (b.on || 0) - (a.on || 0) || (a.due || 9e15) - (b.due || 9e15));
   if (!l.length) return <Empty icon={I.Award} title="Nog geen cijfers in dit vak">Punten op tests en opdrachten van dit vak komen hier. Je eindresultaat staat bij Studievoortgang.</Empty>;
   const done = l.filter((g) => pct(g) != null);

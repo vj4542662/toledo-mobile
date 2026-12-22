@@ -1,10 +1,11 @@
 /* Pieces that several pages share. */
+import { render } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { clean } from './clean.js';
 import { Cover } from './cover.jsx';
-import { Btn, Dot, I, IconBtn, KindIcon, Tag, extKind } from './kit.jsx';
-import { api, go, H, mutate, S, savePref, toast, useS } from './store.js';
-import { ago, cap, clamp, cvars, cx, dayDiff, dayNum, dLong, durWords, fsize, hm, left, monthS, now, relDay } from './util.js';
+import { Btn, Dot, Empty, I, IconBtn, KindIcon, Tag, extKind } from './kit.jsx';
+import { api, H, mutate, prefs, S, savePref, toast, useS } from './store.js';
+import { ago, clamp, cvars, cx, DAY, dayDiff, dayNum, dLong, durWords, fsize, hm, left, monthS, now, plural, relDay } from './util.js';
 
 /** renders again now and then, so "over 12 min" stays right */
 export function useTick(ms = 3e4) { const [, t] = useReducer((n) => n + 1, 0); useEffect(() => { const i = setInterval(t, ms); return () => clearInterval(i); }, [ms]); }
@@ -27,14 +28,56 @@ export const Sec = ({ title, more, href, onMore, children, class: c }) => (
   <section class={c}><div class="sec"><h2>{title}</h2>{more ? (href ? <a class="more" href={href}>{more}</a> : <button type="button" class="more" onClick={onMore}>{more}</button>) : null}</div>{children}</section>
 );
 
-/** text from Blackboard, cleaned */
-export function Html({ html, class: c, embed }) {
+/* ---- when something does not load: what is wrong and what you can do */
+const WHO = { portal: 'Toledo', ultra: 'Toledo', loket: 'KU Loket', valvas: 'Ad Valvas', zoeken: 'De zoekfunctie van Toledo', inschrijven: 'De inschrijflijst van Toledo' };
+export const why = (e) => (e && e.nl) || (e && e.auth ? (e.at === 'loket' ? 'KU Loket vraagt dat je je opnieuw aanmeldt. Doe dat in een nieuw tabblad en probeer het hier dan opnieuw.' : 'Je bent afgemeld. Herlaad de pagina om je opnieuw aan te melden.') : e && (e.status === 403 || e.status === 404) ? `${WHO[e.at] || 'Toledo'} geeft dit niet vrij voor jou.` : `${WHO[e && e.at] || 'Toledo'} antwoordt nu niet. Probeer het straks opnieuw.`);
+export const Oops = ({ title, err, reload, icon = I.TriangleAlert }) => (
+  <Empty icon={icon} title={title} action={<div class="oops">{err && err.auth && err.at === 'loket' ? <Btn kind="pri" icon={I.ExternalLink} href="https://webwsp.aps.kuleuven.be/sap/bc/ui2/flp?sap-language=NL" newTab>Aanmelden bij KU Loket</Btn> : null}<Btn icon={I.RefreshCw} onClick={err && err.auth && err.at !== 'loket' ? () => location.reload() : reload}>{err && err.auth && err.at !== 'loket' ? 'Pagina herladen' : 'Opnieuw proberen'}</Btn></div>}>{why(err)}</Empty>
+);
+export const failed = (e, t) => toast((e && e.nl) || t || 'Dat is niet gelukt. Probeer het nog eens.');
+
+/* ---- text a teacher or a student wrote, cleaned. With "at" ({pk, id, files, videos}) the files, weblectures and buttons in it stand where they were put. */
+export const isPic = (ext) => /^(png|jpe?g|gif|webp|svg|bmp)$/i.test(ext || '');
+export const Film = ({ src, title }) => <iframe class="emb-v" src={src} title={title || 'Video'} loading="lazy" allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />;
+export const ToolCard = ({ t, s, url, icon: Ic = I.Puzzle, k = '#6a7f35' }) => <a class="fc" href={url} target="_blank" rel="noopener"><span class="fc-m"><span class="ki" style={{ '--k': k, width: 38, height: 38 }}><Ic size={20} /></span><span class="m"><b>{t}</b><small>{s}</small></span></span><I.ExternalLink size={17} class="fc-x" /></a>;
+export const VideoCard = ({ v, href, title }) => <a class="fc" href={href}><span class="fc-m"><KindIcon kind="video" size={38} /><span class="m"><b>{title}</b><small>{['Weblecture', secOf(v) ? durWords(secOf(v)) : ''].filter(Boolean).join(' · ')}</small></span></span><I.ChevronRight size={18} class="fc-x" /></a>;
+/** the place of a file or a weblecture that sits inside a page, or '' */
+export const partHref = (at, k, i) => (at && at.id && i >= 0 ? H(`/vak/${at.pk}/inhoud/${at.id}~${k}${i}`) : '');
+const find = (l, f) => (l || []).findIndex(f);
+function inside(n, at, put) {
+  if (n.tagName === 'IFRAME') {
+    const src = n.getAttribute('src') || '', yt = /youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})/.exec(src);
+    if (yt) return put(<Film src={`https://www.youtube-nocookie.com/embed/${yt[1]}`} title={n.title} />);
+    if (/^https:\/\/(player\.vimeo\.com\/video\/|([\w-]+\.)*kaltura\.com\/|kaltura-kaf\.edu\.kuleuven\.cloud\/)/.test(src)) return put(<Film src={src} title={n.title} />);
+    return /^https:\/\//.test(src) ? put(<ToolCard t={n.title || new URL(src).hostname} s="Opent in een nieuw tabblad" url={src} icon={I.Globe} k="#4a86a8" />) : null;
+  }
+  if (n.tagName !== 'A') return undefined;
+  const e = api.embed(n, at); if (!e) return undefined;
+  if (e.line) return document.createElement('hr');
+  if (e.file) {
+    if (e.file.inline && isPic(e.file.ext)) { const i = document.createElement('img'); i.src = e.file.url; i.alt = n.getAttribute('alt') || ''; i.loading = 'lazy'; return i; }
+    return put(<FileCard f={e.file} href={partHref(at, 'f', find(at.files, (x) => x.file.url === e.file.url))} />);
+  }
+  if (e.video) { const h = e.video.yt ? '' : partHref(at, 'v', find(at.videos, (v) => v.id === e.video.id)); return put(h ? <VideoCard v={e.video} href={h} title={e.video.title || 'Weblecture'} /> : <Film src={e.video.src} title={e.video.title} />); }
+  return put(e.tool ? <ToolCard t={e.tool.title} s="Opent in een nieuw tabblad" url={e.tool.url} /> : <ToolCard t="Ingebed onderdeel" s="Dit toont alleen de originele Toledo" url={api.original(at.pk)} />);
+}
+export function Html({ html, class: c, at }) {
   const el = useRef(null);
-  useLayoutEffect(() => { if (el.current) el.current.replaceChildren(clean(html, { base: api.base, link: api.toOwn, same: api.isOwn, embed })); }, [html]);
+  useLayoutEffect(() => {
+    const made = [], put = (v) => { const d = document.createElement('div'); d.className = 'emb'; render(v, d); made.push(d); return d; };
+    if (el.current) el.current.replaceChildren(clean(html, { base: api.base, link: api.toOwn, same: api.isOwn, embed: at && api.embed ? (n) => inside(n, at, put) : undefined }));
+    return () => made.forEach((d) => render(null, d));
+  }, [html, at && at.id, at && at.files && at.files.length]);
   return <div class={cx('txt', c)} ref={el} />;
 }
+/** how long a weblecture is; Toledo does not say it, the player does once it was open */
+export const secOf = (v) => (v && (v.sec || (prefs.get('secs') || {})[v.id])) || 0;
+export function learnSec(v, sec) { const m = prefs.get('secs') || {}; if (!v || !sec || m[v.id] === Math.round(sec)) return; const k = Object.keys(m); if (k.length > 600) k.slice(0, 200).forEach((x) => delete m[x]); prefs.set('secs', { ...m, [v.id]: Math.round(sec) }); }
+/** saves a file; says so when it did not work */
+export async function save(f, dir) { if (api.demo) { toast('In dit voorbeeld wordt niets echt gedownload'); return true; } try { await api.download(f, dir); return true; } catch (e) { failed(e, 'Downloaden is niet gelukt. Probeer het nog eens.'); return false; } }
 
 export const roomText = (r) => (r ? [r.code, r.name].filter(Boolean).join(', ') : '');
+/** more rooms: an exam can be spread over several */
 export const Room = ({ r, icon = true }) => (r && r.code ? (r.id ? <a class="room" href={H('/lokaal/' + r.id)} title="Waar is dit lokaal?" onClick={(e) => e.stopPropagation()}>{icon ? <I.MapPin size={14} /> : null}{roomText(r)}</a> : <span class="room">{icon ? <I.MapPin size={14} /> : null}{roomText(r)}</span>) : null);
 
 /** a floating card next to what was clicked, kept inside the window */
@@ -82,7 +125,11 @@ export const upIcon = (u) => u.kind;
 const UP = { announcement: 'Aankondiging', content: 'Nieuwe inhoud', gradebook: 'Resultaat', due: 'Deadline', advalvas: 'Ad Valvas', course: 'Vak', other: 'Melding' };
 export const upKind = (k) => UP[k] || UP.other;
 export const upHref = (u) => u.url || (u.kind === 'advalvas' ? H('/updates/' + u.id) : u.pk ? H(`/vak/${u.pk}/${u.kind === 'announcement' ? 'aankondigingen' + (u.aid ? '/' + u.aid : '') : u.kind === 'gradebook' ? 'cijfers' : 'inhoud' + (u.cid ? '/' + u.cid : '')}`) : H('/updates/' + u.id));
-export function readUpdate(u) { if (u.read) return; mutate('updates', (l) => (l || []).map((x) => (x.id === u.id ? { ...x, read: true } : x))); api.markRead([u.id]).catch(() => {}); }
+/** marks updates as read, on Toledo as well */
+export function readAll(l) { const ids = (l || []).filter((u) => !u.read).map((u) => u.id), s = new Set(ids); if (!ids.length) return; mutate('updates', (v) => (v || []).map((x) => (s.has(x.id) ? { ...x, read: true } : x))); api.markRead(ids).catch(() => {}); }
+export const readUpdate = (u) => readAll([u]);
+/** what still counts as new in the numbers: not read, and from the last seven days */
+export const isNew = (u) => !u.read && u.date > now() - 7 * DAY;
 export const UpdateRow = ({ u }) => (
   <a class={cx('rw', !u.read && 'un')} href={upHref(u)} onClick={() => readUpdate(u)}>
     <KindIcon kind={u.kind} size={36} />
@@ -92,10 +139,12 @@ export const UpdateRow = ({ u }) => (
 );
 
 export const DateBlock = ({ t, tone }) => <span class={cx('db', tone)}><b>{dayNum(t)}</b><small>{monthS(t)}</small></span>;
+/** a deadline Toledo gives no page for opens with the results of its course */
+export const dueHref = (d) => H(d.pk ? `/vak/${d.pk}/${d.cid ? 'inhoud/' + d.cid : 'cijfers'}` : '/agenda');
 export function DueRow({ d }) {
   const n = dayDiff(d.start, now());
   return (
-    <a class={cx('rw', d.done && 'dim')} href={H(`/vak/${d.pk}/inhoud/${d.cid}`)}>
+    <a class={cx('rw', d.done && 'dim')} href={dueHref(d)}>
       <DateBlock t={d.start} tone={d.done ? '' : n <= 1 ? 'red' : n <= 3 ? 'orange' : ''} />
       <span class="m"><b>{d.title}</b><small><Dot c={d.color} />{d.course || d.sub || d.code}</small></span>
       <span class="e">{d.done ? <Tag tone="green" icon={I.Check}>Ingediend</Tag> : <span class={cx(n <= 1 && 'c-red', n > 1 && n <= 3 && 'c-orange')} title={`${dLong(d.start)}, ${hm(d.start)}`}>{n <= 1 ? `${relDay(d.start)} ${hm(d.start)}` : left(d.start)}</span>}</span>
@@ -114,15 +163,15 @@ export function CourseTile({ c, n }) {
 }
 
 /** a file as a card: open it, or save it */
-export const FileCard = ({ f, title }) => (
+export const FileCard = ({ f, title, href }) => (
   <div class="fc act">
-    <a class="fc-m" href={f.url} target="_blank" rel="noopener"><KindIcon kind={extKind(f.ext)} size={38} /><span class="m"><b>{title || f.name}</b><small>{[String(f.ext || '').toUpperCase(), fsize(f.size)].filter(Boolean).join(' · ')}</small></span></a>
-    <IconBtn icon={I.Download} size={18} label="Downloaden" onClick={() => api.download ? api.download(f) : toast('Bestand gedownload')} />
+    <a class="fc-m" href={href || f.url} {...(href ? {} : { target: '_blank', rel: 'noopener' })}><KindIcon kind={extKind(f.ext)} size={38} /><span class="m"><b>{title || f.name}</b><small>{[String(f.ext || '').toUpperCase(), fsize(f.size)].filter(Boolean).join(' · ')}</small></span></a>
+    <IconBtn icon={I.Download} size={18} label="Downloaden" onClick={() => save(f)} />
   </div>
 );
 export const kindOf = (x) => (x.kind === 'file' && x.file ? extKind(x.file.ext) : x.kind);
 export const kindWord = (x) => ({ folder: 'Map', module: 'Module', doc: 'Pagina', video: 'Weblecture', link: 'Website', quiz: 'Test', task: 'Opdracht', forum: 'Discussie', lti: 'Tool', file: x.file ? String(x.file.ext || '').toUpperCase() || 'Bestand' : 'Bestand' })[x.kind] || '';
-export const itemMeta = (x) => (x.kind === 'video' ? durWords(x.video.sec) : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : x.kind === 'folder' && x.kids ? `${x.kids.length} onderdelen` : kindWord(x));
+export const itemMeta = (x) => (x.kind === 'video' ? (secOf(x.video) ? durWords(secOf(x.video)) : x.video.yt ? 'Video' : 'Weblecture') : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : (x.kind === 'folder' || x.kind === 'module') && x.kids ? plural(x.kids.length, 'onderdeel', 'onderdelen') : kindWord(x));
 
 export const mailto = (list, subject) => `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(list.map((p) => p.email).filter(Boolean).join(';'))}${subject ? '&subject=' + encodeURIComponent(subject) : ''}`;
 export const Source = ({ href, children }) => <p class="src">Bron: <a href={href} target="_blank" rel="noopener">{children || 'KU Leuven'}</a></p>;

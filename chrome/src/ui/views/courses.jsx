@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Cover } from '../cover.jsx';
 import { Btn, Chip, Empty, Explain, Find, I, IconBtn, Modal, Note, Pop, Seg, Skel, Tag } from '../kit.jsx';
-import { CourseTile, Page, Source } from '../parts.jsx';
+import { CourseTile, Oops, Page, Source, failed, isNew, why } from '../parts.jsx';
 import { SOURCES } from '../notices.js';
 import { useCourses, useUpdates } from '../shell.jsx';
 import { api, H, refresh, savePref, toast, useData, useS } from '../store.js';
@@ -11,7 +11,7 @@ import { ColorPick, toggleFav } from './course.jsx';
 
 const semName = (s) => (s === 1 ? 'Eerste semester' : s === 2 ? 'Tweede semester' : 'Hele jaar');
 export function Courses() {
-  const { data, loading } = useCourses();
+  const { data, loading, err, reload } = useCourses();
   const { data: ups } = useUpdates();
   const st = useS();
   const [q, setQ] = useState('');
@@ -19,7 +19,7 @@ export function Courses() {
   const [yr, setYr] = useState('');
   const y = yr || years[0], view = st.cView || 'tegels';
   const list = (data || []).filter((c) => (c.kind === 'community' || !c.year || c.year === y) && matches(c.title + ' ' + c.code + ' ' + (c.staff || []).map((s) => s.name).join(' '), q));
-  const per = {}; (ups || []).forEach((u) => { if (!u.read && u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
+  const per = {}; (ups || []).forEach((u) => { if (isNew(u) && u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
   const G = [...[1, 2, 0].map((s) => [semName(s), list.filter((c) => c.kind === 'vak' && c.sem === s)]), ['Communities', list.filter((c) => c.kind === 'community')]].filter((g) => g[1].length);
   const Row = ({ c }) => (
     <div class={cx('cr', !c.open && 'off')} style={cvars(c.color)}>
@@ -33,7 +33,7 @@ export function Courses() {
   return (
     <Page title="Alle vakken" sub="Vakken met een ster staan links in je menu" acts={<Btn kind="pri" icon={I.Plus} href={H('/inschrijven')}>Inschrijven</Btn>}>
       <div class="bar"><div style={{ width: 300 }}><Find value={q} onInput={setQ} placeholder="Zoek op naam, code of docent" /></div>{years.length > 1 ? <div class="chips">{years.slice(0, 5).map((v) => <Chip key={v} on={v === y} onClick={() => setYr(v)}>{v}-{Number(v) + 1}</Chip>)}</div> : null}<span class="sp" /><Seg label="Weergave" value={view} onChange={(v) => savePref('cView', v)} items={[{ id: 'tegels', label: 'Tegels', icon: I.LayoutGrid }, { id: 'lijst', label: 'Lijst', icon: I.List }]} /></div>
-      {loading ? <Skel n={4} h={150} /> : G.length ? G.map(([t, l]) => <section key={t}><div class="sec"><h2>{t}</h2><span class="sub small">{plural(l.length, t === 'Communities' ? 'community' : 'vak', t === 'Communities' ? 'communities' : 'vakken')}</span></div>{view === 'tegels' ? <div class="cts four">{l.map((c) => (c.open ? <CourseTile c={c} n={per[c.pk]} key={c.pk} /> : <div class="ct off" style={cvars(c.color)} key={c.pk}><Cover code={c.code || c.title} color={c.color} /><span class="ct-b"><b>{c.title}</b><small>Nog niet geopend door de docent</small></span></div>))}</div> : <div class="crl">{l.map((c) => <Row c={c} key={c.pk} />)}</div>}</section>) : <Empty icon={I.Search} title="Geen vak gevonden">Zoek je een vak waar je nog niet voor ingeschreven bent? <a class="lk" href={H('/inschrijven')}>Ga naar inschrijven</a>.</Empty>}
+      {loading ? <Skel n={4} h={150} /> : err ? <Oops title="Je vakken laden niet" err={err} reload={reload} /> : G.length ? G.map(([t, l]) => <section key={t}><div class="sec"><h2>{t}</h2><span class="sub small">{plural(l.length, t === 'Communities' ? 'community' : 'vak', t === 'Communities' ? 'communities' : 'vakken')}</span></div>{view === 'tegels' ? <div class="cts four">{l.map((c) => (c.open ? <CourseTile c={c} n={per[c.pk]} key={c.pk} /> : <div class="ct off" style={cvars(c.color)} key={c.pk}><Cover code={c.code || c.title} color={c.color} /><span class="ct-b"><b>{c.title}</b><small>Nog niet geopend door de docent</small></span></div>))}</div> : <div class="crl">{l.map((c) => <Row c={c} key={c.pk} />)}</div>}</section>) : <Empty icon={I.Search} title="Geen vak gevonden">Zoek je een vak waar je nog niet voor ingeschreven bent? <a class="lk" href={H('/inschrijven')}>Ga naar inschrijven</a>.</Empty>}
     </Page>
   );
 }
@@ -44,10 +44,12 @@ export function Enroll() {
   useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 350); return () => clearTimeout(t); }, [q]);
   const { data, loading, err } = useData(dq.length > 2 ? 'enr:' + dq.toLowerCase() : null, () => api.enrollable(dq), 5 * 6e4);
   const have = new Set((mine || []).map((c) => c.lu)), list = (data || []).filter((x) => !kind || x.kind === kind);
-  const own = (mine || []).filter((c) => !c.official), isp = (mine || []).filter((c) => c.official && c.kind === 'vak');
+  // Toledo's own page says what you may leave; everything from the ISP or the administration is locked there
+  const { data: all, loading: l2, err: e2, reload: r2 } = useData('enrolled', () => api.enrolled(), 5 * 6e4);
+  const own = (all || []).filter((c) => c.open), col = new Map((mine || []).map((c) => [c.lu, c.color]));
   const run = async () => {
     setBusy(true);
-    try { if (ask.leave) await (api.unenroll ? api.unenroll(ask.x) : Promise.resolve()); else await (api.enroll ? api.enroll(ask.x) : Promise.resolve()); toast(ask.leave ? 'Je bent uitgeschreven' : 'Je bent ingeschreven. Het kan even duren voor je het in je lijst ziet.'); setAsk(null); refresh('courses', () => api.courses()); } catch (e) { toast((e && e.nl) || 'Dat is niet gelukt. Probeer het nog eens.'); }
+    try { if (ask.leave) await (api.unenroll ? api.unenroll(ask.x) : Promise.resolve()); else await (api.enroll ? api.enroll(ask.x) : Promise.resolve()); toast(ask.leave ? 'Je bent uitgeschreven' : 'Je bent ingeschreven. Het kan even duren voor je het in je lijst ziet.'); setAsk(null); refresh('courses', () => api.courses()); r2(); } catch (e) { failed(e); }
     setBusy(false);
   };
   return (
@@ -59,17 +61,18 @@ export function Enroll() {
       <Note icon={I.TriangleAlert} tone="warn">Inschrijven op Toledo vervangt je officiële inschrijving niet. Een vak van je opleiding neem je altijd op via je <a class="lk" href={H('/isp')}>ISP</a>.</Note>
       <section class="enr"><div class="sec"><h2>Zoek een cursus of community</h2></div>
         <div class="bar"><div style={{ flex: 1, maxWidth: 440 }}><Find value={q} onInput={setQ} placeholder="Typ een titel of een code" /></div><div class="chips">{[['', 'Alles'], ['vak', 'Cursussen'], ['community', 'Communities']].map(([k, l]) => <Chip key={k} on={kind === k} onClick={() => setKind(k)}>{l}</Chip>)}</div></div>
-        {loading ? <Skel n={3} /> : err ? <Note tone="warn" icon={I.TriangleAlert}>Zoeken lukt nu niet. Probeer het straks opnieuw.</Note> : dq.length > 2 ? (list.length ? <div class="rows">{list.map((x) => (
+        {loading ? <Skel n={3} /> : err ? <Note tone="warn" icon={I.TriangleAlert}>{why(err)}</Note> : dq.length > 2 ? (list.length ? <div class="rows">{list.map((x) => (
           <div class="rw" key={x.id}><span class="ki" style={{ '--k': x.kind === 'community' ? '#8a63b8' : '#1f6f8b', width: 36, height: 36 }}>{x.kind === 'community' ? <I.Users size={19} /> : <I.Book size={19} />}</span><span class="m"><b>{x.title}</b><small>{[x.kind === 'community' ? 'Community' : 'Cursus', x.code, x.period].filter(Boolean).join(' · ')}</small></span>
             <span class="e">{have.has(x.lu) ? <Tag tone="green" icon={I.Check}>Ingeschreven</Tag> : x.open ? <Btn small kind="pri" onClick={() => setAsk({ x })}>Inschrijven</Btn> : <Tag icon={I.Lock}>Gesloten</Tag>}</span></div>
         ))}</div> : <Empty icon={I.Search} title={`Niets gevonden voor "${dq}"`}>Probeer de code van het vak, die staat in de ECTS-fiche.</Empty>) : <p class="sub">Typ minstens drie letters. "Gesloten" betekent dat de docent zelf bepaalt wie erbij mag.</p>}
       </section>
       <section><div class="sec"><h2>Uitschrijven</h2></div>
-        {own.length ? <div class="rows">{own.map((c) => <div class="rw" key={c.pk}><i class="sqr" style={cvars(c.color)} /><span class="m"><b>{c.title}</b><small>{c.kind === 'community' ? 'Community' : 'Cursus'}</small></span><span class="e"><Btn small kind="line" onClick={() => setAsk({ x: c, leave: true })}>Uitschrijven</Btn></span></div>)}</div> : null}
-        <Explain title={`Waarom kan ik mijn ${plural(isp.length, 'vak', 'vakken')} uit het ISP hier niet verlaten?`}><p>Die staan op Toledo omdat ze in je ISP staan. Wil je zo'n vak niet meer volgen, haal het dan uit je ISP zolang dat open is. Ook uit een officiële community van een vak kan je jezelf niet uitschrijven.</p></Explain>
+        {l2 ? <Skel n={3} /> : e2 ? <Note tone="warn" icon={I.TriangleAlert} action={<Btn small onClick={r2}>Opnieuw</Btn>}>{why(e2)}</Note> : !own.length ? <p class="sub" style={{ marginBottom: 14 }}>Er is nu niets waaruit je jezelf kan uitschrijven.</p> : null}
+        {own.length ? <div class="rows" style={{ marginBottom: 14 }}>{own.map((c) => <div class="rw" key={c.id}><i class="sqr" style={cvars(col.get(c.lu) || 0)} /><span class="m"><b>{c.title}</b><small>{c.kind === 'community' ? 'Community' : 'Cursus'}</small></span><span class="e"><Btn small kind="line" onClick={() => setAsk({ x: c, leave: true })}>Uitschrijven</Btn></span></div>)}</div> : null}
+        <Explain title="Waarom staan de vakken van mijn ISP hier niet bij?"><p>Die staan op Toledo omdat ze in je ISP staan. Wil je zo'n vak niet meer volgen, haal het dan uit je ISP zolang dat open is. Ook uit een officiële community van een vak kan je jezelf niet uitschrijven.</p></Explain>
       </section>
       <Source href={SOURCES.enroll}>studentenhandleiding Toledo, in- en uitschrijven</Source>
-      {ask ? <Modal title={ask.leave ? 'Uitschrijven?' : 'Inschrijven?'} width={440} onClose={() => setAsk(null)} foot={<><Btn kind="ghost" onClick={() => setAsk(null)}>Annuleren</Btn><Btn kind="pri" busy={busy} onClick={run}>{ask.leave ? 'Uitschrijven' : 'Inschrijven'}</Btn></>}><p><b>{ask.x.title}</b></p><p class="sub" style={{ marginTop: 6 }}>{ask.leave ? 'Je ziet de inhoud en de aankondigingen daarna niet meer. Opnieuw inschrijven kan zolang de inschrijving open is.' : 'Je ziet daarna de inhoud en krijgt de aankondigingen. Uitschrijven kan later weer op deze pagina.'}</p></Modal> : null}
+      {ask ? <Modal title={ask.leave ? 'Uitschrijven?' : 'Inschrijven?'} width={440} onClose={() => setAsk(null)} foot={<><Btn kind="ghost" onClick={() => setAsk(null)}>Annuleren</Btn><Btn kind="pri" busy={busy} onClick={run}>{ask.leave ? 'Uitschrijven' : 'Inschrijven'}</Btn></>}><p><b>{ask.x.title}</b></p><p class="sub" style={{ marginTop: 6 }}>{ask.leave ? 'Je ziet de inhoud en de aankondigingen daarna niet meer. Opnieuw inschrijven kan zolang de inschrijving open is.' : 'Je ziet daarna de inhoud en krijgt de aankondigingen.'}</p></Modal> : null}
     </Page>
   );
 }

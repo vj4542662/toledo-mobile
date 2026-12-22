@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
 import { Btn, Empty, I } from './kit.jsx';
 import { Palette, Side, Toast, Top } from './shell.jsx';
-import { H, onLink, S, set, useS } from './store.js';
+import { api, H, onLink, S, set, useS } from './store.js';
 import { cx } from './util.js';
 import { Agenda } from './views/agenda.jsx';
 import { Course } from './views/course.jsx';
@@ -39,7 +39,7 @@ function Route() {
 const useMedia = (q) => { const [m, s] = useState(() => matchMedia(q).matches); useEffect(() => { const l = matchMedia(q), f = () => s(l.matches); l.addEventListener('change', f); return () => l.removeEventListener('change', f); }, [q]); return m; };
 
 export function App() {
-  const { theme, mini, pal, path } = useS();
+  const { theme, mini, pal, path, out } = useS();
   const dark = useMedia('(prefers-color-scheme:dark)'), narrow = useMedia('(max-width:1120px)');
   useEffect(() => {
     const k = (e) => {
@@ -53,6 +53,7 @@ export function App() {
       <Side /><Top />
       <main class="sheet" key={path.split('/')[1] || 'home'}><Route /></main>
       {pal ? <Palette /> : null}<Toast />
+      {out ? <div class="modal-bg"><div class="modal" style={{ width: 420 }} role="alertdialog" aria-modal="true" aria-label="Je bent afgemeld"><Empty icon={I.Lock} title="Je bent afgemeld" action={<div class="oops"><Btn kind="pri" onClick={() => api.signIn && api.signIn()}>Opnieuw aanmelden</Btn><Btn kind="ghost" onClick={() => set({ out: false })}>Later</Btn></div>}>KU Leuven meldt je na een tijd vanzelf af. Je komt daarna terug op deze pagina.</Empty></div></div> : null}
     </div>
   );
 }

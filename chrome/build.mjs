@@ -7,7 +7,7 @@ const has = (f) => process.argv.includes('--' + f), kb = (n) => Math.round(n / 1
 const VERSION = JSON.parse(readFileSync('package.json', 'utf8')).version;
 // styles travel inside the script as text, without comments and spaces
 const styles = { name: 'styles', setup(b) { b.onLoad({ filter: /src\/ui\/.*\.css$/ }, async (a) => ({ contents: (await transform(readFileSync(a.path, 'utf8'), { loader: 'css', minify: true })).code, loader: 'text' })); } };
-const base = { bundle: true, minify: !has('debug'), target: 'chrome120', jsx: 'automatic', jsxImportSource: 'preact', legalComments: 'none', logLevel: 'warning', charset: 'utf8', format: 'iife', plugins: [styles], define: { __READONLY__: String(has('readonly')), __MODEL_SIZE__: '355000000' } };
+const base = { bundle: true, minify: !has('debug'), target: 'chrome120', jsx: 'automatic', jsxImportSource: 'preact', legalComments: 'none', logLevel: 'warning', charset: 'utf8', format: 'iife', plugins: [styles], define: { __READONLY__: String(has('readonly')), __TRANSCRIBE__: String(existsSync('src/transcribe/desk-page.js')), __MODEL_SIZE__: '355000000' } };
 
 if (has('demo')) {
   const r = await build({ ...base, entryPoints: ['src/demo.jsx'], write: false, loader: { '.woff2': 'dataurl' } });

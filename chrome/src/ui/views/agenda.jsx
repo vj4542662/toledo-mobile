@@ -1,14 +1,17 @@
 /* Agenda: day, week, month or list, with everything in one place. The same screen serves one course (tab Kalender). */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Chip, Dot, Empty, I, IconBtn, Modal, Seg, Skel, Tag } from '../kit.jsx';
-import { DateBlock, Float, Room, mailto, roomText, useTick } from '../parts.jsx';
+import { Float, Oops, Room, dueHref, failed, roomText, useTick } from '../parts.jsx';
 import { useAgenda, useCourses } from '../shell.jsx';
 import { api, go, H, mutate, S, savePref, toast, useS } from '../store.js';
-import { DAY, MONTHS, addDays, addMonths, cap, cvars, cx, dLong, dMid, dayDiff, dayNum, dow, dowS, fromYmd, hm, left, monday, month, monthS, now, pad, sod, weekNo, ymd } from '../util.js';
+import { DAY, MONTHS, addDays, addMonths, cap, cvars, cx, dLong, dMid, dayDiff, dayNum, dow, dowS, fromYmd, hm, hours, left, monday, month, monthS, now, pad, sod, weekNo, ymd } from '../util.js';
 
 export const KINDS = { les: ['Lessen', 13], examen: ['Examens', 15], deadline: ['Deadlines', 4], plek: ['Studieplekken', 11], eigen: ['Eigen items', 1] };
 const colorOf = (x) => (x.color || (KINDS[x.kind] || KINDS.les)[1]);
 const isDue = (x) => x.kind === 'deadline';
+/** stands above the hours: a deadline, or an exam of which only the day is known */
+const isTop = (x) => isDue(x) || !!x.allDay;
+const where = (x) => (x.room ? roomText(x.room) : x.place || '');
 const Name = ({ x, one }) => <>{one && !isDue(x) && x.form ? x.form : x.title}</>;
 
 /** events that overlap stand side by side */
@@ -34,7 +37,7 @@ export function Mini({ value, onPick, items, range }) {
       <div class="mini-h"><b>{cap(month(m))} {new Date(m).getFullYear()}</b><IconBtn icon={I.ChevronLeft} size={16} label="Vorige maand" onClick={() => setM(addMonths(m, -1))} /><IconBtn icon={I.ChevronRight} size={16} label="Volgende maand" onClick={() => setM(addMonths(m, 1))} /></div>
       <div class="mini-g">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => <i key={i}>{dowS(addDays(first, i))[0]}</i>)}
-        {Array.from({ length: 42 }, (_, i) => { const d = addDays(first, i); const off = new Date(d).getMonth() !== new Date(m).getMonth(); return <button type="button" key={d} class={cx(off && 'off', dayDiff(d, t) === 0 && 'now', range && d >= range[0] && d < range[1] && 'sel', busy.has(ymd(d)) && 'has')} onClick={() => onPick(d)} aria-label={dLong(d)}>{dayNum(d)}</button>; })}
+        {Array.from({ length: 42 }, (_, i) => { const d = addDays(first, i); const off = new Date(d).getMonth() !== new Date(m).getMonth(); return <button type="button" key={d} class={cx(off && 'off', dayDiff(d, t) === 0 && 'now', range && d >= range[0] && d < range[1] && 'rng', busy.has(ymd(d)) && 'has')} onClick={() => onPick(d)} aria-label={dLong(d)}>{dayNum(d)}</button>; })}
       </div>
     </div>
   );
@@ -45,14 +48,14 @@ function Grid({ days, items, onOpen, onNew, one }) {
   const el = useRef(null), t = now();
   const [room, setRoom] = useState(0);
   useEffect(() => { const o = new ResizeObserver(() => { if (el.current) setRoom(el.current.clientHeight); }); o.observe(el.current); return () => o.disconnect(); }, []);
-  const timed = items.filter((x) => !isDue(x));
+  const timed = items.filter((x) => !isTop(x));
   const inView = timed.filter((x) => x.start < addDays(days[days.length - 1], 1) && x.end > days[0]);
   const from = Math.min(8, ...inView.map((x) => new Date(x.start).getHours())), to = Math.max(19, ...inView.map((x) => new Date(x.end).getHours() + (new Date(x.end).getMinutes() ? 1 : 0)));
   const hrs = Array.from({ length: to - from }, (_, i) => from + i);
   const hourH = Math.max(48, Math.min(76, (room - 26) / hrs.length || 50)); // the day fills the height there is
   useEffect(() => { if (el.current) el.current.scrollTop = Math.max(0, (Math.min(...inView.map((x) => new Date(x.start).getHours() + new Date(x.start).getMinutes() / 60), 9) - from - 0.5) * hourH); }, [days[0], days.length]);
   const y = (ms, d) => ((ms - d) / 36e5 - from) * hourH;
-  const dues = days.map((d) => items.filter((x) => isDue(x) && dayDiff(x.start, d) === 0));
+  const dues = days.map((d) => items.filter((x) => isTop(x) && dayDiff(x.start, d) === 0));
   return (
     <div class="wk" style={{ '--n': days.length }}>
       <div class="wk-h"><span class="wk-w">W{weekNo(days[0])}</span>{days.map((d) => <button type="button" key={d} class={cx('wk-d', dayDiff(d, t) === 0 && 'now')} onClick={() => go('/agenda/dag/' + ymd(d))}><small>{days.length > 1 ? dowS(d) : dow(d)}</small><b>{dayNum(d)}</b></button>)}</div>
@@ -67,7 +70,7 @@ function Grid({ days, items, onOpen, onNew, one }) {
                 const hgt = Math.max(24, y(x.end, d) - y(x.start, d) - 3);
                 return (
                   <button type="button" key={x.id} class={cx('ev', x.kind, x.end < t && 'past', hgt < 40 ? 'flat' : hgt < 86 && 'mid')} onClick={(e) => onOpen(x, e)} style={{ ...cvars(colorOf(x)), top: y(x.start, d) + 1, height: hgt, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}>
-                    <b><Name x={x} one={one} /></b><span>{hm(x.start)} – {hm(x.end)}</span>{x.room ? <span class="r">{x.room.name || x.room.code}</span> : null}
+                    <b><Name x={x} one={one} /></b><span>{hours(x)}</span>{x.room || x.place ? <span class="r">{x.room ? x.room.name || x.room.code : x.place}</span> : null}
                   </button>
                 );
               })}
@@ -88,11 +91,11 @@ function Month({ at, items, onOpen, one }) {
       <div class="mo-h">{[0, 1, 2, 3, 4, 5, 6].map((i) => <span key={i}>{dow(addDays(first, i))}</span>)}</div>
       <div class="mo-g" style={{ gridTemplateRows: `repeat(${n},minmax(0,1fr))` }}>
         {Array.from({ length: n * 7 }, (_, i) => {
-          const d = addDays(first, i), l = items.filter((x) => x.start < addDays(d, 1) && x.end > d && (!isDue(x) || dayDiff(x.start, d) === 0));
+          const d = addDays(first, i), l = items.filter((x) => x.start < addDays(d, 1) && x.end > d && (!isTop(x) || dayDiff(x.start, d) === 0));
           return (
             <div key={d} class={cx(new Date(d).getMonth() !== m && 'off', dayDiff(d, t) === 0 && 'now')}>
               <button type="button" class="mo-d" onClick={() => go('/agenda/dag/' + ymd(d))}>{dayNum(d)}</button>
-              {l.slice(0, l.length > 4 ? 3 : 4).map((x) => <button type="button" key={x.id} class={cx('mo-e', x.kind, x.end < t && 'past')} style={cvars(colorOf(x))} onClick={(e) => onOpen(x, e)}><i class="dot" /><span><Name x={x} one={one} /></span><small>{hm(x.start)}</small></button>)}
+              {l.slice(0, l.length > 4 ? 3 : 4).map((x) => <button type="button" key={x.id} class={cx('mo-e', x.kind, x.end < t && 'past')} style={cvars(colorOf(x))} onClick={(e) => onOpen(x, e)}><i class="dot" /><span><Name x={x} one={one} /></span><small>{x.allDay ? '' : hm(x.start)}</small></button>)}
               {l.length > 4 ? <button type="button" class="mo-m" onClick={() => go('/agenda/dag/' + ymd(d))}>nog {l.length - 3}</button> : null}
             </div>
           );
@@ -105,10 +108,10 @@ function Month({ at, items, onOpen, one }) {
 export function EvRow({ x, onOpen, sub, one }) {
   return (
     <button type="button" class={cx('rw evr', x.end < now() && 'dim')} onClick={(e) => onOpen(x, e)} style={cvars(colorOf(x))}>
-      <span class="evr-t">{isDue(x) ? hm(x.start) : <>{hm(x.start)}<small>{hm(x.end)}</small></>}</span>
+      <span class="evr-t">{x.allDay ? <small>Uur volgt</small> : isDue(x) || x.noEnd ? hm(x.start) : <>{hm(x.start)}<small>{hm(x.end)}</small></>}</span>
       <i class="bar" />
-      <span class="m"><b><Name x={x} one={one} /></b><small>{sub || [isDue(x) ? 'Deadline' : one ? '' : x.form, roomText(x.room)].filter(Boolean).join(' · ')}</small></span>
-      <span class="e">{x.done ? <Tag tone="green" icon={I.Check}>Ingediend</Tag> : x.kind === 'examen' ? <Tag tone="orange">Examen</Tag> : isDue(x) ? <Tag tone="blue">{left(x.start)}</Tag> : null}</span>
+      <span class="m"><b><Name x={x} one={one} /></b><small>{sub || [isDue(x) ? 'Deadline' : one ? '' : x.form, where(x)].filter(Boolean).join(' · ')}</small></span>
+      <span class="e">{x.done ? <Tag tone="green" icon={I.Check}>Ingediend</Tag> : x.kind === 'examen' ? <Tag tone="orange">Examen</Tag> : isDue(x) && x.start > now() ? <Tag tone="blue">{left(x.start)}</Tag> : null}</span>
     </button>
   );
 }
@@ -127,26 +130,27 @@ function Listing({ items, onOpen, from, one }) {
 
 export const ics = (x) => {
   const f = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), e = (s) => String(s || '').replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Toledo voor Chrome//NL', 'BEGIN:VEVENT', `UID:${x.id}@toledo-chrome`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(x.start)}`, `DTEND:${f(x.end)}`, `SUMMARY:${e(x.title)}`, `LOCATION:${e(roomText(x.room))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Toledo voor Chrome//NL', 'BEGIN:VEVENT', `UID:${x.id}@toledo-chrome`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(x.start)}`, `DTEND:${f(x.end)}`, `SUMMARY:${e(x.title)}`, `LOCATION:${e([where(x), ...(x.more || []).map(roomText)].filter(Boolean).join(' / '))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 };
 export function saveText(name, text, type = 'text/plain') { if (api.demo) { toast('In dit voorbeeld wordt niets echt gedownload'); return false; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); return true; }
 
 export function EvCard({ x, close, onEdit }) {
   const { data: courses } = useCourses();
   const c = (courses || []).find((k) => k.pk === x.pk);
-  const del = () => { mutate('agenda', (l) => (l || []).filter((y) => y.id !== x.id)); api.delItem && api.delItem(x.id).catch(() => toast('Verwijderen is niet gelukt')); close(); toast('Verwijderd uit je agenda'); };
+  const own = x.kind === 'eigen' && !x.fixed;
+  const del = async () => { close(); try { if (api.delItem) await api.delItem(x.id); mutate('agenda', (l) => (l || []).filter((y) => y.id !== x.id)); toast('Verwijderd uit je agenda'); } catch (e) { failed(e, 'Verwijderen is niet gelukt.'); } };
   return (
     <div class="evc" style={cvars(colorOf(x))}>
       <div class="evc-h"><i class="sqr" /><div class="m"><b>{x.title}</b><small>{[isDue(x) ? (x.what === 'quiz' ? 'Test' : 'Opdracht') : x.form, x.code].filter(Boolean).join(' · ')}</small></div><IconBtn icon={I.X} size={17} label="Sluiten" onClick={close} /></div>
       <ul>
-        <li><I.Clock size={17} /><span>{cap(dLong(x.start))}<small>{isDue(x) ? `Tegen ${hm(x.start)}, ${left(x.start)}` : `${hm(x.start)} tot ${hm(x.end)}`}</small></span></li>
-        {x.room ? <li><I.MapPin size={17} /><span><Room r={x.room} icon={false} /><small>Klik voor plattegrond en route</small></span></li> : null}
+        <li><I.Clock size={17} /><span>{cap(dLong(x.start))}<small>{isDue(x) ? `Tegen ${hm(x.start)}${x.start > now() ? ', ' + left(x.start) : ''}` : x.allDay ? 'Het uur is nog niet bekend' : x.noEnd ? `Vanaf ${hm(x.start)}, het einduur staat niet in KU Loket` : hours(x, ' tot ')}</small></span></li>
+        {x.room ? <li><I.MapPin size={17} /><span><Room r={x.room} icon={false} />{(x.more || []).map((r) => <span key={r.code} style={{ display: 'block' }}><Room r={r} icon={false} /></span>)}{x.room.id ? <small>Klik voor foto's, plattegrond en route</small> : null}</span></li> : x.place ? <li><I.MapPin size={17} /><span>{x.place}</span></li> : null}
         {x.people ? <li><I.CircleUser size={17} /><span>{x.people}</span></li> : null}
         {x.note ? <li><I.Info size={17} /><span>{x.note}</span></li> : null}
       </ul>
       <div class="evc-f">
-        {isDue(x) ? <Btn kind="pri" small href={H(`/vak/${x.pk}/inhoud/${x.cid}`)}>Naar de opdracht</Btn> : c ? <Btn kind="pri" small href={H('/vak/' + x.pk)}>Naar het vak</Btn> : null}
-        {x.kind === 'eigen' ? <><Btn small icon={I.Pencil} onClick={() => onEdit(x)}>Wijzigen</Btn><Btn small kind="danger" icon={I.Trash2} title="Verwijderen" onClick={del} /></> : <Btn small icon={I.CalendarPlus} onClick={() => saveText(x.title.replace(/[^\w -]+/g, '') + '.ics', ics(x), 'text/calendar')}>In mijn agenda</Btn>}
+        {isDue(x) ? <Btn kind="pri" small href={dueHref(x)}>{!x.cid ? 'Naar je cijfers' : x.what === 'quiz' ? 'Naar de test' : 'Naar de opdracht'}</Btn> : c ? <Btn kind="pri" small href={H('/vak/' + x.pk)}>Naar het vak</Btn> : null}
+        {own ? <><Btn small icon={I.Pencil} onClick={() => onEdit(x)}>Wijzigen</Btn><Btn small kind="danger" icon={I.Trash2} title="Verwijderen" onClick={del} /></> : <Btn small icon={I.CalendarPlus} onClick={() => saveText(x.title.replace(/[^\w -]+/g, '') + '.ics', ics(x), 'text/calendar')}>In mijn agenda</Btn>}
       </div>
     </div>
   );
@@ -163,7 +167,7 @@ export function NewItem({ at, item, onClose }) {
     setBusy(true);
     const end = new Date(fromYmd(v.d)); end.setHours(+v.b.slice(0, 2), +v.b.slice(3, 5));
     const x = { ...(item || {}), kind: 'eigen', title: v.title.trim(), start: start.getTime(), end: end.getTime(), note: v.note.trim(), form: 'Eigen item', color: 0, pk: '', code: '' };
-    try { const r = await api.addItem(x); x.id = item ? item.id : r.id; mutate('agenda', (l) => [...(l || []).filter((y) => y.id !== x.id), x].sort((p, q) => p.start - q.start)); toast(item ? 'Gewijzigd' : 'Toegevoegd aan je agenda'); onClose(); } catch { toast('Bewaren is niet gelukt. Probeer het nog eens.'); setBusy(false); }
+    try { const r = await api.addItem(x); x.id = item ? item.id : r.id; mutate('agenda', (l) => [...(l || []).filter((y) => y.id !== x.id), x].sort((p, q) => p.start - q.start)); toast(item ? 'Gewijzigd' : 'Toegevoegd aan je agenda'); onClose(); } catch (e) { failed(e, 'Bewaren is niet gelukt. Probeer het nog eens.'); setBusy(false); }
   };
   const f = (k) => ({ value: v[k], onInput: (e) => set({ ...v, [k]: e.currentTarget.value }) });
   return (
@@ -204,14 +208,14 @@ export function AgendaView({ pk, view: v0, day: d0 }) {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
   const range = view === 'maand' ? null : view === 'dag' ? [sod(at), addDays(sod(at), 1)] : [mon, addDays(mon, 7)];
-  const mine = (courses || []).filter((c) => c.kind === 'vak' && (data || []).some((x) => x.pk === c.pk));
+  const mine = (courses || []).filter((c) => (data || []).some((x) => x.pk === c.pk)), kinds = Object.entries(KINDS).filter(([k]) => k !== 'plek' || (data || []).some((x) => x.kind === k));
   return (
     <div class={cx('ag', pk && 'one')}>
       {pk ? null : (
         <aside class="ag-s scroll">
           <Btn kind="pri" icon={I.Plus} class="wide" onClick={() => setForm({})}>Nieuw item</Btn>
           <Mini value={at} items={items} range={range} onPick={(d) => { setAt(d); if (view === 'maand') return; }} />
-          <div class="ag-f"><b>Tonen</b>{Object.entries(KINDS).map(([k, [n, c]]) => <label key={k} style={cvars(c)}><input type="checkbox" checked={!hidden.includes(k)} onChange={() => toggle(k)} /><span class="ck" /><span>{n}</span></label>)}</div>
+          <div class="ag-f"><b>Tonen</b>{kinds.map(([k, [n, c]]) => <label key={k} style={cvars(c)}><input type="checkbox" checked={!hidden.includes(k)} onChange={() => toggle(k)} /><span class="ck" /><span>{n}</span></label>)}</div>
           <div class="ag-f"><b>Vakken</b>{mine.map((c) => <label key={c.pk} style={cvars(c.color)}><input type="checkbox" checked={!hidden.includes(c.pk)} onChange={() => toggle(c.pk)} /><span class="ck" /><span>{c.title}</span></label>)}</div>
           <a class="ag-l" href={H('/loket/zr_1014')}><I.Link size={16} />Koppelen met je eigen agenda</a>
         </aside>
@@ -224,7 +228,7 @@ export function AgendaView({ pk, view: v0, day: d0 }) {
           <span class="sp" />
           <Seg label="Weergave" value={view} onChange={pick} items={[{ id: 'dag', label: 'Dag' }, { id: 'week', label: 'Week' }, { id: 'maand', label: 'Maand' }, { id: 'lijst', label: 'Lijst' }]} />
         </div>
-        {loading ? <div style={{ padding: 24 }}><Skel n={6} h={80} /></div> : err ? <Empty icon={I.TriangleAlert} title="Je agenda laadt niet" action={<Btn icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn>}>Kijk of je nog aangemeld bent.</Empty>
+        {loading ? <div style={{ padding: 24 }}><Skel n={6} h={80} /></div> : err ? <Oops title="Je agenda laadt niet" err={err} reload={reload} />
           : view === 'maand' ? <Month at={at} items={items} onOpen={onOpen} one={!!pk} /> : view === 'lijst' ? <Listing items={items} onOpen={onOpen} from={at} one={!!pk} /> : <Grid days={days} items={items} onOpen={onOpen} one={!!pk} onNew={pk ? null : (t) => setForm({ at: t })} />}
       </div>
       {open ? <Float at={open.at} width={336} onClose={() => setOpen(null)}><EvCard x={open.x} close={() => setOpen(null)} onEdit={(x) => { setOpen(null); setForm({ item: x }); }} /></Float> : null}

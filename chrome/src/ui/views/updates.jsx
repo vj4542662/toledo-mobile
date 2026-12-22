@@ -1,13 +1,21 @@
 /* Updates: everything new from all courses, by day, with the message itself next to it. */
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Btn, Chip, Empty, Find, I, KindIcon, Skel } from '../kit.jsx';
-import { Html, Split, readUpdate, upKind } from '../parts.jsx';
+import { Html, Oops, Split, isNew, readAll, readUpdate, upKind } from '../parts.jsx';
 import { useCourses, useUpdates } from '../shell.jsx';
 import { api, H, useData } from '../store.js';
-import { ago, cap, cx, dLong, hm, matches, plural, relDay, sod } from '../util.js';
+import { DAY, ago, cap, cx, dLong, hm, matches, plural, relDay, sod } from '../util.js';
 import { AnnBody } from './announcements.jsx';
 
 const F = [['', 'Alles'], ['announcement', 'Aankondigingen'], ['content', 'Inhoud'], ['gradebook', 'Cijfers'], ['advalvas', 'Ad Valvas']];
+/** a message of KU Leuven itself: Toledo only gives the title, the text comes from Ad Valvas */
+function Valvas({ u }) {
+  const { data: v, loading, err, reload } = useData(u.vid && api.valvas ? 'valvas:' + u.vid : null, () => api.valvas(u.vid), 30 * DAY);
+  if (loading) return <Skel n={5} h={18} />;
+  if (err) return <Oops title="De tekst laadt niet" err={err} reload={reload} icon={I.Newspaper} />;
+  const t = u.text || (v && v.text);
+  return <>{v && v.from ? <p class="sub" style={{ margin: '-10px 0 18px' }}>Van {v.from}</p> : null}{t ? <Html html={t} /> : null}</>;
+}
 function Detail({ u }) {
   const { data: courses } = useCourses();
   const c = (courses || []).find((x) => x.pk === u.pk);
@@ -21,8 +29,8 @@ function Detail({ u }) {
     <div class="rd">
       <h2 class="rd-t">{u.title}</h2>
       <div class="by"><KindIcon kind={u.kind} size={40} /><span class="m"><b>{u.source}</b><small>{upKind(u.kind)} · {cap(dLong(u.date))} om {hm(u.date)}</small></span></div>
-      {u.text ? <Html html={u.text} /> : null}
-      <div class="go">{to && u.pk ? <Btn kind="pri" href={H(to[1])}>{to[0]}</Btn> : null}{u.link ? <Btn icon={I.ExternalLink} href={u.link} newTab>Openen op Toledo</Btn> : null}</div>
+      {u.kind === 'advalvas' ? <Valvas u={u} /> : null}
+      <div class="go">{to && u.pk ? <Btn kind="pri" href={H(to[1])}>{to[0]}</Btn> : null}{u.link ? <Btn icon={I.ExternalLink} href={u.link} newTab>{u.kind === 'advalvas' ? 'Openen op Ad Valvas' : 'Openen op Toledo'}</Btn> : null}</div>
     </div>
   );
 }
@@ -33,14 +41,14 @@ export function Updates({ id }) {
   useEffect(() => { if (k0) setK(k0); }, [k0]);
   const list = useMemo(() => (data || []).filter((u) => (!k || u.kind === k) && (!un || !u.read) && matches(u.title + ' ' + u.source, q)).sort((a, b) => b.date - a.date), [data, k, q, un]);
   const cur = list.find((u) => u.id === id) || (data || []).find((u) => u.id === id) || list[0];
-  const n = (data || []).filter((u) => !u.read).length;
+  const n = (data || []).filter(isNew).length;
   useEffect(() => { if (cur && !cur.read && cur.id === id) readUpdate(cur); }, [cur && cur.id, id]);
   let day = 0;
   return (
     <div class="crs solo">
-      <header class="hd row"><div class="m"><h1>Updates</h1><p>{data ? (n ? `${plural(n, 'nieuw bericht', 'nieuwe berichten')} uit je vakken en van Ad Valvas` : 'Je bent helemaal bij') : ' '}</p></div><div class="acts"><Btn icon={I.Settings} href={H('/meldingen')}>Meldingen instellen</Btn>{n ? <Btn icon={I.CheckCheck} onClick={() => (data || []).forEach(readUpdate)}>Alles gelezen</Btn> : null}</div></header>
+      <header class="hd row"><div class="m"><h1>Updates</h1><p>{data ? (n ? `${plural(n, 'nieuw bericht', 'nieuwe berichten')} uit je vakken en van Ad Valvas` : 'Je bent helemaal bij') : ' '}</p></div><div class="acts"><Btn icon={I.Settings} href={H('/meldingen')}>Meldingen instellen</Btn>{n ? <Btn icon={I.CheckCheck} onClick={() => readAll(data)}>Alles gelezen</Btn> : null}</div></header>
       <div class="crs-b">
-        {loading ? <div class="tabp"><Skel n={8} h={56} /></div> : err ? <Empty icon={I.TriangleAlert} title="Je updates laden niet" action={<Btn icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn>} /> : (
+        {loading ? <div class="tabp"><Skel n={8} h={56} /></div> : err ? <Oops title="Je updates laden niet" err={err} reload={reload} /> : (
           <Split id="upw" width={420} sel={!!id && !k0} back={[H('/updates'), 'Alle updates']} list={(
             <>
               <div class="ol-h"><div class="fnd"><Find value={q} onInput={setQ} placeholder="Zoek in je updates" /><Chip on={un} onClick={() => setUn(!un)}>Ongelezen</Chip></div><div class="chips sm">{F.map(([v, l]) => <Chip key={v} on={k === v} onClick={() => setK(v)}>{l}</Chip>)}</div></div>

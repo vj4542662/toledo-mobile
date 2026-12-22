@@ -32,12 +32,12 @@ const tell = (s) => s.subs.forEach((f) => f());
 function load(k, fn) {
   const s = slot(k);
   if (s.busy) return s.busy;
-  s.busy = Promise.resolve().then(fn).then((v) => { s.v = v; s.ts = Date.now(); s.err = null; if (disk) disk.set(k, { v, ts: s.ts }); }, (e) => { s.err = e || new Error('?'); s.no = Date.now(); })
+  s.busy = Promise.resolve().then(fn).then((v) => { s.v = v; s.ts = Date.now(); s.err = null; if (disk && k[0] !== '~') disk.set(k, { v, ts: s.ts }); }, (e) => { s.err = e || new Error('?'); s.no = Date.now(); })
     .finally(() => { s.busy = null; tell(s); });
   tell(s);
   return s.busy;
 }
-/** data by key: what was kept comes back at once, and is refreshed when it is older than ttl (ms) */
+/** data by key: what was kept comes back at once, and is refreshed when it is older than ttl (ms). A key with ~ in front is only kept while the page is open. */
 export function useData(k, fn, ttl = 6e4) {
   const [, tick] = useReducer((n) => n + 1, 0);
   const f = useRef(fn); f.current = fn;
@@ -50,6 +50,12 @@ export function useData(k, fn, ttl = 6e4) {
   }, [k]);
   if (!s) return { data: undefined, loading: false, err: null, reload: () => {} };
   return { data: s.v, loading: s.v === undefined && !s.err, busy: !!s.busy, err: s.v === undefined && !s.busy ? s.err : null, stale: s.err, ts: s.ts, reload: () => load(k, () => f.current()) };
+}
+/** the same data when it is already here, without asking for it */
+export function useKept(k) {
+  const [, tick] = useReducer((n) => n + 1, 0), s = kept(k, slot(k));
+  useEffect(() => { s.subs.add(tick); return () => s.subs.delete(tick); }, [k]);
+  return s.v;
 }
 export const peek = (k) => { const s = mem.get(k); return s ? s.v : undefined; };
 /** change kept data at once (after an action), and let every screen that shows it follow */

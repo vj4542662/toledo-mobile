@@ -22,6 +22,12 @@ function wake() {
 }
 export async function withLoket(fn) { try { return await fn(); } catch (e) { if (!e.auth || !(await wake())) throw e; return fn(); } }
 
+/** loads this page again in a way that signs you in; you come back where you were */
+export function signIn(path) {
+  if (HERE === 'portal') { location.reload(); return; }
+  const pk = (/^\/vak\/(_\d+_\d+)/.exec(path) || [])[1], lu = (pk && luOf(pk)) || anyLu();
+  location.replace(lu ? ultraLink(lu) + WANT + encodeURIComponent(path) : ULTRA + '/ultra/course?tmx=0');
+}
 /** state: { portal|ultra|loket: 'ok'|'auth'|'fail' }, for the check in Instellingen and the note on top of a page */
 export const state = {};
 export function watch(path, lost) {
@@ -33,8 +39,7 @@ export function watch(path, lost) {
     if (site !== HERE) return;
     if (!once('tmx-in', 9e4)) { lost(); return; }
     // the portal signs in by loading it again; Blackboard through the link Toledo itself uses for a course
-    if (HERE === 'portal') location.reload();
-    else { const p = path(), pk = (/^\/vak\/(_\d+_\d+)/.exec(p) || [])[1], lu = (pk && luOf(pk)) || anyLu(); if (lu) location.replace(ultraLink(lu) + WANT + encodeURIComponent(p)); else location.replace(ULTRA + '/ultra/course?tmx=0'); }
+    signIn(path());
   });
   // a small request now and then keeps the session alive while you are reading
   const ping = () => { if (document.visibilityState === 'visible') ask(HERE === 'portal' ? PORTAL + '/portal/api/user' : ULTRA + '/learn/api/v1/users/me').catch(() => {}); };

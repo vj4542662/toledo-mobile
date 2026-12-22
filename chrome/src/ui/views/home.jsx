@@ -1,9 +1,10 @@
 /* Start page: what must not be missed, today and tomorrow, what is new, what is due, and your courses. */
-import { CourseTile, DueRow, Page, Room, Sec, UpdateRow, readUpdate, useTick } from '../parts.jsx';
+import { CourseTile, DueRow, Oops, Page, Room, Sec, UpdateRow, isNew, readAll, useTick } from '../parts.jsx';
 import { Btn, Empty, I, IconBtn, Skel } from '../kit.jsx';
 import { notices } from '../notices.js';
 import { sideCourses, useAgenda, useCourses, useExams, useIsp, useUpdates } from '../shell.jsx';
-import { H, savePref, useS } from '../store.js';
+import { plain } from '../clean.js';
+import { api, H, savePref, useData, useS } from '../store.js';
 import { addDays, cap, cvars, cx, dLong, dayDiff, durWords, hm, now, plural, sod } from '../util.js';
 
 /** one or two sentences about the day, the way you would say it */
@@ -11,7 +12,7 @@ export function daySentence(items, t) {
   const today = items.filter((x) => x.start < addDays(sod(t), 1) && x.end > sod(t) && (x.kind === 'les' || x.kind === 'examen'));
   const next = today.filter((x) => x.start > t)[0], cur = today.find((x) => x.start <= t && x.end > t), rest = today.filter((x) => x.end > t);
   if (!today.length) { const n = items.find((x) => x.start > t && (x.kind === 'les' || x.kind === 'examen')); return n ? `Geen les vandaag. De volgende is ${dayDiff(n.start, t) === 1 ? 'morgen' : dLong(n.start)} om ${hm(n.start)}.` : 'Geen les vandaag.'; }
-  if (cur) return `Je hebt nu ${cur.title}, tot ${hm(cur.end)}.${next ? ` Daarna om ${hm(next.start)} ${next.title}.` : ' Daarna ben je klaar voor vandaag.'}`;
+  if (cur) return `Je hebt nu ${cur.title}${cur.noEnd || cur.allDay ? '' : `, tot ${hm(cur.end)}`}.${next ? ` Daarna om ${hm(next.start)} ${next.title}.` : ' Daarna ben je klaar voor vandaag.'}`;
   if (next) return `Nog ${plural(rest.length, 'les', 'lessen')} vandaag: ${next.title} om ${hm(next.start)}${next.room ? ' in ' + (next.room.name && /^(aula|auditorium)/i.test(next.room.name) ? next.room.name : next.room.code) : ''}.`;
   return 'Je lessen voor vandaag zitten erop.';
 }
@@ -19,8 +20,11 @@ export function daySentence(items, t) {
 export function Notices({ limit = 3 }) {
   const { data: isp } = useIsp();
   const { data: exams } = useExams();
+  const { data: info } = useData(api.info ? 'info' : null, () => api.info(), 30 * 6e4);
   const { gone } = useS();
-  const list = notices({ isp, exams: exams || [] }).filter((n) => !(gone || []).includes(n.id));
+  // what Toledo itself has to say, such as planned maintenance, comes first
+  const own = (info || []).map((x) => ({ id: 'info-' + x.id, tone: 'calm', icon: I.Info, title: x.title || 'Bericht van Toledo', text: plain(x.text).slice(0, 280), act: x.url ? { t: 'Meer lezen', url: x.url } : null }));
+  const list = [...own, ...notices({ isp, exams: exams || [] })].filter((n) => !(gone || []).includes(n.id));
   if (!list.length) return null;
   return (
     <div class="nots">
@@ -28,7 +32,7 @@ export function Notices({ limit = 3 }) {
         <div class={cx('nt', n.tone, i && 'slim')} key={n.id}>
           <span class="nt-i"><n.icon size={i ? 18 : 22} /></span>
           <div class="m"><b>{n.title}</b><p>{n.text}</p></div>
-          <Btn kind={i ? 'line' : 'pri'} small={!!i} href={H(n.act.p)}>{n.act.t}</Btn>
+          {n.act ? <Btn kind={i ? 'line' : 'pri'} small={!!i} href={n.act.url || H(n.act.p)} newTab={!!n.act.url}>{n.act.t}</Btn> : null}
           {n.tone === 'calm' ? <IconBtn icon={I.X} size={16} label="Verbergen" onClick={() => savePref('gone', [...(gone || []).slice(-30), n.id])} /> : null}
         </div>
       ))}
@@ -41,11 +45,11 @@ function DayItem({ x, t }) {
   const soon = !past && !cur && x.start - t < 2 * 36e5;
   return (
     <div class={cx('dl', past && 'past', cur && 'cur', x.kind)} style={cvars(x.kind === 'plek' ? 13 : x.color)}>
-      <span class="dl-t">{hm(x.start)}<small>{hm(x.end)}</small></span>
+      <span class="dl-t">{x.allDay ? <small>Uur volgt</small> : hm(x.start)}{x.noEnd || x.allDay ? null : <small>{hm(x.end)}</small>}</span>
       <div class="dl-c">
         <a class="dl-a" href={x.pk ? H('/vak/' + x.pk) : H('/agenda')}><b>{x.title}</b></a>
-        <span class="dl-m">{x.form}{x.room ? <Room r={x.room} /> : null}</span>
-        {cur ? <span class="dl-now">nog {durWords((x.end - t) / 1e3)}<i style={{ width: `${((t - x.start) / (x.end - x.start)) * 100}%` }} /></span> : soon ? <span class="dl-s">over {durWords((x.start - t) / 1e3)}</span> : null}
+        <span class="dl-m">{x.form}{x.room ? <Room r={x.room} /> : x.place ? <span class="room"><I.MapPin size={14} />{x.place}</span> : null}{x.more && x.more.length ? <span>en {plural(x.more.length, 'lokaal', 'lokalen')} meer</span> : null}</span>
+        {x.noEnd || x.allDay ? null : cur ? <span class="dl-now">nog {durWords((x.end - t) / 1e3)}<i style={{ width: `${((t - x.start) / (x.end - x.start)) * 100}%` }} /></span> : soon ? <span class="dl-s">over {durWords((x.start - t) / 1e3)}</span> : null}
       </div>
     </div>
   );
@@ -69,9 +73,9 @@ function DayCol({ day, items, t, label }) {
 export function Home() {
   useTick(3e4);
   const t = now();
-  const { data: agenda, loading: l1 } = useAgenda();
+  const { data: agenda, loading: l1, err: e1, reload: r1 } = useAgenda();
   const { data: courses, loading: l2 } = useCourses();
-  const { data: ups, loading: l3 } = useUpdates();
+  const { data: ups, loading: l3, err: e3, reload: r3 } = useUpdates();
   const items = agenda || [];
   const day = sod(t);
   // the second column is the next day with something in it, not an empty weekend
@@ -80,18 +84,18 @@ export function Home() {
   if (!items.some((x) => x.kind !== 'deadline' && x.start < addDays(d2, 1) && x.end > d2)) d2 = addDays(day, 1);
   const due = items.filter((x) => x.kind === 'deadline' && x.end > t).slice(0, 5);
   const name = (x) => ({ ...x, course: ((courses || []).find((c) => c.pk === x.pk) || {}).title });
-  const news = (ups || []).filter((u) => !u.read), show = [...news, ...(ups || []).filter((u) => u.read)].slice(0, 6);
+  const news = (ups || []).filter(isNew), show = [...news, ...(ups || []).filter((u) => !isNew(u))].slice(0, 6);
   const per = {}; news.forEach((u) => { if (u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
   return (
     <Page title={cap(dLong(t))} sub={agenda ? daySentence(items, t) : ' '} id="home" class="home">
       <Notices />
       <div class="home-g">
         <Sec title="Je dagen" more="Hele agenda" href={H('/agenda')} class="home-d">
-          {l1 ? <Skel n={4} h={74} /> : <div class="days"><DayCol day={day} items={items} t={t} label="Vandaag" /><DayCol day={d2} items={items} t={t} label={dayDiff(d2, t) === 1 ? 'Morgen' : cap(dLong(d2).split(' ')[0])} /></div>}
+          {l1 ? <Skel n={4} h={74} /> : e1 ? <Oops title="Je agenda laadt niet" err={e1} reload={r1} /> : <div class="days"><DayCol day={day} items={items} t={t} label="Vandaag" /><DayCol day={d2} items={items} t={t} label={dayDiff(d2, t) === 1 ? 'Morgen' : cap(dLong(d2).split(' ')[0])} /></div>}
         </Sec>
         <div class="home-r">
-          <Sec title="Nieuw voor jou" more={news.length > 1 ? 'Alles gelezen' : ''} onMore={() => news.forEach(readUpdate)}>
-            {l3 ? <Skel n={5} /> : show.length ? <div class="rows tight">{show.map((u) => <UpdateRow u={u} key={u.id} />)}</div> : <Empty icon={I.CheckCheck} title="Je bent helemaal bij" />}
+          <Sec title="Nieuw voor jou" more={news.length > 1 ? 'Alles gelezen' : ''} onMore={() => readAll(ups)}>
+            {l3 ? <Skel n={5} /> : e3 ? <Oops title="Je updates laden niet" err={e3} reload={r3} /> : show.length ? <div class="rows tight">{show.map((u) => <UpdateRow u={u} key={u.id} />)}</div> : <Empty icon={I.CheckCheck} title="Je bent helemaal bij" />}
           </Sec>
         </div>
       </div>

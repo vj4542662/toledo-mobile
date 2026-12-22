@@ -37,7 +37,7 @@ const WEEK = {
   5: [['09:00', '11:00', 'HAW23C', 'Hoorcollege', 'noord'], ['11:15', '12:45', 'HAW22B', 'Oefenzitting', 'oef']],
 };
 const agenda = [];
-for (let i = 0, d = fromYmd('2026-09-21'); d < fromYmd('2026-12-19'); i++, d = addDays(d, 1)) {
+for (let d = fromYmd('2026-09-21'); d < fromYmd('2026-12-19'); d = addDays(d, 1)) {
   (WEEK[new Date(d).getDay()] || []).forEach(([s, e, code, form, r], n) => {
     const c = by(code);
     agenda.push({ id: `les-${ymd(d)}-${n}`, kind: 'les', start: at(d, s), end: at(d, e), title: c.title, code, pk: c.pk, color: c.color, form, room: room(r), people: c.staff[0].name });
@@ -83,6 +83,8 @@ const updates = [
 /* ---- course content */
 const F = (id, name, size, x) => { const ext = name.split('.').pop(); return { id, kind: 'file', title: name.replace(/\.[^.]+$/, ''), file: { name, ext, size, url: '#' }, date: T0 - 6 * DAY, ...x }; };
 const V = (id, title, sec, day, x) => ({ id, kind: 'video', title, video: { id: 'k' + id, sec }, date: fromYmd(day), ...x });
+/** a page has its text and files in parts, and Toledo lets you tick off everything but folders and tests */
+const prep = (l) => l.map((x) => { const y = { mark: !/quiz|task|folder|link/.test(x.kind), date: T0 - 9 * DAY, ...x }; if (x.kids) y.kids = prep(x.kids); if (x.kind === 'doc') y.parts = [{ html: x.body }, ...(x.files || []).map((item) => ({ item }))]; return y; });
 const MICRO = [
   { id: 'm-start', kind: 'doc', title: 'Start hier', state: 'done', body: '<p>Welkom bij Micro-economie. In dit vak leer je hoe consumenten en bedrijven keuzes maken en hoe markten die keuzes op elkaar afstemmen.</p><h3>Zo werkt het vak</h3><ul><li>Elke maandag een hoorcollege in Aula Agora. De opname staat dezelfde avond online.</li><li>Elke woensdag een oefenzitting in kleinere groepen.</li><li>Na elk hoofdstuk een korte zelftest. Die telt niet mee voor je punten.</li></ul><h3>Studiemateriaal</h3><p>Het handboek <em>Micro-economie</em> (vijfde druk) koop je bij de cursusdienst. De slides vind je per hoofdstuk hieronder.</p>', files: [F('m-start-f', 'Studiewijzer micro-economie.pdf', 412e3)] },
   { id: 'm-h1', kind: 'folder', title: 'Hoofdstuk 1: denken als een econoom', state: 'done', kids: [
@@ -106,7 +108,7 @@ const generic = (c) => [
   { id: 'g-1', kind: 'folder', title: 'Deel 1', state: 'started', kids: [F('g-1-s', 'Slides deel 1.pdf', 1.9e6, { state: 'done' }), V('g-les1', 'Weblecture week 1', 5880, '2026-09-22'), F('g-1-o', 'Oefeningen deel 1.xlsx', 120e3)] },
   ...deadlines.filter((d) => d.pk === c.pk).map((d) => ({ id: d.cid, kind: d.what, title: d.title, due: d.start, state: d.done ? 'done' : undefined, task: { points: 20, tries: '1', used: d.done ? 1 : 0, text: '<p>Lees eerst de opgave in de bijlage. Je dient één bestand in als pdf.</p>', files: [F('t-' + d.cid, 'Opgave.pdf', 210e3)] } })),
 ];
-const contents = (pk) => (pk === '_90101_1' ? MICRO : generic(C.find((c) => c.pk === pk) || C[0]));
+const contents = (pk) => prep(pk === '_90101_1' ? MICRO : generic(C.find((c) => c.pk === pk) || C[0]));
 
 const ann = (id, title, author, hrs, read, body, x) => ({ id, title, author, date: T0 - hrs * H, read, body, ...x });
 const ANN = {
@@ -184,15 +186,21 @@ export const mock = {
   contents: (pk) => wait(contents(pk), 90),
   announcements: (pk) => wait(ANN[pk] || [ann('a0', 'Welkom', (C.find((c) => c.pk === pk) || C[0]).staff[0].name, 200, true, '<p>Welkom bij dit vak. Alle praktische info vind je bij Inhoud.</p>')], 90),
   discussions: (pk) => wait(DISC[pk] || [], 90),
-  grades: (pk) => wait(GR[pk] || [], 90),
+  grades: (pk) => wait((GR[pk] || []).map((g) => ({ cid: /^_/.test(g.id) ? g.id : '', ...g })), 90),
+  counts: (pk) => wait({ ann: (ANN[pk] || []).filter((a) => !a.read).length, disc: (DISC[pk] || []).reduce((s, d) => s + d.unread, 0), conv: (CONV[pk] || []).reduce((s, v) => s + v.unread, 0) }, 40),
+  mailRules: () => wait({ create: true, reply: true }, 20),
+  sessions: (pk) => wait(pk === '_90103_1' ? [{ id: 'z1', name: 'Vragenuur voor de huistaak', start: at(fromYmd('2026-10-06'), '19:00'), end: at(fromYmd('2026-10-06'), '20:00'), active: true }, { id: 'z2', name: 'Vaste ruimte van Statistiek II', start: at(fromYmd('2026-09-14'), '08:00'), end: 0, room: true, active: true }] : [], 90),
+  attendance: (pk) => wait(pk === '_90107_1' ? [{ id: 'w1', title: 'Class 1', date: at(fromYmd('2026-09-22'), '10:45'), status: 'Aanwezig' }, { id: 'w2', title: 'Class 2', date: at(fromYmd('2026-09-29'), '10:45'), status: '' }] : [], 90),
+  tools: (pk) => wait(pk === '_90103_1' ? [{ id: 't1', name: 'Oefenplatform statistiek', text: 'Oefeningen met meteen de oplossing', url: '#' }] : [], 90),
   conversations: (pk) => wait(CONV[pk] || [], 90),
   groups: (pk) => wait(GROUPS[pk] || [], 90),
-  people: (pk) => wait([...(C.find((c) => c.pk === pk) || C[0]).staff.map((s) => ({ ...s, staff: true })), ...['Emma Declercq', 'Jonas Maes', 'Sofie Aerts', 'Tuur Mertens', 'Youssef El Amrani'].map(mate)], 60),
+  people: (pk) => wait([{ ...ME, me: true, role: 'Student' }, ...(C.find((c) => c.pk === pk) || C[0]).staff.map((s) => ({ ...s, staff: true })), ...['Emma Declercq', 'Jonas Maes', 'Sofie Aerts', 'Tuur Mertens', 'Youssef El Amrani'].map(mate)], 60),
   search: (q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); return wait(HITS().filter((h) => w.every((x) => (h.title + ' ' + h.course + ' ' + h.path).toLowerCase().includes(x))), 160); },
-  room: (id) => { const r = Object.values(R).find((x) => x[2] === id) || R.agora; return wait({ id, code: r[0], name: r[1], building: 'Handelswetenschappen, gebouw B', floor: Number(r[0].split(' ')[1].split('.')[0]) ? `Verdieping ${Number(r[0].split(' ')[1].split('.')[0])}` : 'Gelijkvloers', address: 'Voorbeeldstraat 12, 3000 Leuven', seats: r[1].startsWith('Aula') ? 320 : 42, aula: r[1].startsWith('Aula'), kit: r[1].startsWith('Aula') ? ['Beamer', 'Microfoon', 'Opname van lessen', 'Rolstoeltoegankelijk'] : ['Beamer', 'Whiteboard', 'Rolstoeltoegankelijk'], photos: [], lat: 0, lng: 0 }, 80); },
+  room: (id) => { const r = Object.values(R).find((x) => x[2] === id) || R.agora; return wait({ id, code: r[0], name: r[1], building: 'Handelswetenschappen, gebouw B', floor: Number(r[0].split(' ')[1].split('.')[0]) ? `Verdieping ${Number(r[0].split(' ')[1].split('.')[0])}` : 'Gelijkvloers', address: 'Voorbeeldstraat 12, 3000 Leuven', seats: r[1].startsWith('Aula') ? 320 : 42, aula: r[1].startsWith('Aula'), examSeats: r[1].startsWith('Aula') ? 160 : 0, kit: r[1].startsWith('Aula') ? [{ t: 'Beeld en geluid', l: ['Beamer (2)', 'Microfoon', 'Opname van lessen'] }, { t: 'Toegankelijkheid', l: ['Rolstoelplaats (2)'] }] : [{ t: 'Beeld en geluid', l: ['Beamer'] }, { t: 'Meubilair', l: ['Whiteboard'] }], sign: { b: r[0].split(' ')[0], f: r[0].split(' ')[1].split('.')[0], r: r[0].split('.')[1] }, access: 'Toegankelijk voor rolstoelen', photos: [], plans: [], map: '', route: '' }, 80); },
   enrollable: (q) => wait([{ id: 'e1', kind: 'vak', title: 'Duurzaam ondernemen', code: 'HAW40A', period: '2026-2027', open: true }, { id: 'e2', kind: 'community', title: 'Studentenkoor Leuven', code: '', period: '', open: true }, { id: 'e3', kind: 'vak', title: 'Duurzaamheid en recht', code: 'JUR12B', period: '2026-2027', open: false }].filter((x) => x.title.toLowerCase().includes(q.toLowerCase())), 160),
+  enrolled: () => wait(C.map((c) => ({ id: c.lu, lu: c.lu, kind: c.kind, title: c.title, code: c.code, period: '2026-2027', open: c.kind === 'community' })), 120), info: () => wait([], 20), original: () => '#',
   videoFiles: (v) => wait([['720', 'Hoge kwaliteit (720p)', 48, 'scherpst'], ['540', 'Gewoon (540p)', 28.5, ''], ['480', 'Lager (480p)', 26.6, ''], ['360', 'Klein bestand (360p)', 20.7, 'snel binnen']].map(([h, label, k, note]) => ({ h, label, note, size: Math.round(k * 1000 * v.sec) })), 120), downloadVideo: () => {},
   // actions: the demo only changes what is on the screen
-  reply: () => wait({ id: 'n' + Date.now() }, 350), post: () => wait({ id: 'n' + Date.now() }, 350), send: () => wait({ id: 'n' + Date.now() }, 350), markRead: () => wait(1), complete: () => wait(1), fav: () => wait(1), color: () => wait(1), addItem: () => wait({ id: 'own' + Date.now() }, 200), join: () => wait(1, 300),
+  reply: () => wait({ id: 'n' + Date.now() }, 350), post: () => wait({ id: 'n' + Date.now() }, 350), send: () => wait({ id: 'n' + Date.now() }, 350), markRead: () => wait(1), complete: () => wait(1), fav: () => wait(1), color: () => wait(1), addItem: (x) => wait({ id: x.id || 'own' + Date.now() }, 200), delItem: () => wait(1, 200), enroll: () => wait(1, 600), unenroll: () => wait(1, 600),
 };
 export { sod, monday };

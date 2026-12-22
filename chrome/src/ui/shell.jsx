@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { APPS, FAVS, LOKET, appById } from './apps.js';
 import { Avatar, IconBtn, I, KindIcon, Mark, MenuItem, Pop, Tag, extKind } from './kit.jsx';
 import { ispState } from './notices.js';
-import { api, go, H, prefs, S, savePref, set, toast, useData, useS } from './store.js';
+import { isNew } from './parts.jsx';
+import { api, go, H, S, savePref, set, toast, useData, useS } from './store.js';
 import { cvars, cx, fold, matches, modKey, words } from './util.js';
 
 export const useCourses = () => useData('courses', () => api.courses(), 5 * 6e4);
@@ -20,15 +21,14 @@ function Item({ p, icon: Ic, children, n, hot, color }) {
   return <a class={cx('ni', on && 'on')} href={H(p)} title={typeof children === 'string' ? children : undefined} aria-current={on ? 'page' : undefined}>{color != null ? <i class="sq" style={cvars(color)} /> : <Ic />}<span>{children}</span>{n ? <em class={hot ? 'hot' : ''}>{n > 99 ? '99+' : n}</em> : null}</a>;
 }
 export const sideCourses = (list) => {
-  const open = (list || []).filter((c) => c.open && c.kind === 'vak');
-  const fav = open.filter((c) => c.fav);
-  return (fav.length ? fav : open).slice(0, 9);
+  const open = (list || []).filter((c) => c.open), fav = open.filter((c) => c.fav), year = open.reduce((y, c) => (c.year > y ? c.year : y), '');
+  return (fav.length ? fav : open.filter((c) => c.kind === 'vak' && (!c.year || c.year === year))).slice(0, 12);
 };
 export function Side() {
   const { data: courses } = useCourses();
   const { data: ups } = useUpdates();
   const { data: isp } = useIsp();
-  const unread = (ups || []).filter((u) => !u.read);
+  const unread = (ups || []).filter(isNew);
   const per = {}; unread.forEach((u) => { if (u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
   const st = ispState(isp);
   return (
@@ -97,10 +97,10 @@ function Profile() {
   const next = T[(T.findIndex((t) => t[0] === theme) + 1) % 3] || T[0];
   const cur = T.find((t) => t[0] === theme) || T[0];
   return (
-    <Pop width={312} button={({ toggle }) => <button type="button" class="me-b" onClick={toggle} aria-label="Profiel en instellingen"><Avatar name={me ? me.name : ''} size={36} me /></button>}>
+    <Pop width={312} button={({ toggle }) => <button type="button" class="me-b" onClick={toggle} aria-label="Profiel en instellingen"><Avatar name={me ? me.name : ''} src={me && me.img} size={36} me /></button>}>
       {(close) => (
         <>
-          <div class="pf"><Avatar name={me ? me.name : ''} size={44} me /><div><b>{me ? me.name : ''}</b>{me && me.email ? <small>{me.email}</small> : null}{me && me.nr ? <small>{me.nr}</small> : null}</div></div>
+          <div class="pf"><Avatar name={me ? me.name : ''} src={me && me.img} size={44} me /><div><b>{me ? me.name : ''}</b>{me && me.email ? <small>{me.email}</small> : null}{me && me.nr ? <small>{me.nr}</small> : null}</div></div>
           <hr />
           <MenuItem icon={I.CircleUser} href={H('/profiel')} onClick={close}>Mijn profiel</MenuItem>
           <MenuItem icon={I.Bell} href={H('/meldingen')} onClick={close}>Meldingen instellen</MenuItem>
@@ -108,7 +108,7 @@ function Profile() {
           <MenuItem icon={I.Settings} href={H('/instellingen')} onClick={close}>Instellingen</MenuItem>
           <hr />
           <MenuItem icon={I.Undo2} sub="Zet de extensie uit" onClick={() => { close(); if (api.off) api.off(); else toast('In de extensie ga je hiermee terug naar de gewone Toledo.'); }}>Naar de originele Toledo</MenuItem>
-          <MenuItem icon={I.LogOut} href={api.logout || '#'} danger>Afmelden</MenuItem>
+          <MenuItem icon={I.LogOut} onClick={() => { close(); if (api.logout) api.logout(); else toast('In de extensie meld je je hiermee af bij Toledo.'); }} danger>Afmelden</MenuItem>
         </>
       )}
     </Pop>
@@ -143,7 +143,7 @@ export function Palette() {
   const { data: courses } = useCourses();
   useEffect(() => { inp.current.focus(); }, []);
   useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 220); return () => clearTimeout(t); }, [q]);
-  const { data: hits, busy } = useData(dq.length > 1 ? 'zoek:' + fold(dq) : null, () => api.search(dq), 5 * 6e4);
+  const { data: hits, busy, err } = useData(dq.length > 1 ? 'zoek:' + fold(dq) : null, () => api.search(dq), 5 * 6e4);
   const items = useMemo(() => {
     const out = [];
     const add = (g, l) => l.forEach((x, n) => out.push({ ...x, g: n ? '' : g }));
@@ -159,7 +159,7 @@ export function Palette() {
     const lk = LOKET.flatMap((g) => g.items).filter((x) => matches(x.n + ' ' + x.d, q)).map((x) => ({ t: x.n, s: x.d, h: H(x.own || `/loket/zr_${x.id}`), ic: x.i }));
     const ap = APPS.filter((a) => !a.p && matches(a.n, q)).map((a) => ({ t: a.n, h: appHref(a), app: a, ext: true }));
     add('Schermen en apps', [...scr, ...ap, ...lk.filter((l) => !scr.some((s) => s.h === l.h))].slice(0, 5));
-    add('In je vakken', (hits && dq === q.trim() ? hits : []).slice(0, 8).map((x) => ({ t: x.title, s: [x.course, x.path].filter(Boolean).join(' · '), h: x.url || H(`/vak/${x.pk}/inhoud/${x.cid}`), kind: x.kind, k2: x.ext })));
+    add('In je vakken', (hits && dq === q.trim() ? hits : []).slice(0, 8).map((x) => ({ t: x.title, s: [x.course, x.path].filter(Boolean).join(' · '), h: x.url || H(x.p || `/vak/${x.pk}/inhoud/${x.cid}`), ext: !!x.url, kind: x.kind, k2: x.ext })));
     return out;
   }, [q, courses, hits, dq]);
   useEffect(() => { setI(0); }, [q]);
@@ -180,22 +180,20 @@ export function Palette() {
             <>
               {x.g ? <div class="pal-h">{x.g}</div> : null}
               <a class={cx('pal-r', n === i && 'on')} href={x.h} onMouseMove={() => { if (n !== i) setI(n); }} onClick={() => setTimeout(close, 0)} {...(x.ext ? { target: '_blank', rel: 'noopener' } : {})}>
-                {x.app ? <AppIcon a={x.app} /> : x.kind ? <KindIcon kind={x.kind === 'file' ? kindOfExt(x.k2) : x.kind} /> : x.col != null ? <span class="ki" style={{ ...cvars(x.col), '--k': 'var(--c)', width: 34, height: 34 }}><I.Book size={18} /></span> : <span class="ki" style={{ '--k': 'var(--accent)', width: 34, height: 34 }}><x.ic size={18} /></span>}
+                {x.app ? <AppIcon a={x.app} /> : x.kind ? <KindIcon kind={x.kind === 'file' ? extKind(x.k2) : x.kind} /> : x.col != null ? <span class="ki" style={{ ...cvars(x.col), '--k': 'var(--c)', width: 34, height: 34 }}><I.Book size={18} /></span> : <span class="ki" style={{ '--k': 'var(--accent)', width: 34, height: 34 }}><x.ic size={18} /></span>}
                 <span class="m"><b><Mark text={x.t} q={q} /></b>{x.s ? <small>{x.s}</small> : null}</span>{n === i ? <I.ArrowRight size={17} /> : null}
               </a>
             </>
           ))}
-          {!items.length && q.trim() && !busy && dq === q.trim() ? <div class="empty" style={{ padding: '34px 20px' }}><b>Niets gevonden voor "{q}"</b><p>Probeer een ander woord, of een deel van de titel.</p></div> : null}
+          {err && dq === q.trim() ? <p class="pal-h">Zoeken in de inhoud van je vakken lukt nu niet. Vakken, schermen en apps vind je wel.</p> : null}
+          {!items.length && q.trim() && !busy && !err && dq === q.trim() ? <div class="empty" style={{ padding: '34px 20px' }}><b>Niets gevonden voor "{q}"</b><p>Probeer een ander woord, of een deel van de titel.</p></div> : null}
         </div>
         <div class="pal-f"><span><i class="kbd">↑ ↓</i>kiezen</span><span><i class="kbd">↵</i>openen</span>{q.trim() ? <a class="lk" style={{ marginLeft: 'auto' }} href={H('/zoek/' + encodeURIComponent(q.trim()))}>Alle resultaten met filters</a> : null}</div>
       </div>
     </div>
   );
 }
-const kindOfExt = extKind;
-
 export function Toast() {
   const { toast: t } = useS();
   return t ? <div class="toast" role="status">{t.text}{t.action ? <button type="button" onClick={t.action.run}>{t.action.t}</button> : null}</div> : null;
 }
-export { prefs };

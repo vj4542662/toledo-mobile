@@ -2,9 +2,9 @@
 import { useEffect } from 'preact/hooks';
 import { Cover } from '../cover.jsx';
 import { Btn, Empty, I, IconBtn, MenuItem, Pop, Skel } from '../kit.jsx';
-import { mailto } from '../parts.jsx';
+import { failed, isNew, mailto, readAll } from '../parts.jsx';
 import { useCourses, useUpdates } from '../shell.jsx';
-import { api, go, H, mutate, savePref, toast, useData } from '../store.js';
+import { api, go, H, mutate, savePref, useData, useKept } from '../store.js';
 import { COLORS, cvars, cx } from '../util.js';
 import { AgendaView } from './agenda.jsx';
 import { Announcements } from './announcements.jsx';
@@ -20,11 +20,11 @@ export const TABS = [
 
 export async function toggleFav(c) {
   mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, fav: !c.fav } : x)));
-  try { await api.fav(c, !c.fav); } catch { mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, fav: c.fav } : x))); toast('Dat is niet gelukt. Probeer het nog eens.'); }
+  try { await api.fav(c, !c.fav); } catch (e) { mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, fav: c.fav } : x))); failed(e); }
 }
 export async function setColor(c, color) {
   mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, color } : x)));
-  try { await api.color(c, color); } catch { mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, color: c.color } : x))); toast('De kleur bewaren is niet gelukt.'); }
+  try { await api.color(c, color); } catch (e) { mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, color: c.color } : x))); failed(e, 'De kleur bewaren is niet gelukt.'); }
 }
 export const ColorPick = ({ c }) => <div class="cpick" role="group" aria-label="Kleur van dit vak">{COLORS.map((i) => <button type="button" key={i} style={cvars(i)} class={cx(i === c.color && 'on')} onClick={() => setColor(c, i)} aria-label={'Kleur ' + i}>{i === c.color ? <I.Check size={13} /> : null}</button>)}</div>;
 
@@ -32,14 +32,18 @@ export function Course({ pk, tab = 'inhoud', id }) {
   const { data: list, loading } = useCourses();
   const { data: ups } = useUpdates();
   const c = (list || []).find((x) => x.pk === pk);
-  const { data: disc } = useData(c ? 'disc:' + pk : null, () => api.discussions(pk), 2 * 6e4);
-  const { data: conv } = useData(c ? 'conv:' + pk : null, () => api.conversations(pk), 2 * 6e4);
-  const { data: anns } = useData(c ? 'ann:' + pk : null, () => api.announcements(pk), 2 * 6e4);
+  // Blackboard counts for us; a list that is already here knows better, because it follows what you just read
+  const { data: cnt } = useData(c && api.counts ? 'n:' + pk : null, () => api.counts(pk), 6e4);
+  const disc = useKept('disc:' + pk), conv = useKept('conv:' + pk), anns = useKept('ann:' + pk), sum = (l) => l.reduce((s, d) => s + (d.unread || 0), 0), N = cnt || {};
   useEffect(() => { savePref('last:' + pk, tab); }, [pk, tab]);
+  useEffect(() => { if (c) document.title = `${c.title}${tab === 'inhoud' ? '' : ', ' + ((TABS.find((t) => t[0] === tab) || [])[1] || '').toLowerCase()} - Toledo`; }, [c && c.title, tab]);
+  // what you look at here no longer counts as new in your updates
+  const seen = (ups || []).filter((u) => u.pk === pk && !u.read && (tab === 'cijfers' ? u.kind === 'gradebook' : tab === 'inhoud' && !!id && u.kind === 'content' && u.cid === String(id).split('~')[0]));
+  useEffect(() => { if (!seen.length) return undefined; const t = setTimeout(() => readAll(seen), 1200); return () => clearTimeout(t); }, [tab, id, seen.length]);
   if (!c) return loading ? <div class="in"><Skel n={6} h={70} /></div> : <Empty icon={I.Lock} title="Je hebt geen toegang tot dit vak" action={<Btn href={H('/vakken')}>Alle vakken</Btn>}>Misschien ben je er niet voor ingeschreven, of is het nog niet geopend.</Empty>;
   const n = {
-    inhoud: (ups || []).filter((u) => u.pk === pk && u.kind === 'content' && !u.read).length, aankondigingen: (anns || []).filter((a) => !a.read).length,
-    discussies: (disc || []).reduce((s, d) => s + (d.unread || 0), 0), berichten: (conv || []).reduce((s, d) => s + (d.unread || 0), 0), cijfers: (ups || []).filter((u) => u.pk === pk && u.kind === 'gradebook' && !u.read).length,
+    inhoud: (ups || []).filter((u) => u.pk === pk && u.kind === 'content' && isNew(u)).length, aankondigingen: anns ? anns.filter((a) => !a.read).length : N.ann,
+    discussies: disc ? sum(disc) : N.disc, berichten: conv ? sum(conv) : N.conv, cijfers: (ups || []).filter((u) => u.pk === pk && u.kind === 'gradebook' && isNew(u)).length,
   };
   const V = { inhoud: Content, aankondigingen: Announcements, discussies: Discussions, cijfers: CourseGrades, berichten: Messages, groepen: Groups }[tab];
   return (
