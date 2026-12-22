@@ -5,7 +5,7 @@ import { clean } from './clean.js';
 import { Cover } from './cover.jsx';
 import { Btn, Dot, Empty, I, IconBtn, KindIcon, Note, Tag, extKind } from './kit.jsx';
 import { api, H, mutate, prefs, S, savePref, toast, useKept, useS } from './store.js';
-import { ago, clamp, cvars, cx, DAY, dayDiff, dayNum, dLong, durWords, fsize, hm, left, monthS, now, plural, relDay } from './util.js';
+import { ago, clamp, cvars, cx, DAY, dayDiff, dayNum, dLong, durWords, filmName, fsize, hm, left, monthS, now, plural, recorded, relDay } from './util.js';
 
 /** renders again now and then, so "over 12 min" stays right */
 export function useTick(ms = 3e4) { const [, t] = useReducer((n) => n + 1, 0); useEffect(() => { const i = setInterval(t, ms); return () => clearInterval(i); }, [ms]); }
@@ -59,7 +59,16 @@ export const failed = (e, t) => toast((e && e.nl) || t || 'Dat is niet gelukt. P
 export const isPic = (ext) => /^(png|jpe?g|gif|webp|svg|bmp)$/i.test(ext || '');
 export const Film = ({ src, title }) => <iframe class="emb-v" src={src} title={title || 'Video'} loading="lazy" allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />;
 export const ToolCard = ({ t, s, url, icon: Ic = I.Puzzle, k = '#6a7f35' }) => <a class="fc" href={url} target="_blank" rel="noopener"><span class="fc-m"><span class="ki" style={{ '--k': k, width: 38, height: 38 }}><Ic size={20} /></span><span class="m"><b>{t}</b><small>{s}</small></span></span><I.ExternalLink size={17} class="fc-x" /></a>;
-export const VideoCard = ({ v, href, title }) => <a class="fc" href={href}><span class="fc-m"><KindIcon kind="video" size={38} /><span class="m"><b>{title}</b><small>{['Weblecture', secOf(v) ? durWords(secOf(v)) : ''].filter(Boolean).join(' · ')}</small></span></span><I.ChevronRight size={18} class="fc-x" /></a>;
+export const VideoCard = ({ v, href, title }) => <a class="fc" href={href}><span class="fc-m"><KindIcon kind="video" size={38} /><span class="m"><b>{filmName(title)}</b><small>{['Weblecture', (recorded(title) || {}).room, secOf(v) ? durWords(secOf(v)) : ''].filter(Boolean).join(' · ')}</small></span></span><I.ChevronRight size={18} class="fc-x" /></a>;
+/** a piece of web page a teacher put in a page. Blackboard serves it from a site of its own, so it can't reach your account, and it says how high it is. */
+function Block({ url }) {
+  const el = useRef(null);
+  const [at, setAt] = useState(null), [h, setH] = useState(120); // low at first: a page never says that it is lower than its frame
+  useEffect(() => { let on = true; const put = (u, own) => { if (on) setAt({ u, own }); }; fetch(url, { credentials: 'include' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); put(r.url, new URL(r.url).origin !== location.origin); }).catch(() => put(url, false)); return () => { on = false; }; }, [url]);
+  useEffect(() => { const f = (e) => { if (el.current && e.source === el.current.contentWindow && e.data && e.data.type === 'bb-auto-resize' && e.data.height > 0) setH(clamp(Math.ceil(e.data.height), 60, 12000)); }; window.addEventListener('message', f); return () => window.removeEventListener('message', f); }, []);
+  useEffect(() => { if (!at) return undefined; const t = setTimeout(() => setH((v) => (v === 120 ? 480 : v)), 4000); return () => clearTimeout(t); }, [at]);
+  return at ? <iframe ref={el} class="emb-h" src={at.u} title="Onderdeel van deze pagina" style={{ height: h }} sandbox={`allow-scripts allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox${at.own ? ' allow-same-origin' : ''}`} allow="fullscreen *; autoplay *; encrypted-media *" /> : <div class="emb-h wait" />;
+}
 /** the place of a file or a weblecture that sits inside a page, or '' */
 export const partHref = (at, k, i) => (at && at.id && i >= 0 ? H(`/vak/${at.pk}/inhoud/${at.id}~${k}${i}`) : '');
 const find = (l, f) => (l || []).findIndex(f);
@@ -73,6 +82,7 @@ function inside(n, at, put) {
   if (n.tagName !== 'A') return undefined;
   const e = api.embed(n, at); if (!e) return undefined;
   if (e.line) return document.createElement('hr');
+  if (e.html) return put(<Block url={e.html} />);
   if (e.file) {
     if (e.file.inline && isPic(e.file.ext)) { const i = document.createElement('img'); i.src = e.file.url; i.alt = n.getAttribute('alt') || ''; i.loading = 'lazy'; return i; }
     return put(<FileCard f={e.file} href={partHref(at, 'f', find(at.files, (x) => x.file.url === e.file.url))} />);
@@ -92,6 +102,12 @@ export function Html({ html, class: c, at }) {
 /** how long a weblecture is; Toledo does not say it, the player does once it was open */
 export const secOf = (v) => (v && (v.sec || (prefs.get('secs') || {})[v.id])) || 0;
 export function learnSec(v, sec) { const m = prefs.get('secs') || {}; if (!v || !sec || m[v.id] === Math.round(sec)) return; const k = Object.keys(m); if (k.length > 600) k.slice(0, 200).forEach((x) => delete m[x]); prefs.set('secs', { ...m, [v.id]: Math.round(sec) }); }
+/** where you stopped in a video, so you can go on from there: only worth keeping when it is somewhere in the middle */
+export const posOf = (v, sec) => { const p = v ? (prefs.get('pos') || {})[v.id] || 0 : 0; return p > 60 && !(sec && p > sec - 45) ? p : 0; };
+export function learnPos(v, t) { const m = prefs.get('pos') || {}, k = Object.keys(m); if (k.length > 300) k.slice(0, 100).forEach((x) => delete m[x]); prefs.set('pos', { ...m, [v.id]: Math.round(t) }); }
+/** a recording that a teacher put on Toledo as a file plays and downloads like every other weblecture */
+export const isFilm = (f) => !!f && /^(mp4|m4v|webm|mov)$/i.test(f.ext || ''), isSound = (f) => !!f && /^(mp3|m4a|wav|ogg|aac)$/i.test(f.ext || '');
+export const filmOf = (f, title) => ({ id: 'f:' + String(f.url || '').split('?')[0].replace(/^https?:\/\/[^/]+/, '').slice(-90), title: title || f.name, file: f });
 /** saves a file; says so when it did not work */
 export async function save(f, dir) { if (api.demo) { toast('In dit voorbeeld wordt niets echt gedownload'); return true; } try { await api.download(f, dir); return true; } catch (e) { failed(e, 'Downloaden is niet gelukt. Probeer het nog eens.'); return false; } }
 
@@ -159,7 +175,8 @@ export const UpdateRow = ({ u }) => (
 
 export const DateBlock = ({ t, tone }) => <span class={cx('db', tone)}><b>{dayNum(t)}</b><small>{monthS(t)}</small></span>;
 /** a deadline Toledo gives no page for opens with the results of its course */
-export const dueHref = (d) => H(d.pk ? `/vak/${d.pk}/${d.cid ? 'inhoud/' + d.cid : 'cijfers'}` : '/agenda');
+export const dueHref = (d) => H(d.pk ? `/vak/${d.pk}/${d.cid ? 'inhoud/' + d.cid : d.what === 'event' ? 'kalender' : 'cijfers'}` : '/agenda');
+export const dueWhat = (d) => ({ quiz: 'Test', event: 'Activiteit' })[d.what] || 'Opdracht';
 export function DueRow({ d }) {
   const n = dayDiff(d.start, now());
   return (
@@ -190,7 +207,7 @@ export const FileCard = ({ f, title, href }) => (
 );
 export const kindOf = (x) => (x.kind === 'file' && x.file ? extKind(x.file.ext) : x.kind);
 export const kindWord = (x) => ({ folder: 'Map', module: 'Module', doc: 'Pagina', video: 'Weblecture', link: 'Website', quiz: 'Test', task: 'Opdracht', forum: 'Discussie', lti: 'Tool', file: x.file ? String(x.file.ext || '').toUpperCase() || 'Bestand' : 'Bestand' })[x.kind] || '';
-export const itemMeta = (x) => (x.kind === 'video' ? (secOf(x.video) ? durWords(secOf(x.video)) : x.video.yt ? 'Video' : 'Weblecture') : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : (x.kind === 'folder' || x.kind === 'module') && x.kids ? plural(x.kids.length, 'onderdeel', 'onderdelen') : kindWord(x));
+export const itemMeta = (x) => (x.kind === 'video' ? [(recorded(x.title) || {}).room, secOf(x.video) ? durWords(secOf(x.video)) : x.video.yt ? 'Video' : 'Weblecture'].filter(Boolean).join(' · ') : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : (x.kind === 'folder' || x.kind === 'module') && x.kids ? plural(x.kids.length, 'onderdeel', 'onderdelen') : kindWord(x));
 
 export const mailto = (list, subject) => `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(list.map((p) => p.email).filter(Boolean).join(';'))}${subject ? '&subject=' + encodeURIComponent(subject) : ''}`;
 export const Source = ({ href, children }) => <p class="src">Bron: <a href={href} target="_blank" rel="noopener">{children || 'KU Leuven'}</a></p>;

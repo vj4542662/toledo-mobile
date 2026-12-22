@@ -13,12 +13,15 @@ async function all(p, max = 12) {
 }
 const ms = (v) => (typeof v === 'number' ? v : Date.parse(v || '') || Number(v) || 0);
 const text = (b) => (b && typeof b === 'object' ? b.displayText || b.rawText || '' : b || '');
-const full = (u) => (u ? u.preferredDisplayName || [u.givenName, u.familyName].filter(Boolean).join(' ') || u.userName || '' : '');
+/** a person's name. preferredDisplayName only says WHICH first name someone likes to be called by: GIVEN_NAME or OTHER_NAME */
+const full = (u) => (u ? [/^OTHER/i.test(u.preferredDisplayName || '') && u.otherName ? u.otherName : u.givenName, u.familyName].filter(Boolean).join(' ') || u.userName || '' : '');
 const abs = (u) => { if (!u) return ''; try { const x = new URL(String(u || '').replace(/^@X@[^@]*@X@/i, '/'), ULTRA + '/'); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 const OFFICE = 'application/vnd.openxmlformats-officedocument.', MIME = { 'application/pdf': 'pdf', [OFFICE + 'wordprocessingml.document']: 'docx', [OFFICE + 'spreadsheetml.sheet']: 'xlsx', [OFFICE + 'presentationml.presentation']: 'pptx', [OFFICE + 'presentationml.slideshow']: 'ppsx', 'application/msword': 'doc', 'application/vnd.ms-excel': 'xls', 'application/vnd.ms-powerpoint': 'ppt', 'application/rtf': 'rtf', 'application/zip': 'zip', 'application/x-zip-compressed': 'zip', 'text/plain': 'txt', 'text/csv': 'csv', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' };
 const REAL = new Set([...Object.values(MIME), ...'docm xlsm xlsb pptm odt ods odp jpeg bmp tif tiff heic m4v webm avi mkv wav ogg aac md tex bib json xml html htm py ipynb r rmd rdata rds do dta sav spv sas m mat sql java js c cpp cs dat epub 7z rar gz mpp vsdx drawio key pages numbers pbix ggb'.split(' ')]);
 /** a title often has a dot in it ("Chapter 2.3", "Porter et al. (1996)"), so only a real ending counts, and otherwise what Blackboard says it is */
 const extOf = (n, mime) => { const e = ((/\.([a-z0-9]{1,7})$/i.exec(String(n || '').trim()) || [])[1] || '').toLowerCase(); return REAL.has(e) ? e : MIME[String(mime || '').split(';')[0].trim().toLowerCase()] || (/^[a-z][a-z0-9]{1,3}$/.test(e) && !mime ? e : ''); };
+/** a file name as a title: without its ending, and with its words apart instead of tied together by _ */
+export const titled = (n, ext) => { const s = String(n || '').trim(), t = ext && s.toLowerCase().endsWith('.' + ext) ? s.slice(0, -ext.length - 1) : s; return t.replace(/_+/g, ' ').replace(/\s{2,}/g, ' ').trim() || s; };
 export const walk = (l, f, up = []) => { for (const x of l || []) { f(x, up); if (x.kids) walk(x.kids, f, [...up, x]); } };
 
 /* ---- writing: Blackboard wants a token that is in the HTML of its own pages */
@@ -50,11 +53,13 @@ export const learn = (l) => { for (const p of l || []) if (p.id && p.name) known
 const youtube = (u) => (/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/.exec(u || '') || [])[1] || '';
 const entryOf = (u) => (/entry_?id\/([0-9]_[a-z0-9]{6,12})/i.exec(decodeURIComponent(u || '')) || [])[1] || '';
 export const launchLink = (pk, id) => `${ULTRA}/webapps/blackboard/execute/blti/launchLink?course_id=${pk}&content_id=${id}&from_ultra=true`;
-/** what a link in a Blackboard text really is: {file}, {video}, {tool}, {line}, {raw}, or null for an ordinary link */
+/** what a link in a Blackboard text really is: {file}, {video}, {tool}, {line}, {html}, {raw}, or null for an ordinary link */
 export function embedOf(a, at) {
   const t = a.getAttribute('data-bbtype') || '';
   let i = {}; try { i = JSON.parse(a.getAttribute('data-bbfile') || '{}') || {}; } catch { /* not ours to read */ }
   if (t === 'divider') return { line: true };
+  // a piece of web page the teacher made: Blackboard keeps it as an .html file
+  if (/^embedded-(unsafe-)?html$/.test(t)) { const u = abs(a.getAttribute('href') || i.resourceUrl || i.url); return u ? { html: u } : { raw: true }; }
   if (t === 'embedded-app') {
     if (!i.url) return null;
     const q = new URLSearchParams({ cim_placement_id: i.linkRefId || '', course_id: at.pk, url: i.url });
@@ -72,20 +77,20 @@ export function embedOf(a, at) {
     const name = String(i.displayName || i.fileName || i.linkName || a.textContent || 'Bestand').trim();
     return { file: { name, ext: extOf(i.fileName || name, i.mimeType), size: Number(i.fileSize) || 0, url: href, view: abs(i.viewerUrl), mime: i.mimeType || '', inline: /inline/i.test(i.render || '') } };
   }
-  if (t === 'embedded-unsafe-html' || t === 'embedded-html') return { raw: true };
   return null;
 }
 /** the files and weblectures in a piece of HTML, and how much other text there is */
 export function read(html, at) {
-  const files = [], videos = [], d = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  const files = [], videos = [], d = new DOMParser().parseFromString(String(html || ''), 'text/html'); let made = false;
   d.querySelectorAll('a').forEach((a) => {
     const e = embedOf(a, at); if (!e) return;
-    if (e.file && !files.some((f) => f.file.url === e.file.url)) files.push({ id: `${at.id}~f${files.length}`, kind: 'file', title: e.file.name.replace(/\.[a-z0-9]{1,5}$/i, ''), file: e.file });
+    if (e.file && !files.some((f) => f.file.url === e.file.url)) files.push({ id: `${at.id}~f${files.length}`, kind: 'file', title: titled(e.file.name, e.file.ext), file: e.file });
     if (e.video) videos.push(e.video);
-    if (e.file || e.video) a.remove();
+    if (e.html || e.raw || e.tool) made = true;
+    if (e.file || e.video || e.html) a.remove();
   });
   const txt = d.body.textContent.replace(/[\s\u200b\u00a0]+/g, ' ').trim();
-  return { files, videos, txt, rich: !!d.body.querySelector('img,table,iframe,a[href]') };
+  return { files, videos, txt, rich: made || !!d.body.querySelector('img,table,iframe,a[href]') };
 }
 
 /* ---- the content of a course */
@@ -97,7 +102,7 @@ export function norm(x, pk) {
   if (/x-bb-lesson/.test(h)) it.kind = 'module';
   else if (/x-bb-folder/.test(h)) { it.kind = cd.isBbPage ? 'doc' : 'folder'; if (cd.isBbPage) it.lazy = 1; }
   else if (/x-bb-document/.test(h)) { it.kind = 'doc'; const b = text(x.body); if (b) settle(it, [{ html: b }], pk); else it.lazy = 1; }
-  else if (/x-bb-file/.test(h)) { const f = cd.file || cd; it.kind = 'file'; const name = f.fileName || it.title; it.file = { name, ext: extOf(name, f.mimeType), size: Number(f.fileSize) || 0, url: abs(f.permanentUrl), view: abs(f.viewerUrl), mime: f.mimeType || '' }; }
+  else if (/x-bb-file/.test(h)) { const f = cd.file || cd; it.kind = 'file'; const name = f.fileName || it.title; it.file = { name, ext: extOf(name, f.mimeType), size: Number(f.fileSize) || 0, url: abs(f.permanentUrl), view: abs(f.viewerUrl), mime: f.mimeType || '' }; it.title = titled(it.title, it.file.ext); }
   else if (/externallink/.test(h)) { it.kind = 'link'; it.url = abs(cd.url || (x.contentHandler && x.contentHandler.url)); const yt = youtube(it.url); if (yt) { it.kind = 'video'; it.video = { id: 'yt' + yt, yt, title: it.title, src: `https://www.youtube-nocookie.com/embed/${yt}` }; } }
   else if (/blti|lti/.test(h)) { const u = String(cd.url || cd.launchUrl || cd.launchLink || ''); it.url = launchLink(pk, x.id); it.kind = 'lti'; if (/kaltura/i.test(u)) { it.kind = 'video'; it.video = { id: entryOf(u) || 'c' + x.id, title: it.title, src: it.url }; } }
   else if (/forum|discussion|conversation/.test(h)) { it.kind = 'forum'; it.fid = cd.id || ''; }
@@ -264,7 +269,11 @@ export async function calendar(from, to) {
   return l.map((x) => {
     const d = x.dynamicCalendarItemProps || {}, course = /^_\d+_\d+$/.test(x.calendarId || ''), base = { id: x.itemSourceId, title: String(x.title || '').trim() || 'Zonder titel', start: ms(x.startDate), end: ms(x.endDate) || ms(x.startDate), pk: course ? x.calendarId : '', note: text(x.description).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() };
     if (/GradableItem/.test(x.itemSourceType)) return { ...base, kind: 'deadline', what: /test|quiz|survey/i.test(d.eventType || '') ? 'quiz' : 'task', start: base.end, col: x.itemSourceId, form: 'Deadline' };
-    if (course) return { ...base, kind: 'les', form: 'Activiteit', place: x.location || '' };
+    if (course) {
+      // something a teacher put in the calendar: a meeting with hours, a whole day, or one moment by which something is due
+      const min = Math.round((base.end - base.start) / 6e4), a = new Date(base.start), b = new Date(base.end), whole = a.getHours() + a.getMinutes() === 0 && (min % 1440 === 0 || (b.getHours() === 23 && b.getMinutes() === 59)) && min > 0;
+      return min < 1 ? { ...base, kind: 'deadline', what: 'event', form: 'Activiteit' } : { ...base, kind: 'les', form: 'Activiteit', extra: true, place: x.location || '', ...(whole ? { allDay: true, full: true } : {}) };
+    }
     return /personal/i.test(x.calendarId || '') ? { ...base, kind: 'eigen', form: 'Eigen item', place: x.location || '' } : { ...base, kind: 'eigen', form: 'Toledo', fixed: true, place: x.location || '' };
   }).filter((x) => x.start);
 }

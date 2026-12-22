@@ -1,9 +1,9 @@
 /* A weblecture: watch, download in the quality you want, and let your own computer write out what is said. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Explain, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
-import { Film, failed, learnSec, secOf, why } from '../parts.jsx';
+import { Film, failed, isSound, learnPos, learnSec, posOf, save, secOf, why } from '../parts.jsx';
 import { api, toast, useData } from '../store.js';
-import { clamp, cx, dDate, dur, durWords, fold, fsize } from '../util.js';
+import { clamp, cx, dDate, dur, durWords, fold, fsize, recorded } from '../util.js';
 import { saveText } from './agenda.jsx';
 
 const stamp = (s, ms) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return [h, m].map((n) => String(n).padStart(2, '0')).join(':') + ':' + (ms ? x.toFixed(3).padStart(6, '0').replace('.', ms) : String(Math.floor(x)).padStart(2, '0')); };
@@ -43,6 +43,11 @@ function DemoVideo({ x, time, playing, seek, toggle }) {
 const SHARE = 'https://www.kuleuven.be/onderwijs/student/examens/toelichting-delen-van-leer-en-examenmateriaal';
 /** the file itself, in every quality KU Leuven keeps of it. The player has to be there first: it knows where the files are. */
 function DownloadBtn({ v, name }) {
+  // a recording that is a file on Toledo comes in one quality
+  if (v.file) return <Btn kind="pri" icon={I.Download} onClick={() => save({ ...v.file, name: name + '.' + v.file.ext }).then((ok) => { if (ok && !api.demo) toast('De download is gestart. Je vindt de opname bij je downloads in Chrome.'); })}>{isSound(v.file) ? 'Geluid' : 'Video'} downloaden</Btn>;
+  return <Qualities v={v} name={name} />;
+}
+function Qualities({ v, name }) {
   const { data, err, reload } = useData('~vq:' + v.id, () => api.videoFiles(v), 30 * 6e4);
   const get = async (q, close) => { close(); if (api.demo) return toast('In dit voorbeeld wordt niets echt gedownload'); try { await api.downloadVideo(v, q, name); toast('De download is gestart. Je vindt de video bij je downloads in Chrome.'); } catch (e) { failed(e, 'Downloaden is niet gelukt. Probeer het nog eens.'); } return undefined; };
   return (
@@ -99,15 +104,18 @@ function Transcript({ sec, name, time, seek, tr, start, stop }) {
 }
 
 export function Player({ c, x }) {
-  const v = x.video, T = api.transcript;
+  const v = x.video, T = api.transcript, rec = recorded(x.title);
   const [time, setTime] = useState(0), [playing, setPlaying] = useState(false), [ask, setAsk] = useState(false), [sec, setSec] = useState(secOf(v));
-  const name = `${c.title} - ${x.title}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/ +/g, ' ').trim();
+  const name = `${c.title} - ${x.title}`.replace(/(\d\d):(\d\d)/g, '$1.$2').replace(/[\\/:*?"<>|]+/g, ' ').replace(/ +/g, ' ').trim();
   const [tr, setTr] = useState(null);
   useEffect(() => (T ? T.watch(v, setTr) : undefined), [v.id]);
   useEffect(() => { if (!playing || !api.demo) return undefined; const i = setInterval(() => setTime((t) => Math.min(sec, t + 1)), 1000); return () => clearInterval(i); }, [playing]);
-  const frame = useRef(null);
-  useEffect(() => (api.player && !v.yt ? api.player.listen(frame.current, (s) => { if (s.time != null) setTime(s.time); if (s.playing != null) setPlaying(s.playing); if (s.sec) { setSec(Math.round(s.sec)); learnSec(v, s.sec); } }, v.id) : undefined), [v.id]);
-  const seek = (s) => { setTime(s); if (api.player) api.player.seek(frame.current, s); else setPlaying(true); };
+  const frame = useRef(null), film = useRef(null), told = useRef(0);
+  const [stop] = useState(() => posOf(v, secOf(v))); // where you were the last time, before this visit moves it
+  useEffect(() => { if (time > 5 && Math.abs(time - told.current) >= 10) { told.current = time; learnPos(v, time); } }, [time]);
+  useEffect(() => (api.player && !v.yt && !v.file ? api.player.listen(frame.current, (s) => { if (s.time != null) setTime(s.time); if (s.playing != null) setPlaying(s.playing); if (s.sec) { setSec(Math.round(s.sec)); learnSec(v, s.sec); } }, v.id) : undefined), [v.id]);
+  const seek = (s) => { setTime(s); if (film.current) { film.current.currentTime = s; film.current.play().catch(() => {}); } else if (api.player) api.player.seek(frame.current, s); else setPlaying(true); };
+  const known = (s) => { if (Number.isFinite(s) && s > 0) { setSec(Math.round(s)); learnSec(v, s); } }, Media = isSound(v.file) ? 'audio' : 'video';
   const go = () => T.start({ ...v, sec }, name).catch((e) => failed(e));
   const start = () => { if (T.ready && !T.ready()) setAsk(true); else go(); };
   const none = !T || !tr || tr.state === 'none';
@@ -115,8 +123,10 @@ export function Player({ c, x }) {
   return (
     <div class={cx('pl-g', none && 'none', !T && 'one')}>
       <div class="pl-v">
-        {api.demo ? <DemoVideo x={{ ...x, video: { ...v, sec } }} time={time} playing={playing} seek={(s) => setTime(clamp(s, 0, sec))} toggle={() => setPlaying(!playing)} /> : <iframe ref={frame} class="scr" src={v.src} title={x.title} allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />}
-        <div class="pl-b"><DownloadBtn v={{ ...v, sec }} name={name} />{T && none ? <Btn class="only-n" icon={I.Captions} onClick={start}>Laten uitschrijven</Btn> : null}<span class="sub">{[sec ? durWords(sec) : '', x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ')}</span></div>
+        {api.demo ? <DemoVideo x={{ ...x, video: { ...v, sec } }} time={time} playing={playing} seek={(s) => setTime(clamp(s, 0, sec))} toggle={() => setPlaying(!playing)} />
+          : v.file ? <Media ref={film} class={Media === 'video' ? 'scr' : 'aud'} controls preload="metadata" src={v.file.url} onLoadedMetadata={(e) => known(e.currentTarget.duration)} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+          : <iframe ref={frame} class="scr" src={v.src} title={x.title} allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />}
+        <div class="pl-b"><DownloadBtn v={{ ...v, sec }} name={name} />{stop && time < 5 ? <Btn icon={I.Play} onClick={() => seek(stop)}>Verder vanaf {dur(stop)}</Btn> : null}{T && none ? <Btn class="only-n" icon={I.Captions} onClick={start}>Laten uitschrijven</Btn> : null}<span class="sub">{[sec ? durWords(sec) : '', rec ? rec.room : x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ')}</span></div>
         {x.note ? <p class="txt pl-n">{x.note}</p> : null}
       </div>
       {T ? <div class="pl-t"><Transcript sec={sec} name={name} time={time} seek={seek} tr={tr} start={start} stop={() => T.stop(v)} /></div> : null}

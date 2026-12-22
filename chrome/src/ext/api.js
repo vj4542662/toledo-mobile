@@ -41,6 +41,7 @@ const label = (h) => (h ? `${LABEL[[1080, 720, 540, 480, 360].find((x) => h >= x
 const list = (v) => (films.has(v.id) ? Promise.resolve(films.get(v.id)) : new Promise((ok, no) => { asked.set(v.id, [...(asked.get(v.id) || []), ok]); setTimeout(() => no(new NetError('geen antwoord', { nl: 'De videospeler antwoordt niet. Herlaad de pagina en wacht tot de video er staat.' })), 4e4); }));
 async function videoFiles(v) {
   if (v.yt) return [];
+  if (v.file) return [{ h: 0, url: v.file.url, label: 'Video', size: v.file.size || 0 }];
   const l = await list(v), seen = new Set(), out = l.filter((f) => f.url && !seen.has(f.h) && seen.add(f.h)).sort((a, b) => b.h - a.h);
   return Promise.all(out.map(async (f, i) => ({ h: f.h, url: f.url, label: label(f.h), size: (await say({ op: 'size', url: f.url }).catch(() => ({}))).size || Math.round((f.rate || 0) / 8 * (v.sec || 0)), note: i === 0 ? 'scherpste beeld' : i === out.length - 1 && out.length > 1 ? 'snelst binnen' : '' })));
 }

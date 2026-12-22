@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { Avatar, Btn, Chip, Empty, Find, I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, ToolCard, mailto } from '../parts.jsx';
 import { api, useData } from '../store.js';
-import { cap, cx, dLong, hm, matches, now, plural, say } from '../util.js';
+import { cap, dLong, hm, matches, now, plural, say } from '../util.js';
 
 /** loading, failed or empty; otherwise the list */
 const When = ({ r, empty, icon, title, children }) => (r.loading ? <Skel n={5} h={56} /> : r.err ? <Oops title={title} err={r.err} reload={r.reload} /> : !(r.data || []).length ? <Empty icon={icon} title={empty[0]}>{empty[1]}</Empty> : children(r.data));

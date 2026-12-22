@@ -41,7 +41,7 @@ export function clean(html, opts = {}) {
   };
   walk(doc.body, out);
   // empty paragraphs at the start and the end are only white space
-  const blank = (n) => n && ((n.nodeType === 3 && !n.data.trim()) || (n.nodeType === 1 && /^(P|DIV|BR|SPAN)$/.test(n.tagName) && !n.textContent.trim() && !n.querySelector('img,.emb')));
+  const blank = (n) => n && ((n.nodeType === 3 && !n.data.trim()) || (n.nodeType === 1 && /^(P|DIV|BR|SPAN)$/.test(n.tagName) && !n.textContent.trim() && !n.matches('.emb') && !n.querySelector('img,hr,.emb')));
   while (blank(out.firstChild)) out.firstChild.remove();
   while (blank(out.lastChild)) out.lastChild.remove();
   return out;

@@ -1,16 +1,17 @@
 /* Tab Groepen, and all groups of all courses on one page. */
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { Avatar, Btn, Dot, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Html, Oops, Page, mailto } from '../parts.jsx';
 import { useCourses } from '../shell.jsx';
 import { api, go, H, mutate, useData } from '../store.js';
 import { cx, dLong, plural, say } from '../util.js';
 
-function Card({ g, c, pk }) {
+function Card({ g, c, pk, named }) {
   const full = g.max && g.n >= g.max, others = g.members.filter((m) => !m.me && m.email), to = api.joinUrl ? api.joinUrl(pk) : undefined;
   return (
     <div class={cx('grp', g.mine && 'mine')}>
-      <div class="grp-h"><div class="m"><b>{g.title}</b><small>{g.max ? `${g.n} van ${g.max} plaatsen` : plural(g.n || g.members.length, 'lid', 'leden')}</small></div>{g.mine ? <Tag tone="green" icon={I.Check}>Jouw groep</Tag> : full ? <Tag>Volzet</Tag> : null}</div>
+      {named ? <a class="grp-c" href={H(`/vak/${pk}/groepen`)}><Dot c={c.color} />{c.title}</a> : null}
+      <div class="grp-h"><div class="m"><b>{g.title}</b><small>{named && g.set ? g.set + ' · ' : ''}{g.max ? `${g.n} van ${g.max} plaatsen bezet` : plural(g.n || g.members.length, 'lid', 'leden')}</small></div>{g.mine ? <Tag tone="green" icon={I.Check}>Jouw groep</Tag> : full ? <Tag>Volzet</Tag> : null}</div>
       {g.text ? <Html html={g.text} class="sm" /> : null}
       {g.members.length ? <ul class="mem">{g.members.slice(0, 8).map((m) => <li key={m.name}><Avatar name={m.name} size={30} me={m.me} color={m.me ? 0 : c.color} /><span>{m.me ? 'Jij' : m.name}</span></li>)}{g.members.length > 8 ? <li class="sub">en {g.members.length - 8} anderen</li> : null}</ul> : <p class="sub small">{g.n ? 'Wie erin zit, zie je pas als je lid bent.' : 'Nog niemand zit in deze groep.'}</p>}
       <div class="grp-f">
@@ -20,28 +21,38 @@ function Card({ g, c, pk }) {
     </div>
   );
 }
-function Sets({ list, c, pk }) {
-  const sets = [...new Set(list.map((g) => g.set))];
-  return sets.map((s) => {
-    const l = list.filter((g) => g.set === s).sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0)), mine = l.some((g) => g.mine), join = l.find((g) => g.canJoin);
-    return <section key={s}><div class="sec"><h2>{s || 'Groepen'}</h2></div>{!mine && join ? <Note icon={I.UserPlus}>Je kiest zelf een groep{join.until ? <>, <b>tot en met {dLong(join.until)}</b></> : ''}. Kiezen doe je in het scherm van Toledo zelf, dat opent in een nieuw tabblad.</Note> : null}<div class="grps">{l.map((g) => <Card g={g} c={c} pk={pk} key={g.id} />)}</div></section>;
-  });
+const order = (a, b) => a.title.localeCompare(b.title, 'nl', { numeric: true });
+/** groups made for one purpose. Once you have yours, the others are only there for who wants to look. */
+function GroupSet({ s, l, c, pk }) {
+  const [all, setAll] = useState(false), mine = l.filter((g) => g.mine), rest = l.filter((g) => !g.mine).sort(order), join = rest.find((g) => g.canJoin), more = mine.length && rest.length;
+  return (
+    <section>
+      <div class="sec"><h2>{s || 'Groepen'}</h2>{more ? <button type="button" class="more" onClick={() => setAll(!all)}>{all ? 'Alleen mijn groep' : rest.length === 1 ? 'Ook de andere groep tonen' : `Ook de ${rest.length} andere groepen tonen`}</button> : null}</div>
+      {!mine.length && join ? <Note icon={I.UserPlus}>Je kiest zelf een groep{join.until ? <>, <b>tot en met {dLong(join.until)}</b></> : ''}. Kiezen doe je in het scherm van Toledo zelf, dat opent in een nieuw tabblad.</Note> : null}
+      <div class="grps">{[...mine, ...(more && !all ? [] : rest)].map((g) => <Card g={g} c={c} pk={pk} key={g.id} />)}</div>
+    </section>
+  );
 }
+const setsOf = (l) => [...new Set(l.map((g) => g.set))].map((s) => ({ s, l: l.filter((g) => g.set === s) }));
 export function Groups({ c, pk }) {
   const { data, loading, err, reload } = useData('grp:' + pk, () => api.groups(pk), 2 * 6e4);
   if (loading) return <div class="tabp"><Skel n={3} h={150} /></div>;
   if (err) return <Oops title="De groepen laden niet" err={err} reload={reload} />;
   if (!(data || []).length) return <Empty icon={I.Users} title={say(c, 'Nog geen groepen in dit vak')}>{say(c, 'Als de docent groepen maakt, zie je hier de jouwe, of kies je er zelf een.')}</Empty>;
-  return <div class="scroll tabp"><div class="in flat"><Sets list={data} c={c} pk={pk} /></div></div>;
+  return <div class="scroll tabp"><div class="in flat">{setsOf(data).map((x) => <GroupSet {...x} c={c} pk={pk} key={x.s} />)}</div></div>;
 }
 export function AllGroups() {
   const { data: courses } = useCourses();
   const open = useMemo(() => (courses || []).filter((c) => c.open && c.kind === 'vak'), [courses]);
   const { data } = useData(open.length ? 'grp' : null, async () => (await Promise.all(open.map((c) => api.groups(c.pk).then((l) => { mutate('grp:' + c.pk, l); return { pk: c.pk, l }; }, () => ({ pk: c.pk, l: [] }))))), 5 * 6e4);
-  const list = (data || []).filter((x) => x.l.length);
+  const list = (data || []).map((x) => ({ ...x, c: open.find((k) => k.pk === x.pk) })).filter((x) => x.l.length && x.c);
+  const mine = list.flatMap((x) => x.l.filter((g) => g.mine).map((g) => ({ g, c: x.c })));
+  // a choice that is still open: groups you can join while you have none of them yet
+  const todo = list.flatMap((x) => setsOf(x.l).filter((y) => !y.l.some((g) => g.mine) && y.l.some((g) => g.canJoin)).map((y) => ({ s: y.s, c: x.c, until: y.l.find((g) => g.canJoin).until })));
   return (
-    <Page title="Groepswerken" sub="Je groepen uit al je vakken, met wie erin zit">
-      {!data ? <Skel n={3} h={150} /> : !list.length ? <Empty icon={I.Users} title="Je zit nog in geen enkele groep" /> : list.map((x) => { const c = open.find((k) => k.pk === x.pk); return <div key={x.pk} class="gset"><h2 class="wd big"><Dot c={c.color} /><a href={H(`/vak/${c.pk}/groepen`)}>{c.title}</a></h2><Sets list={x.l} c={c} pk={x.pk} /></div>; })}
+    <Page title="Groepswerken" sub="Jouw groepen uit al je vakken, met wie erin zit">
+      {todo.map((x) => <Note key={x.c.pk + x.s} icon={I.UserPlus} action={<Btn small kind="pri" href={H(`/vak/${x.c.pk}/groepen`)}>Groep kiezen</Btn>}><b>Kies nog een groep voor {x.s || x.c.title}.</b> {x.c.title}{x.until ? `, tot en met ${dLong(x.until)}` : ''}.</Note>)}
+      {!data ? <Skel n={3} h={150} /> : mine.length ? <div class="grps">{mine.map(({ g, c }) => <Card g={g} c={c} pk={c.pk} named key={g.id} />)}</div> : <Empty icon={I.Users} title="Je zit nog in geen enkele groep">Zodra een docent je in een groep zet, of je er zelf een kiest, staat die hier.</Empty>}
     </Page>
   );
 }

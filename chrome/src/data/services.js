@@ -1,6 +1,7 @@
 /* The smaller Toledo services: search in every course, Ad Valvas, and enrolling. */
 import { ask, BIZZ, NetError, SEARCH, ULTRA, VALVAS } from '../net.js';
 import { fromYmd } from '../ui/util.js';
+import { titled } from './ultra.js';
 
 const str = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
 const doc = (h) => new DOMParser().parseFromString(h || '', 'text/html');
@@ -18,7 +19,7 @@ export async function search(q, { size = 20 } = {}) {
     const s = h._source || {}, name = str(s.title), crumb = str(s.breadcrumb).split(/\s+>\s+/).filter(Boolean), own = /^\/ultra\//.test(s.url || ''), at = whole(s.breadcrumb_url || (own ? s.url : '')), file = own ? '' : whole(s.url);
     // Toledo takes whatever stands after the last dot of a title for the kind of file, also " (2013), chapter 2"
     const ext = ((/^[a-z0-9]{2,5}$/i.exec(str(s.extension)) || /\.([a-z][a-z0-9]{1,4})$/i.exec(name) || []).pop() || '').toLowerCase();
-    return { id: str(h._id) || file, title: name.replace(/\.[a-z][a-z0-9]{1,4}$/i, '') || 'Zonder titel', at, file, pk: (/\/(?:courses|organizations)\/(_\d+_\d+)/.exec(at) || [])[1] || '', course: crumb[0] || '', kind: ext ? 'file' : 'doc', ext, path: crumb.slice(1).join(' / '), date: Date.parse(s.date_modified || '') || 0 };
+    return { id: str(h._id) || file, title: (ext ? titled(name, ext) : name) || 'Zonder titel', at, file, pk: (/\/(?:courses|organizations)\/(_\d+_\d+)/.exec(at) || [])[1] || '', course: crumb[0] || '', kind: ext ? 'file' : 'doc', ext, path: crumb.slice(1).join(' / '), date: Date.parse(s.date_modified || '') || 0 };
   }).filter((x) => { const k = x.at + x.title; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 

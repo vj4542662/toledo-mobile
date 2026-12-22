@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Cover } from '../cover.jsx';
 import { Avatar, Btn, Chip, Empty, Find, I, IconBtn, KindIcon, Note, Seg, Skel, Tag, extKind } from '../kit.jsx';
-import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, isNew, isPic, itemMeta, kindOf, kindWord, mailto, partHref, save, secOf } from '../parts.jsx';
+import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, dueWhat, filmOf, isFilm, isPic, isSound, itemMeta, kindOf, mailto, partHref, posOf, save, secOf } from '../parts.jsx';
 import { useAgenda, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, toast, useData, useS } from '../store.js';
-import { DAY, agoIn, cap, cvars, cx, dDate, dLong, durWords, fsize, hm, left, matches, now, plural, relDay, say } from '../util.js';
+import { DAY, agoIn, cap, cvars, cx, dDate, dur, durWords, filmName, fsize, hm, left, matches, now, plural, recorded, relDay, say } from '../util.js';
 import { EXTRA } from './extra.jsx';
 import { Player } from './player.jsx';
 
@@ -15,6 +15,8 @@ export const flatten = (l) => { const o = []; walk(l, (x, up) => o.push({ x, up 
 /** the open or closed folders of a course; what you open stays open */
 const useOpen = (pk) => { const st = useS(); const k = 'open:' + pk; return [st[k] || {}, (id, v) => savePref(k, { ...(st[k] || {}), [id]: v })]; };
 const isLeaf = (x) => !(x.kind === 'folder' || x.kind === 'module');
+/** a recording gets a name you can read, everything else keeps the one the teacher gave it */
+const nameOf = (x, short) => (x.kind === 'video' ? filmName(x.title, short) : x.title);
 /** the item behind an id. A file or a weblecture inside a page has the id of that page, with ~f0 or ~v0 after it. */
 function locate(all, id) {
   const [a, b] = String(id || '').split('~'), i = all.findIndex((o) => o.x.id === a); if (i < 0) return null;
@@ -51,7 +53,7 @@ function Tree({ pk, list, id, q }) {
         <a class={cx('tr', x.id === id && 'on', f && 'fold')} style={{ '--d': d }} href={H(`/vak/${pk}/inhoud/${x.id}`)} data-f={f ? x.id : undefined} onClick={(e) => { if (f && x.id === id && o) { e.preventDefault(); setOpen(x.id, false); } else if (f) setOpen(x.id, true); }} title={x.title}>
           {f ? <button type="button" class={cx('tw', o && 'o')} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(x.id, !o); }} aria-label={o ? 'Dichtklappen' : 'Openklappen'} tabIndex={-1}><I.ChevronRight size={16} /></button> : null}
           <KindIcon kind={kindOf(x)} size={26} />
-          <span class="m"><b>{x.title}</b>{f ? null : <small>{itemMeta(x)}</small>}</span><State x={x} />
+          <span class="m"><b>{nameOf(x, true)}</b>{f ? null : <small>{itemMeta(x)}</small>}</span><State x={x} />
         </a>
         {o ? (kids.length ? kids.map((k) => <Row x={k} d={d + 1} key={k.id} />) : x.kids ? <span class="tr-0" style={{ '--d': d + 1 }}>Lege map</span> : null) : null}
       </>
@@ -68,21 +70,20 @@ function Overview({ c, list }) {
   const t = now(), mine = (agenda || []).filter((x) => x.pk === c.pk);
   const next = mine.find((x) => (x.kind === 'les' || x.kind === 'examen') && x.end > t);
   const due = mine.filter((x) => x.kind === 'deadline' && x.end > t && !x.done).slice(0, 3);
-  const all = flatten(list).map((o) => o.x).filter(isLeaf);
-  const go1 = all.filter((x) => x.state === 'started').slice(0, 2);
+  const flat = flatten(list), all = flat.map((o) => o.x).filter(isLeaf), was = useS()['at:' + c.pk], last = was && (locate(flat, was.id) || {}).x, stop = last && posOf(last.video || (isFilm(last.file) && filmOf(last.file)), secOf(last.video));
   const fresh = all.filter((x) => x.isNew || (x.date && x.date > t - 8 * DAY && x.date <= t)).sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) || (b.date || 0) - (a.date || 0)).slice(0, 5);
   const an = anns ? anns.slice().sort((a, b) => b.date - a.date)[0] : (ups || []).find((u) => u.pk === c.pk && u.kind === 'announcement');
   return (
     <div class="rd ov">
       <div class="ov-g">
-        <a class="ov-c next" href={H(`/vak/${c.pk}/kalender`)} style={cvars(c.color)}>
-          <small>{next && next.kind === 'examen' ? 'Je examen' : 'Volgende les'}</small>
-          {next ? <><b>{cap(relDay(next.start))} om {hm(next.start)}</b><span>{next.form}{next.room ? <Room r={next.room} /> : null}</span></> : <><b>Geen lessen gepland</b><span>Bekijk de kalender van dit vak</span></>}
-        </a>
+        {next || c.code ? <a class="ov-c next" href={H(`/vak/${c.pk}/kalender`)} style={cvars(c.color)}>
+          <small>{next && next.kind === 'examen' ? 'Je examen' : next && next.extra ? 'In de kalender' : 'Volgende les'}</small>
+          {next ? <><b>{cap(relDay(next.start))}{next.allDay ? '' : ` om ${hm(next.start)}`}</b><span>{next.extra ? next.title : next.form}{next.room ? <Room r={next.room} /> : null}</span></> : <><b>Geen lessen gepland</b><span>Bekijk de kalender van dit vak</span></>}
+        </a> : null}
         {an ? <a class="ov-c" href={H(`/vak/${c.pk}/aankondigingen${anns ? '/' + an.id : ''}`)}><small>Laatste aankondiging, {agoIn(an.date)}</small><b class="two-l">{an.title}</b><span>{an.read ? 'Gelezen' : 'Nog niet gelezen'}</span></a> : null}
       </div>
-      {due.length ? <section><div class="sec"><h2>Af te werken</h2></div><div class="rows">{due.map((d) => <DueRow d={{ ...d, sub: d.what === 'quiz' ? 'Test' : 'Opdracht' }} key={d.id} />)}</div></section> : null}
-      {go1.length ? <section><div class="sec"><h2>Verder waar je was</h2></div><div class="rows">{go1.map((x) => <ItemRow x={x} pk={c.pk} key={x.id} />)}</div></section> : null}
+      {due.length ? <section><div class="sec"><h2>Af te werken</h2></div><div class="rows">{due.map((d) => <DueRow d={{ ...d, sub: dueWhat(d) }} key={d.id} />)}</div></section> : null}
+      {last && isLeaf(last) ? <section><div class="sec"><h2>Verder waar je was</h2></div><div class="rows"><ItemRow x={last} pk={c.pk} sub={stop ? `Verder kijken vanaf ${dur(stop)}` : ''} /></div></section> : null}
       {fresh.length ? <section><div class="sec"><h2>Nieuw of gewijzigd</h2></div><div class="rows">{fresh.map((x) => <ItemRow x={x} pk={c.pk} key={x.id} />)}</div></section> : null}
       {(c.staff || []).length ? <section><div class="sec"><h2>{say(c, 'Lesgevers')}</h2><a class="more" href={H(`/vak/${c.pk}/inhoud/deelnemers`)}>Alle deelnemers</a></div><div class="ppl">{c.staff.slice(0, 8).map((s) => { const b = <><Avatar name={s.name} size={38} color={c.color} /><span class="m"><b>{s.name}</b><small>{s.role}</small></span>{s.email ? <I.Mail size={17} /> : null}</>; return s.email ? <a key={s.name} class="pp" href={mailto([s], c.title)} target="_blank" rel="noopener" title={'Mail ' + s.name}>{b}</a> : <div class="pp" key={s.name}>{b}</div>; })}</div></section> : null}
     </div>
@@ -92,7 +93,7 @@ export function ItemRow({ x, pk, sub }) {
   return (
     <a class="rw" href={H(`/vak/${pk}/inhoud/${x.id}`)}>
       <KindIcon kind={kindOf(x)} size={36} />
-      <span class="m"><b>{x.title}</b><small>{sub || [itemMeta(x), x.date && isLeaf(x) ? dDate(x.date) : ''].filter(Boolean).join(' · ')}</small></span>
+      <span class="m"><b>{nameOf(x)}</b><small>{sub || [itemMeta(x), x.date && isLeaf(x) ? dDate(x.date) : ''].filter(Boolean).join(' · ')}</small></span>
       <span class="e"><State x={x} /></span>
     </a>
   );
@@ -123,8 +124,7 @@ function FileView({ x }) {
       <div class="fbar"><span class="sub">{[e.toUpperCase(), fsize(f.size), x.date ? 'gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ')}</span><Btn kind="pri" small icon={I.Download} onClick={() => save(f)}>Downloaden</Btn><Btn small icon={I.ExternalLink} href={f.url} newTab>Nieuw tabblad</Btn></div>
       {x.note ? <p class="txt" style={{ marginBottom: 16 }}>{x.note}</p> : null}
       {e === 'pdf' ? <PdfView f={f} title={x.title} /> : isPic(e) ? <img class="pic" src={f.url} alt={x.title} />
-        : /^(mp4|m4v|webm|mov)$/.test(e) ? <video class="scr" controls preload="metadata" src={f.url} /> : /^(mp3|m4a|wav|ogg|aac)$/.test(e) ? <audio style={{ width: '100%' }} controls preload="metadata" src={f.url} />
-          : isText(e, f) && !api.demo ? <TextView f={f} /> : f.view && !api.demo ? <iframe class="pdf-f" src={f.view} title={x.title} />
+        : isText(e, f) && !api.demo ? <TextView f={f} /> : f.view && !api.demo ? <iframe class="pdf-f" src={f.view} title={x.title} />
           : <div class="nof"><KindIcon kind={extKind(e)} size={64} /><b>{f.name}</b><p>Chrome toont {e ? `een ${e.toUpperCase()}-bestand` : 'dit bestand'} niet zelf. Download het en open het in het juiste programma.</p></div>}
     </>
   );
@@ -179,7 +179,7 @@ function Body({ c, x }) {
   if (x.lazy) return <Later c={c} x={x} />;
   if (x.kind === 'doc') return <Doc c={c} x={x} />;
   if (x.kind === 'video') return <Player c={c} x={x} />;
-  if (x.kind === 'file') return <FileView x={x} />;
+  if (x.kind === 'file') return isFilm(x.file) || isSound(x.file) ? <Player c={c} x={{ ...x, video: filmOf(x.file, x.title) }} /> : <FileView x={x} />;
   if (x.kind === 'quiz' || x.kind === 'task') return <Task c={c} x={x} />;
   const sub = x.sub ? <p class="txt" style={{ marginBottom: 14 }}>{x.sub}</p> : null;
   if (!isLeaf(x)) return x.kids && x.kids.length ? <>{sub}<div class="rows">{x.kids.map((k) => <ItemRow x={k} pk={c.pk} key={k.id} />)}</div></> : <>{sub}<Empty icon={I.FolderOpen} title="Deze map is leeg" /></>;
@@ -191,12 +191,13 @@ function Body({ c, x }) {
 
 function Reader({ c, list, id, focus, setFocus }) {
   const all = useMemo(() => flatten(list), [list]);
+  const o = EXTRA[id] ? null : locate(all, id), open = o && isLeaf(o.x) ? o.x.id : '';
+  useEffect(() => { if (open) savePref('at:' + c.pk, { id: open, t: now() }); }, [open]); // to go on from here the next time
   if (EXTRA[id]) { const [t, s, V] = EXTRA[id]; return <div class="rd"><h2 class="rd-t">{t}</h2><p class="sub" style={{ margin: '2px 0 20px' }}>{say(c, s)}</p><V c={c} /></div>; }
-  const o = locate(all, id);
   if (!o) return id ? <Empty icon={I.FileText} title={say(c, 'Dit onderdeel staat niet meer in het vak')} action={<Btn href={H(`/vak/${c.pk}/inhoud`)}>Naar het overzicht</Btn>}>{say(c, 'De docent heeft het weggehaald of verborgen.')}</Empty> : <Overview c={c} list={list} />;
   const { x, up, i: at } = o;
   const leaf = all.filter((y) => isLeaf(y.x)), li = leaf.findIndex((y) => y.x.id === all[at].x.id), prev = li > 0 ? leaf[li - 1].x : null, next = li >= 0 && leaf[li + 1] ? leaf[li + 1].x : null;
-  const wide = x.kind === 'video' || (x.kind === 'file' && x.file.ext === 'pdf');
+  const wide = x.kind === 'video' || (x.kind === 'file' && (x.file.ext === 'pdf' || isFilm(x.file)));
   return (
     <div class={cx('rd', wide && 'wide')} key={x.id}>
       <div class="rd-h">
@@ -205,18 +206,18 @@ function Reader({ c, list, id, focus, setFocus }) {
           <IconBtn icon={focus ? I.PanelLeft : I.Maximize2} size={17} label={focus ? 'Overzicht tonen' : 'Breder lezen'} on={focus} onClick={() => setFocus(!focus)} />
         </span>
       </div>
-      <div class="rd-tt"><h2 class="rd-t">{x.title}</h2>
+      <div class="rd-tt"><h2 class="rd-t">{nameOf(x)}</h2>
         {isLeaf(x) && x.mark && !x.part ? <button type="button" class={cx('done-b', x.state === 'done' && 'on')} onClick={() => setDone(c.pk, x, x.state !== 'done')} title={x.state === 'done' ? 'Klik om dit weer open te zetten' : 'Zet er een vinkje bij, ook op Toledo zelf'}><I.CircleCheck size={17} />{x.state === 'done' ? 'Afgewerkt' : 'Afgewerkt?'}</button> : null}
       </div>
       <Body c={c} x={x} />
-      {isLeaf(x) ? <div class="pn">{prev ? <a href={H(`/vak/${c.pk}/inhoud/${prev.id}`)}><I.ArrowLeft size={17} /><span><small>Vorige</small><b>{prev.title}</b></span></a> : <i />}{next ? <a class="n" href={H(`/vak/${c.pk}/inhoud/${next.id}`)}><span><small>Volgende</small><b>{next.title}</b></span><I.ArrowRight size={17} /></a> : <i />}</div> : null}
+      {isLeaf(x) ? <div class="pn">{prev ? <a href={H(`/vak/${c.pk}/inhoud/${prev.id}`)}><I.ArrowLeft size={17} /><span><small>Vorige</small><b>{nameOf(prev, true)}</b></span></a> : <i />}{next ? <a class="n" href={H(`/vak/${c.pk}/inhoud/${next.id}`)}><span><small>Volgende</small><b>{nameOf(next, true)}</b></span><I.ArrowRight size={17} /></a> : <i />}</div> : null}
     </div>
   );
 }
 
 /* ---- all files, all weblectures */
 const Reading = ({ n }) => (n ? <span class="sub small rdg"><i class="spin" />Nog {plural(n, 'pagina', "pagina's")} aan het nakijken</span> : null);
-const group = (e) => ({ pdf: 'PDF', ppt: 'Slides', pptx: 'Slides', doc: 'Word', docx: 'Word', xls: 'Excel', xlsx: 'Excel', png: 'Afbeeldingen', jpg: 'Afbeeldingen', jpeg: 'Afbeeldingen', gif: 'Afbeeldingen' })[e] || 'Andere';
+const group = (e) => ({ pdf: 'PDF', ppt: 'Slides', pptx: 'Slides', doc: 'Word', docx: 'Word', xls: 'Excel', xlsx: 'Excel', png: 'Afbeeldingen', jpg: 'Afbeeldingen', jpeg: 'Afbeeldingen', gif: 'Afbeeldingen', mp4: 'Video', m4v: 'Video', mov: 'Video', webm: 'Video' })[e] || 'Andere';
 function Files({ c, list }) {
   const [q, setQ] = useState(''), [sel, setSel] = useState(new Set()), [k, setK] = useState(''), [by, setBy] = useState(['date', -1]);
   const all = useMemo(() => {
@@ -255,8 +256,13 @@ function Files({ c, list }) {
     </div>
   );
 }
-/** every weblecture, also the ones that sit inside a page */
-export const lectures = (list) => flatten(list).flatMap(({ x, up }) => (x.kind === 'video' ? [{ id: x.id, t: x.title, v: x.video, d: x.date || 0, p: up.length ? up[up.length - 1].title : '', done: x.state === 'done' }] : (x.videos || []).map((v, i) => ({ id: `${x.id}~v${i}`, t: v.title || x.title, v, d: x.date || 0, p: x.title }))));
+/** every weblecture: on its own, inside a page, or put on Toledo as an ordinary film file */
+export const lectures = (list) => flatten(list).flatMap(({ x, up }) => {
+  const one = (id, t, v, p) => ({ id, t, v, rec: recorded(t), d: (recorded(t) || {}).at || x.date || 0, p, done: x.state === 'done' }), top = up.length ? up[up.length - 1].title : '';
+  if (x.kind === 'video') return [one(x.id, x.title, x.video, top)];
+  if (x.kind === 'file') return isFilm(x.file) ? [one(x.id, x.title, filmOf(x.file, x.title), top)] : [];
+  return [...(x.videos || []).map((v, i) => one(`${x.id}~v${i}`, v.title || x.title, v, x.title)), ...(x.files || []).flatMap((f, i) => (isFilm(f.file) ? [one(`${x.id}~f${i}`, f.title, filmOf(f.file, f.title), x.title)] : []))];
+});
 function Videos({ c, list }) {
   const all = useMemo(() => lectures(list).sort((a, b) => b.d - a.d), [list]), lazy = flatten(list).filter((o) => o.x.lazy).length;
   const { data: have } = useData(api.transcript && api.transcripts ? '~trs' : null, () => api.transcripts(), 3e4);
@@ -270,7 +276,7 @@ function Videos({ c, list }) {
         {all.filter((x) => matches(x.t + ' ' + x.p, q)).map((x) => (
           <a class="vid" href={H(`/vak/${c.pk}/inhoud/${x.id}`)} key={x.id} style={cvars(c.color)}>
             <span class="vid-p"><Cover code={x.id + x.t} color={c.color} src={x.v.yt ? `https://i.ytimg.com/vi/${x.v.yt}/mqdefault.jpg` : ''} /><i class="pl"><I.Play size={20} /></i>{secOf(x.v) ? <em>{durWords(secOf(x.v))}</em> : null}</span>
-            <span class="vid-t"><b>{x.t}</b><small>{[x.p, x.d ? 'gewijzigd ' + dDate(x.d) : ''].filter(Boolean).join(' · ')}</small>{(have || []).includes(x.v.id) ? <Tag tone="green" icon={I.Captions}>Transcript klaar</Tag> : x.done ? <Tag icon={I.Check}>Afgewerkt</Tag> : null}</span>
+            <span class="vid-t"><b>{filmName(x.t)}</b><small>{[x.rec ? x.rec.room : '', x.p, x.d && !x.rec ? dDate(x.d) : ''].filter(Boolean).join(' · ')}</small>{(have || []).includes(x.v.id) ? <Tag tone="green" icon={I.Captions}>Transcript klaar</Tag> : x.done ? <Tag icon={I.Check}>Afgewerkt</Tag> : null}</span>
           </a>
         ))}
       </div>

@@ -33,7 +33,7 @@ export function Room({ id }) {
         <div>
           <Photos r={r} />
           {r.sign ? <section><div class="sec"><h2>Zo vind je het</h2></div><Sign r={r} /></section> : null}
-          <section><div class="sec"><h2>Je volgende lessen hier</h2></div>{next.length ? <div class="rows">{next.map((x) => <a class="rw" key={x.id} href={H(x.pk ? '/vak/' + x.pk : '/agenda')}><KindIcon kind={x.kind === 'examen' ? 'gradebook' : 'course'} size={36} /><span class="m"><b>{x.title}</b><small>{cap(dayDiff(x.start, now()) < 7 ? relDay(x.start) : dLong(x.start))}, {hours(x)}</small></span><span class="e">{x.form}</span></a>)}</div> : <p class="sub">Je hebt hier de komende tijd geen lessen.</p>}</section>
+          <section><div class="sec"><h2>{next.some((x) => x.kind === 'examen') ? (next.every((x) => x.kind === 'examen') ? 'Jouw examens hier' : 'Jouw lessen en examens hier') : 'Jouw volgende lessen hier'}</h2></div>{next.length ? <div class="rows">{next.map((x) => <a class="rw" key={x.id} href={H(x.pk ? '/vak/' + x.pk : '/agenda')}><KindIcon kind={x.kind === 'examen' ? 'gradebook' : 'course'} size={36} /><span class="m"><b>{x.title}</b><small>{cap(dayDiff(x.start, now()) < 7 ? relDay(x.start) : dLong(x.start))}, {hours(x)}</small></span><span class="e">{x.form}</span></a>)}</div> : <p class="sub">Je hebt hier de komende tijd geen lessen of examens.</p>}</section>
         </div>
         <aside>
           <section class="box"><h3>Waar is het?</h3>

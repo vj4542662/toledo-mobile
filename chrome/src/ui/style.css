@@ -53,6 +53,8 @@
 .ni .sq::after{content:"";position:absolute;inset:5px;border-radius:3.5px;background:var(--c)}
 .side-foot{display:grid;gap:2px;padding-top:8px;border-top:1px solid var(--sep)}
 .side-d{padding:3px 10px 0;color:var(--sub);font-size:12px}.mini .side-d{display:none}
+/* a laptop is low: the whole menu still fits */
+@media (max-height:880px){.ni{height:34px}.nh{height:28px;margin-top:11px}.side nav{padding-bottom:6px}}
 /* narrow: icons only */
 .tmx.mini{--side:76px}
 .mini .side{padding:0 12px 10px 14px}

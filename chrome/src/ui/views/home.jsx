@@ -9,9 +9,15 @@ import { addDays, cap, cvars, cx, dLong, dayDiff, durWords, hm, now, plural, sod
 
 /** one or two sentences about the day, the way you would say it */
 export function daySentence(items, t) {
-  const today = items.filter((x) => x.start < addDays(sod(t), 1) && x.end > sod(t) && (x.kind === 'les' || x.kind === 'examen'));
+  const today = items.filter((x) => !x.full && x.start < addDays(sod(t), 1) && x.end > sod(t) && (x.kind === 'les' || x.kind === 'examen'));
   const next = today.filter((x) => x.start > t)[0], cur = today.find((x) => x.start <= t && x.end > t), rest = today.filter((x) => x.end > t);
-  if (!today.length) { const n = items.find((x) => x.start > t && (x.kind === 'les' || x.kind === 'examen')); return n ? `Geen les vandaag. De volgende is ${dayDiff(n.start, t) === 1 ? 'morgen' : dLong(n.start)} om ${hm(n.start)}.` : 'Geen les vandaag.'; }
+  if (!today.length) {
+    const n = items.find((x) => x.start > t && !x.full && (x.kind === 'les' || x.kind === 'examen')); if (!n) return 'Geen les vandaag.';
+    const d = dayDiff(n.start, t), ex = n.kind === 'examen';
+    return `Geen les vandaag. ${ex ? 'Je volgende examen' : 'De volgende'} is ${d === 1 ? 'morgen' : dLong(n.start)}${n.allDay ? '' : ` om ${hm(n.start)}`}${ex && d > 1 ? `, over ${d} dagen` : ''}.`;
+  }
+  const exam = today.find((x) => x.kind === 'examen' && x.start > t);
+  if (exam && !cur) return `Vandaag heb je examen: ${exam.title}${exam.allDay ? '' : ` om ${hm(exam.start)}`}${exam.room ? ' in ' + (exam.room.name || exam.room.code) : ''}. Veel succes!`;
   if (cur) return `Je hebt nu ${cur.title}${cur.noEnd || cur.allDay ? '' : `, tot ${hm(cur.end)}`}.${next ? ` Daarna om ${hm(next.start)} ${next.title}.` : ' Daarna ben je klaar voor vandaag.'}`;
   if (next) return `Nog ${plural(rest.length, 'les', 'lessen')} vandaag: ${next.title} om ${hm(next.start)}${next.room ? ' in ' + (next.room.name && /^(aula|auditorium)/i.test(next.room.name) ? next.room.name : next.room.code) : ''}.`;
   return 'Je lessen voor vandaag zitten erop.';
@@ -45,7 +51,7 @@ function DayItem({ x, t }) {
   const soon = !past && !cur && x.start - t < 2 * 36e5;
   return (
     <div class={cx('dl', past && 'past', cur && 'cur', x.kind)} style={cvars(x.kind === 'plek' ? 13 : x.color)}>
-      <span class="dl-t">{x.allDay ? <small>Uur volgt</small> : hm(x.start)}{x.noEnd || x.allDay ? null : <small>{hm(x.end)}</small>}</span>
+      <span class="dl-t">{x.allDay ? <small>{x.full ? 'Hele dag' : 'Uur volgt'}</small> : hm(x.start)}{x.noEnd || x.allDay ? null : <small>{hm(x.end)}</small>}</span>
       <div class="dl-c">
         <a class="dl-a" href={x.pk ? H('/vak/' + x.pk) : H('/agenda')}><b>{x.title}</b></a>
         <span class="dl-m">{x.form}{x.room ? <Room r={x.room} /> : x.place ? <span class="room"><I.MapPin size={14} />{x.place}</span> : null}{x.more && x.more.length ? <span>en {plural(x.more.length, 'lokaal', 'lokalen')} meer</span> : null}</span>

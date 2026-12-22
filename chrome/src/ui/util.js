@@ -30,7 +30,7 @@ export const dDate = (t) => { const d = new Date(t); return `${d.getDate()} ${mo
 export const weekNo = (t) => { const d = new Date(sod(t)); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const w1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - w1) / DAY - 3 + ((w1.getDay() + 6) % 7)) / 7); };
 
 /** the hours of a lesson or an exam, as far as KU Loket knows them */
-export const hours = (x, sep = ' – ') => (x.allDay ? 'Uur volgt' : x.noEnd || x.end <= x.start ? hm(x.start) : hm(x.start) + sep + hm(x.end));
+export const hours = (x, sep = ' – ') => (x.allDay ? (x.full ? 'Hele dag' : 'Uur volgt') : x.noEnd || x.end <= x.start ? hm(x.start) : hm(x.start) + sep + hm(x.end));
 /** "vandaag", "morgen", "gisteren" or the date */
 export function relDay(t, at = now()) {
   const n = dayDiff(t, at);
@@ -63,6 +63,10 @@ export function left(t, at = now()) {
   if (n === 1) return 'morgen';
   return `nog ${n} dagen`;
 }
+/** a recording made by the system of a lecture room is called "HOGC 02.28 2026-12-02 18:09": the room, and when it started */
+export function recorded(t) { const m = /^([A-Z][A-Z0-9]{1,5} \d{1,2}\.\w{1,5})\s+(\d{4})-(\d{2})-(\d{2})[ T]+(\d{2})[:.](\d{2})/.exec(String(t || '').trim()); return m ? { room: m[1], at: new Date(+m[2], +m[3] - 1, +m[4], +m[5], +m[6]).getTime() } : null; }
+/** the name to show for a video; short for a narrow list */
+export const filmName = (t, short) => { const r = recorded(t); return !r ? t : short ? `Opname ${dMid(r.at)}, ${hm(r.at)}` : `Opname van ${dLong(r.at)}, ${hm(r.at)}`; };
 export const dur = (sec) => { const s = Math.max(0, Math.round(sec || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`; };
 export const durWords = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} u ${pad(m % 60)}` : `${m} min`; };
 export const fsize = (b) => (!b ? '' : b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} kB` : b < 1e9 ? `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0).replace('.', ',')} MB` : `${(b / 1e9).toFixed(1).replace('.', ',')} GB`);

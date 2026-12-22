@@ -51,7 +51,7 @@ export function Isp({ step }) {
   if (!isp) return <Empty icon={I.IdCard} title="Je hebt nog geen ISP voor dit jaar" action={<Btn href={H('/loket/zr_1027')}>Mijn inschrijvingen</Btn>}>Je ISP opent zodra je inschrijving actief is, ten vroegste begin september. Je krijgt dan een mail.</Empty>;
   const P = progress(isp, exams), st = ispState(isp);
   if (s) return <LoketFrame app={s.app} tab={s.tab} steps={{ list: ISP_STEPS, cur: s, P }} back={{ t: 'Mijn ISP', p: '/isp' }} title={s.t} />;
-  const S = ISP_STATUS[isp.status] || {}, total = isp.sp.s1 + isp.sp.s2 + isp.sp.y, cur = ISP_STEPS.find((x) => P[x.id].ok === false) || ISP_STEPS[3];
+  const S = ISP_STATUS[isp.status] || {}, total = isp.sp.s1 + isp.sp.s2 + isp.sp.y, cur = ISP_STEPS.find((x) => P[x.id].ok === false) || (P.indienen.ok ? null : ISP_STEPS[3]);
   const col = {}; (courses || []).forEach((c) => { if (c.code) col[c.code] = c; });
   const list = isp.groups.flatMap((g) => g.c.filter((c) => c.st === 'now').map((c) => ({ ...c, g: g.t })));
   const sem = [[1, 'Eerste semester', isp.sp.s1], [2, 'Tweede semester', isp.sp.s2], [0, 'Hele jaar', isp.sp.y]];

@@ -4,10 +4,10 @@ import { Btn, Dot, Empty, I, KindIcon, Note, Progress, Skel, Tag } from '../kit.
 import { Html, Oops, Page } from '../parts.jsx';
 import { useCourses } from '../shell.jsx';
 import { api, H, useData } from '../store.js';
-import { cap, cvars, cx, dDate, dLong, hm, left, nf, now, plural, relDay } from '../util.js';
+import { DAY, cap, cvars, cx, dDate, dLong, hm, left, nf, now, plural, relDay } from '../util.js';
 
 const pct = (g) => (g.max > 0 && g.score != null ? (g.score / g.max) * 100 : null);
-export const Score = ({ g }) => (g.status === 'graded' ? <span class="sco">{g.text || <>{nf(g.score)}{g.max ? <small>/{nf(g.max)}</small> : null}</>}</span> : g.status === 'sent' ? <Tag tone="blue">Wacht op verbetering</Tag> : g.busy ? <Tag tone="orange">Bezig, niet ingediend</Tag> : !g.cid ? <span class="sub">Nog geen punten</span> : g.due && g.due < now() ? <Tag tone="red">Niet ingediend</Tag> : <span class="sub">Nog te maken</span>);
+export const Score = ({ g }) => (g.status === 'graded' ? <span class="sco">{g.text || <>{nf(g.score)}{g.max ? <small>/{nf(g.max)}</small> : null}</>}</span> : g.status === 'sent' ? <Tag tone="blue">Wacht op verbetering</Tag> : g.busy ? <Tag tone="orange">Bezig, niet ingediend</Tag> : !g.cid ? <span class="sub">Nog geen punten</span> : g.due && g.due < now() ? (g.due > now() - 14 * DAY ? <Tag tone="red">Niet ingediend</Tag> : <span class="sub">Niets ingediend</span>) : <span class="sub">Nog te maken</span>);
 const isQuiz = (g) => /test|quiz|toets/i.test(g.cat || '');
 
 /** what the teacher wrote with it is asked for when you open the row */
@@ -31,6 +31,7 @@ function Row({ g, pk, open, onOpen }) {
         <div class="gr-b">
           {g.on ? <p><b>{g.status === 'graded' ? 'Verbeterd' : 'Ingediend'}</b> op {dLong(g.on)} om {hm(g.on)}</p> : null}
           {g.status === 'graded' ? <Feedback g={g} pk={pk} /> : null}
+          {g.status === 'open' && !g.busy && g.cid && g.due && g.due < now() ? <p>Op Toledo staat geen indiening van jou. Diende iemand van je groep het in, of gaf je het op een andere manier af? Dan kan dat kloppen.</p> : null}
           {g.cid ? <Btn small href={H(`/vak/${pk}/inhoud/${g.cid}`)}>{g.status === 'open' ? (isQuiz(g) ? 'Naar de test' : 'Naar de opdracht') : 'Bekijk je indiening'}</Btn> : <p class="sub">{g.status === 'open' ? 'De docent zet hier later een resultaat bij. Je hoeft op Toledo niets in te dienen.' : 'Bij dit resultaat hoort geen opdracht op Toledo.'}</p>}
         </div>
       ) : null}

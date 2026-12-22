@@ -28,7 +28,7 @@ export function onOthers(f) {
 }
 /** forgets everything that belongs to the student who was signed in; settings of the look stay, transcripts too */
 export async function forget() {
-  const keys = [...mem.keys()].filter((k) => k.startsWith('c:') || /^p:(open:|last:|gone|who|want|col:)/.test(k));
+  const keys = [...mem.keys()].filter((k) => k.startsWith('c:') || /^p:(open:|last:|at:|pos$|gone|who|want|col:)/.test(k));
   keys.forEach((k) => mem.delete(k)); todo = {}; clearTimeout(timer); timer = 0;
   await area.remove(keys);
 }

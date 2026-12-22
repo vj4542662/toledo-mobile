@@ -49,8 +49,8 @@ export function Study() {
         {s.pct != null ? <div class="sv-c"><small>Percentage</small><b>{nf(s.pct, 2)}%</b><span>zoals KU Loket het berekent</span></div> : null}
         {a != null ? <div class="sv-c"><small>Gemiddelde</small><b>{nf(a, 1)}<small>/20</small></b><span>gewogen op studiepunten</span></div> : null}
       </div>
-      {s.years.map((y) => { const v = avg(y.c); return (
-        <section key={y.y}><div class="sec"><h2>{y.y}-{Number(y.y) + 1}</h2><span class="sub">{v != null ? `gemiddeld ${nf(v, 1)}/20 · ` : ''}{plural(y.c.reduce((n, c) => n + (c.ok ? c.sp : 0), 0), 'studiepunt', 'studiepunten')}</span></div>
+      {s.years.map((y) => { const v = avg(y.c), sum = y.c.reduce((n, c) => n + c.sp, 0), got = y.c.reduce((n, c) => n + (c.ok ? c.sp : 0), 0); return (
+        <section key={y.y}><div class="sec"><h2>{y.y}-{Number(y.y) + 1}</h2><span class="sub">{v != null ? `gemiddeld ${nf(v, 1)}/20 · ` : ''}{got === sum ? '' : got ? `${got} van ` : ''}{plural(sum, 'studiepunt', 'studiepunten')}{got ? ' behaald' : ' opgenomen'}</span></div>
           <div class="tb res"><div class="tb-h"><span class="th">Vak</span><span class="th">Studiepunten</span><span class="th">Waar je staat</span><span class="th r">Resultaat</span></div>
             {y.c.map((c) => { const st = standing(c); return <button type="button" class="tb-r" key={c.code} onClick={() => setOpen({ c, y: y.y })}><span class="m"><b>{c.t}</b><small>{c.code}</small></span><span class="sub">{c.sp}</span><span class="rkb" title={st && st.me ? `Groep ${st.me.g}` : ''}>{st && st.me ? st.rk.slice().reverse().map((k) => <i key={k.g} class={cx(k.me && 'on')} style={{ flex: Math.max(6, st.pc(k)) }} />) : null}</span><span class="r">{c.n != null ? <span class={cx('sc', tone(c.n))}>{nf(c.n)}<small>/20</small></span> : <Tag>{c.r || c.st || 'Vrijgesteld'}</Tag>}</span></button>; })}
           </div>
