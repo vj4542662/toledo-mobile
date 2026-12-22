@@ -104,6 +104,8 @@ export const secOf = (v) => (v && (v.sec || (prefs.get('secs') || {})[v.id])) ||
 export function learnSec(v, sec) { const m = prefs.get('secs') || {}; if (!v || !sec || m[v.id] === Math.round(sec)) return; const k = Object.keys(m); if (k.length > 600) k.slice(0, 200).forEach((x) => delete m[x]); prefs.set('secs', { ...m, [v.id]: Math.round(sec) }); }
 /** where you stopped in a video, so you can go on from there: only worth keeping when it is somewhere in the middle */
 export const posOf = (v, sec) => { const p = v ? (prefs.get('pos') || {})[v.id] || 0 : 0; return p > 60 && !(sec && p > sec - 45) ? p : 0; };
+/** a moment in a recording you are on your way to */
+export const jump = { id: '', t: 0 };
 export function learnPos(v, t) { const m = prefs.get('pos') || {}, k = Object.keys(m); if (k.length > 300) k.slice(0, 100).forEach((x) => delete m[x]); prefs.set('pos', { ...m, [v.id]: Math.round(t) }); }
 /** a recording that a teacher put on Toledo as a file plays and downloads like every other weblecture */
 export const isFilm = (f) => !!f && /^(mp4|m4v|webm|mov)$/i.test(f.ext || ''), isSound = (f) => !!f && /^(mp3|m4a|wav|ogg|aac)$/i.test(f.ext || '');

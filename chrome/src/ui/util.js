@@ -95,3 +95,9 @@ export function cvars(i) {
 }
 /** the same sentence about a community: that has "beheerders" and is not a "vak" */
 export const say = (c, t) => (!c || c.kind !== 'community' ? t : t.replace(/\b([Ll])esgever/g, (_, l) => (l === 'L' ? 'Beheerder' : 'beheerder')).replace(/\bdocent\b/g, 'beheerder').replace(/\b([Dd])it vak\b/g, (_, d) => (d === 'D' ? 'Deze community' : 'deze community')).replace(/\bhet vak\b/g, 'de community').replace(/\bje vak\b/g, 'je community'));
+/** the part of a long text around what you search for */
+export function around(text, q, n = 190) {
+  const i = fold(text).indexOf(fold(q)); if (i < 0 || text.length <= n) return text;
+  const a = i < n / 2 ? 0 : text.lastIndexOf(' ', i - n / 3) + 1, b = text.indexOf(' ', a + n);
+  return (a ? '… ' : '') + (b < 0 ? text.slice(a) : text.slice(a, b) + ' …');
+}

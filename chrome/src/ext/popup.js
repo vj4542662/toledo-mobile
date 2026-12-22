@@ -14,6 +14,16 @@ function show(on) {
   b.hidden = !!at && !(on && (at.mode === 'orig' || at.mode === 'plain'));
   b.textContent = at ? 'Toon de nieuwe weergave' : 'Toledo openen';
 }
+/** the weblecture that is being written out right now */
+async function job() {
+  const w = (await chrome.storage.session.get('writes')).writes, on = !!w && Date.now() - w.ts < 9e4, m = Math.round((on && w.left ? w.left : 0) / 60);
+  $('job').hidden = !on; if (!on) return;
+  $('job').children[0].textContent = w.name || 'Weblecture';
+  $('job').children[1].textContent = `${w.phase || 'Aan het uitschrijven'}, ${Math.floor((w.p || 0) * 100)}%${m ? `, nog ongeveer ${m} min` : ''}`;
+  $('job').querySelector('i i').style.width = (w.p || 0) * 100 + '%';
+}
+chrome.storage.onChanged.addListener((c, a) => { if (a === 'session') job(); });
+job();
 (async () => {
   const s = await chrome.runtime.sendMessage({ op: 'state' });
   $('ver').textContent = s.version;

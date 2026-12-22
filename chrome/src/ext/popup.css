@@ -17,6 +17,12 @@ main{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:20px
 .row input:checked+i{background:var(--accent)}
 .row input:checked+i::after{transform:translateX(22px)}
 .row input:focus-visible+i{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+#job{display:grid;gap:5px;padding:12px 14px;border-radius:14px;background:var(--bg);font-size:13px}
+#job[hidden]{display:none}
+#job b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#job span{color:var(--sub)}
+#job>i{height:6px;margin-top:3px;border-radius:3px;background:var(--line);overflow:hidden}
+#job>i i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .4s}
 .btn{display:block;padding:11px 16px;border-radius:14px;background:var(--accent);color:var(--on);font-weight:700;text-align:center;text-decoration:none}
 .btn:hover{filter:brightness(1.06)}
 .btn[hidden]{display:none}

@@ -1,8 +1,8 @@
 /* Zoekresultaten, instellingen, meldingen, profiel. */
 import { useState } from 'preact/hooks';
 import { APPS, LOKET } from '../apps.js';
-import { Avatar, Btn, Chip, Empty, I, KindIcon, Mark, Note, Seg, Skel, extKind } from '../kit.jsx';
-import { CourseTile, Oops, Page } from '../parts.jsx';
+import { Avatar, Btn, Chip, Empty, Explain, I, KindIcon, Mark, Note, Seg, Skel, extKind } from '../kit.jsx';
+import { CourseTile, failed, Oops, Page } from '../parts.jsx';
 import { AppIcon, useCourses, useMe } from '../shell.jsx';
 import { api, go, H, savePref, toast, useData, useS } from '../store.js';
 import { dDate, matches, plural } from '../util.js';
@@ -42,6 +42,15 @@ function Check() {
     </div>{r ? <ul class="chk2">{r.map((x) => <li key={x.n} class={x.ok ? 'ok' : 'no'}>{x.ok ? <I.CircleCheck size={18} /> : <I.TriangleAlert size={18} />}<b>{x.n}</b><small>{x.ok ? 'werkt' : x.s}</small></li>)}</ul> : null}</section>
   );
 }
+const MADE = [
+  ['Cohere Transcribe 2.0 Nano', 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano', 'Apache 2.0', 'Het taalmodel dat weblectures uitschrijft'],
+  ['Earshot', 'https://github.com/rjwittams/earshot', 'Apache 2.0', 'Laat dat taalmodel in de browser werken'],
+  ['ONNX Runtime', 'https://onnxruntime.ai', 'MIT', 'Rekent op je grafische chip'],
+  ['Mediabunny', 'https://mediabunny.dev', 'MPL 2.0', 'Haalt het geluid uit een opname'],
+  ['Preact', 'https://preactjs.com', 'MIT', 'Bouwt de schermen op'],
+  ['Lucide', 'https://lucide.dev', 'ISC', 'De icoontjes'],
+  ['Manrope', 'https://github.com/googlefonts/manrope', 'OFL 1.1', 'Het lettertype'],
+];
 export function Settings() {
   const st = useS();
   return (
@@ -55,11 +64,12 @@ export function Settings() {
         <Opt t="Extensie even uitzetten" s="Je ziet dan meteen de originele Toledo. Weer aanzetten doe je met het icoon van de extensie bovenaan in Chrome."><Btn small icon={I.Power} onClick={() => (api.off ? api.off() : toast('In de extensie zet je hem hiermee uit.'))}>Uitzetten</Btn></Opt>
       </div></section>
       {api.transcript ? <section><div class="sec"><h2>Weblectures uitschrijven</h2></div><div class="opts">
-        <Opt t="Spraakherkenning" s="Staat op je eigen computer en stuurt niets door">{api.transcript.ready && api.transcript.ready() ? <Btn small kind="danger" icon={I.Trash2} onClick={() => api.transcript.drop && api.transcript.drop()}>Verwijderen</Btn> : <span class="sub">Nog niet opgehaald</span>}</Opt>
+        <Opt t="Spraakherkenning" s="Staat op je eigen computer en stuurt niets door">{api.transcript.ready && api.transcript.ready() ? <Btn small kind="danger" icon={I.Trash2} onClick={() => api.transcript.drop().then(() => toast('Verwijderd. Wat al uitgeschreven is, blijft staan.'), failed)}>Verwijderen</Btn> : <span class="sub">Nog niet opgehaald</span>}</Opt>
       </div></section> : null}
       {api.check ? <Check /> : null}
       <section><div class="sec"><h2>Over</h2></div>
         <Note><b>Dit is geen officiële app van KU Leuven of Toledo.</b> De extensie toont je eigen Toledo in een andere vorm. Je blijft aangemeld bij KU Leuven zelf, en je wachtwoord komt nooit bij de extensie.</Note>
+        <Explain title="Met welke open software is dit gemaakt?"><ul class="cred">{MADE.map(([n, u, l, s]) => <li key={n}><a href={u} target="_blank" rel="noopener">{n}</a> <small>{l}</small><br />{s}</li>)}</ul><p>De volledige licenties zitten bij de extensie, in het bestand LICENTIES.txt.</p></Explain>
         <p class="src">Versie {api.version || '0.1.0'}{api.by ? <><br /><br />{api.by}</> : null}</p>
       </section>
     </Page>

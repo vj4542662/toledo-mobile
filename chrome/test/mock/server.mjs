@@ -171,7 +171,8 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   const key = m + ' ' + host + u.pathname; state.hits[key] = (state.hits[key] || 0) + 1;
   if (m !== 'GET' && m !== 'OPTIONS' && !u.pathname.startsWith('/__')) state.log.push({ m, host, path: u.pathname + u.search, body, origin: req.headers.origin || '', xsrf: req.headers['x-blackboard-xsrf'] || '' });
   const send = (code, type, b, h = {}) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', ...h }); res.end(b); }, json = (o, c = 200) => send(c, 'application/json;charset=utf-8', JSON.stringify(o)), html = (h) => send(200, 'text/html;charset=utf-8', h), go = (to) => send(302, 'text/plain', '', { location: to });
-  const movie = () => { const r = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ''), a = r ? +r[1] : 0, b = r && r[2] ? Math.min(+r[2], FILM.length - 1) : FILM.length - 1; return send(r ? 206 : 200, 'video/mp4', FILM.subarray(a, b + 1), { 'accept-ranges': 'bytes', 'access-control-allow-origin': '*', 'content-length': b - a + 1, ...(r ? { 'content-range': `bytes ${a}-${b}/${FILM.length}` } : {}) }); };
+  const part = (b, type) => { const r = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ''), a = r ? +r[1] : 0, z = r && r[2] ? Math.min(+r[2], b.length - 1) : b.length - 1; return [r ? 206 : 200, type, b.subarray(a, z + 1), { 'accept-ranges': 'bytes', 'access-control-allow-origin': '*', 'content-length': z - a + 1, ...(r ? { 'content-range': `bytes ${a}-${z}/${b.length}` } : {}) }]; };
+  const movie = () => send(...part(FILM, 'video/mp4'));
   if (u.pathname === '/__log') return json({ log: state.log, hits: state.hits }); if (u.pathname === '/__set') { Object.assign(state, body); return json(state.out); }
   const out = (s) => state.out.includes(s), wait = state.slow ? new Promise((r) => setTimeout(r, state.slow)) : null; if (wait) await wait;
   // signing in: without a session a site sends you to KU Leuven's own page, which sends you straight back as long as you are signed in there
@@ -188,7 +189,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   if (host === 'ultra.edu.kuleuven.cloud') {
     if (u.pathname.startsWith('/learn/api/')) { if (out('ultra')) return json({ message: 'API request is not authenticated.' }, 401); if (m !== 'GET' && req.headers['x-blackboard-xsrf'] !== 'tok-123') return json({ message: 'xsrf' }, 403); const r = learn(m, u.pathname.slice(11), u.searchParams, body); return r ? json(r) : json({ status: 404, message: 'niet gevonden: ' + u.pathname }, 404); }
     if (/^\/bbcswebdav\/.+\.html$/.test(u.pathname)) return go('https://eu-files.content.blackboard.com' + u.pathname); // a page of a teacher is kept on another site
-    if (/^\/bbcswebdav\/.+\.mp4$/.test(u.pathname)) return movie();
+    if (/^\/bbcswebdav\/.+\.mp4$/.test(u.pathname)) return go('https://learn-eu-central-1-prod-fleet01-xythos.content.blackboardcdn.com/5f7c/1?X-Blackboard-Signature=x'); // files are kept somewhere else
     if (u.pathname.startsWith('/bbcswebdav/')) return send(200, 'application/pdf', PDF);
     if (u.pathname.includes('launchLink')) return go('https://kaltura-kaf.edu.kuleuven.cloud/embed/' + ((/entryid\/([0-9]_\w+)/.exec(decodeURIComponent(u.search)) || [])[1] || '0_onbekend'));
     if (u.pathname.startsWith('/ultra')) return out('ultra') ? login('https://ultra.edu.kuleuven.cloud/ultra/stream') : html(old('Blackboard'));
@@ -208,7 +209,12 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
     }) } });
   }
   if (host === 'kaltura-kaf.edu.kuleuven.cloud') return html(film(u.pathname.split('/').pop()));
-  if (host === 'cfvod.kaltura.com') return movie();
+  if (host === 'cfvod.kaltura.com') return state.nofilm ? send(403, 'text/plain', 'expired', { 'access-control-allow-origin': '*' }) : movie();
+  if (host.endsWith('.content.blackboardcdn.com')) return send(...part(FILM, 'video/mp4').map((x, i) => { if (i === 3) delete x['access-control-allow-origin']; return x; }));
+  // the speech model: huggingface.co sends you on to where the files are; state.cut drops the line after that many bytes
+  if (host === 'huggingface.co' && state.nomodel) return send(404, 'text/plain', '', { 'access-control-allow-origin': '*' });
+  if (host === 'huggingface.co') return send(302, 'text/plain', '', { location: 'https://cas-bridge.xethub.hf.co/' + u.pathname.split('/').pop(), 'access-control-allow-origin': '*' });
+  if (host === 'cas-bridge.xethub.hf.co') { const f = join(process.env.MOCK_MODEL || '/nergens', u.pathname.slice(1)); if (!existsSync(f)) return send(404, 'text/plain', '', { 'access-control-allow-origin': '*' }); const [code, type, b, h] = part(readFileSync(f), 'application/octet-stream'); if (state.cut && b.length > state.cut) { res.writeHead(code, { 'content-type': type, ...h }); return res.write(b.subarray(0, state.cut), () => setTimeout(() => res.destroy(), 100)); } return send(code, type, b, h); }
   if (host.endsWith('.content.blackboard.com')) return send(200, 'text/html;charset=utf-8', `<!DOCTYPE html><html><body style="margin:0;font-family:Arial;background:#f4f7fc"><div style="padding:26px"><h2 style="color:#2256a5">Module 1: van vraag naar zoekopdracht</h2>${Array.from({ length: 6 }, (_, i) => `<p>Onderdeel ${i + 1}: een stuk tekst dat de docent zelf als webpagina maakte.</p>`).join('')}<p><a href="https://bib.kuleuven.be/" target="_blank">Naar de bibliotheek</a></p></div><script>try{window.__top=parent.document.title}catch(e){window.__top=''}const tell=()=>parent.postMessage({type:'bb-auto-resize',height:document.documentElement.scrollHeight,peek:window.__top},'*');new ResizeObserver(tell).observe(document.body);tell()</script></body></html>`, { 'access-control-allow-origin': req.headers.origin || '*', 'access-control-allow-credentials': 'true' });
   return html(`<h1>${host}</h1>`);
 });

@@ -1,13 +1,13 @@
 /* Tab Inhoud: an outline on the left, reading on the right. Plus every file and every weblecture of the course in one list. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Cover } from '../cover.jsx';
-import { Avatar, Btn, Chip, Empty, Find, I, IconBtn, KindIcon, Note, Seg, Skel, Tag, extKind } from '../kit.jsx';
-import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, dueWhat, filmOf, isFilm, isPic, isSound, itemMeta, kindOf, mailto, partHref, posOf, save, secOf } from '../parts.jsx';
+import { Avatar, Btn, Chip, Empty, Find, I, IconBtn, KindIcon, Mark, Note, Seg, Skel, Tag, extKind } from '../kit.jsx';
+import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, dueWhat, filmOf, isFilm, isPic, isSound, itemMeta, jump, kindOf, mailto, partHref, posOf, save, secOf } from '../parts.jsx';
 import { useAgenda, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, toast, useData, useS } from '../store.js';
-import { DAY, agoIn, cap, cvars, cx, dDate, dur, durWords, filmName, fsize, hm, left, matches, now, plural, recorded, relDay, say } from '../util.js';
+import { DAY, agoIn, around, cap, cvars, cx, dDate, dur, durWords, filmName, fold, fsize, hm, left, matches, now, plural, recorded, relDay, say } from '../util.js';
 import { EXTRA } from './extra.jsx';
-import { Player } from './player.jsx';
+import { moment, paragraphs, Player } from './player.jsx';
 
 export const useContents = (pk) => useData('cont:' + pk, () => api.contents(pk), 3 * 6e4);
 const walk = (l, f, up = []) => { for (const x of l || []) { f(x, up); if (x.kids) walk(x.kids, f, [...up, x]); } };
@@ -175,11 +175,11 @@ function Task({ c, x }) {
     </>
   );
 }
-function Body({ c, x }) {
+function Body({ c, x, widen }) {
   if (x.lazy) return <Later c={c} x={x} />;
   if (x.kind === 'doc') return <Doc c={c} x={x} />;
-  if (x.kind === 'video') return <Player c={c} x={x} />;
-  if (x.kind === 'file') return isFilm(x.file) || isSound(x.file) ? <Player c={c} x={{ ...x, video: filmOf(x.file, x.title) }} /> : <FileView x={x} />;
+  if (x.kind === 'video') return <Player c={c} x={x} widen={widen} />;
+  if (x.kind === 'file') return isFilm(x.file) || isSound(x.file) ? <Player c={c} x={{ ...x, video: filmOf(x.file, x.title) }} widen={widen} /> : <FileView x={x} />;
   if (x.kind === 'quiz' || x.kind === 'task') return <Task c={c} x={x} />;
   const sub = x.sub ? <p class="txt" style={{ marginBottom: 14 }}>{x.sub}</p> : null;
   if (!isLeaf(x)) return x.kids && x.kids.length ? <>{sub}<div class="rows">{x.kids.map((k) => <ItemRow x={k} pk={c.pk} key={k.id} />)}</div></> : <>{sub}<Empty icon={I.FolderOpen} title="Deze map is leeg" /></>;
@@ -189,7 +189,7 @@ function Body({ c, x }) {
   return <>{sub}<div class="go"><Btn kind="pri" icon={I.ExternalLink} href={api.original(c.pk)} newTab>Openen in de originele Toledo</Btn></div></>;
 }
 
-function Reader({ c, list, id, focus, setFocus }) {
+function Reader({ c, list, id, focus, setFocus, widen }) {
   const all = useMemo(() => flatten(list), [list]);
   const o = EXTRA[id] ? null : locate(all, id), open = o && isLeaf(o.x) ? o.x.id : '';
   useEffect(() => { if (open) savePref('at:' + c.pk, { id: open, t: now() }); }, [open]); // to go on from here the next time
@@ -209,7 +209,7 @@ function Reader({ c, list, id, focus, setFocus }) {
       <div class="rd-tt"><h2 class="rd-t">{nameOf(x)}</h2>
         {isLeaf(x) && x.mark && !x.part ? <button type="button" class={cx('done-b', x.state === 'done' && 'on')} onClick={() => setDone(c.pk, x, x.state !== 'done')} title={x.state === 'done' ? 'Klik om dit weer open te zetten' : 'Zet er een vinkje bij, ook op Toledo zelf'}><I.CircleCheck size={17} />{x.state === 'done' ? 'Afgewerkt' : 'Afgewerkt?'}</button> : null}
       </div>
-      <Body c={c} x={x} />
+      <Body c={c} x={x} widen={widen} />
       {isLeaf(x) ? <div class="pn">{prev ? <a href={H(`/vak/${c.pk}/inhoud/${prev.id}`)}><I.ArrowLeft size={17} /><span><small>Vorige</small><b>{nameOf(prev, true)}</b></span></a> : <i />}{next ? <a class="n" href={H(`/vak/${c.pk}/inhoud/${next.id}`)}><span><small>Volgende</small><b>{nameOf(next, true)}</b></span><I.ArrowRight size={17} /></a> : <i />}</div> : null}
     </div>
   );
@@ -266,14 +266,24 @@ export const lectures = (list) => flatten(list).flatMap(({ x, up }) => {
 function Videos({ c, list }) {
   const all = useMemo(() => lectures(list).sort((a, b) => b.d - a.d), [list]), lazy = flatten(list).filter((o) => o.x.lazy).length;
   const { data: have } = useData(api.transcript && api.transcripts ? '~trs' : null, () => api.transcripts(), 3e4);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(''), [wide, setWide] = useState('');
+  const mine = useMemo(() => all.filter((x) => (have || []).includes(x.v.id)), [all, have]), deep = mine.length > 0 && q.trim().length > 2;
+  const { data: texts } = useData(deep ? `~said:${c.pk}:${mine.length}` : null, () => api.said(mine.map((x) => x.v.id)), 6e4);
+  const said = useMemo(() => (deep && texts ? mine.map((x) => ({ x, l: paragraphs(texts[x.v.id]).filter((p) => fold(p.text).includes(fold(q.trim()))).map((p) => ({ text: p.text, a: moment(p, texts[x.v.id], q) })) })).filter((h) => h.l.length) : []), [q, texts, mine]);
   if (!all.length) return lazy ? <div class="tabp"><Reading n={lazy} /><Skel n={3} h={150} /></div> : <Empty icon={I.Video} title={say(c, 'Nog geen weblectures in dit vak')}>Zodra een opname in het vak staat, vind je ze hier terug.</Empty>;
+  const show = all.filter((x) => matches(x.t + ' ' + x.p, q)), to = (x, t) => { jump.id = x.v.id; jump.t = t; go(`/vak/${c.pk}/inhoud/${x.id}`); };
   return (
     <div class="scroll tabp">
-      <div class="bar">{all.length > 8 ? <div style={{ width: 280 }}><Find value={q} onInput={setQ} placeholder="Zoek een weblecture" /></div> : null}<Reading n={lazy} /></div>
-      <Note icon={I.Download}>{api.transcript ? 'Je kan elke weblecture downloaden en laten uitschrijven. Uitschrijven gebeurt op je eigen computer, niemand anders krijgt de opname.' : 'Open een weblecture om ze te bekijken of te downloaden.'}</Note>
+      {all.length > 8 || mine.length || lazy ? <div class="bar">{all.length > 8 || mine.length ? <div style={{ width: mine.length ? 380 : 280 }}><Find value={q} onInput={setQ} placeholder={mine.length ? 'Zoek een weblecture of iets dat gezegd is' : 'Zoek een weblecture'} /></div> : null}<Reading n={lazy} /></div> : null}
+      {q.trim() ? null : <Note icon={I.Download}>{api.transcript ? 'Je kan elke weblecture downloaden en laten uitschrijven. Uitschrijven gebeurt op je eigen computer, niemand anders krijgt de opname.' : 'Open een weblecture om ze te bekijken of te downloaden.'}</Note>}
+      {q.trim() && !show.length && !said.length ? <Empty icon={I.Search} title="Niets gevonden">{mine.length ? 'We zochten in de titels en in de lessen die uitgeschreven zijn.' : 'Laat een weblecture uitschrijven, dan kan je hier ook zoeken in wat er gezegd is.'}</Empty> : null}
+      {said.length ? <div class="said"><h3>Gezegd in de les</h3>{said.map(({ x, l }) => (
+        <div key={x.id} class="said-l"><b>{filmName(x.t)}</b><small>{plural(l.length, 'keer', 'keer')}</small>
+          {(wide === x.id ? l : l.slice(0, 3)).map((p) => <button type="button" class="tl" key={p.a} onClick={() => to(x, p.a)}><small>{dur(p.a)}</small><span><Mark text={around(p.text, q.trim())} q={q} whole /></span></button>)}
+          {l.length > 3 && wide !== x.id ? <button type="button" class="lk" onClick={() => setWide(x.id)}>Alle {l.length} tonen</button> : null}
+        </div>))}</div> : null}
       <div class="vids">
-        {all.filter((x) => matches(x.t + ' ' + x.p, q)).map((x) => (
+        {show.map((x) => (
           <a class="vid" href={H(`/vak/${c.pk}/inhoud/${x.id}`)} key={x.id} style={cvars(c.color)}>
             <span class="vid-p"><Cover code={x.id + x.t} color={c.color} src={x.v.yt ? `https://i.ytimg.com/vi/${x.v.yt}/mqdefault.jpg` : ''} /><i class="pl"><I.Play size={20} /></i>{secOf(x.v) ? <em>{durWords(secOf(x.v))}</em> : null}</span>
             <span class="vid-t"><b>{filmName(x.t)}</b><small>{[x.rec ? x.rec.room : '', x.p, x.d && !x.rec ? dDate(x.d) : ''].filter(Boolean).join(' · ')}</small>{(have || []).includes(x.v.id) ? <Tag tone="green" icon={I.Captions}>Transcript klaar</Tag> : x.done ? <Tag icon={I.Check}>Afgewerkt</Tag> : null}</span>
@@ -289,8 +299,9 @@ export function Content({ c, pk, id }) {
   const st = useS();
   const [q, setQ] = useState('');
   const view = id === 'bestanden' ? 'bestanden' : id === 'weblectures' ? 'weblectures' : 'inhoud';
-  const focus = !!st.focus;
   const cur = view === 'inhoud' ? id : '';
+  const [beside, setBeside] = useState(''); // the weblecture that has the room of the outline, for the text next to it
+  const focus = !!st.focus || (!!cur && beside === cur);
   if (loading && !EXTRA[id]) return <div class="tabp"><Skel n={8} h={46} /></div>;
   if (err && !EXTRA[id]) return <Oops title="De inhoud laadt niet" err={err} reload={reload} />;
   const list = data || [], nv = lectures(list).length;
@@ -304,7 +315,7 @@ export function Content({ c, pk, id }) {
         <div class="scroll ol">{!q ? <a class={cx('tr', 'top', !cur && 'on')} style={{ '--d': 0 }} href={H(`/vak/${pk}/inhoud`)}><span class="ki" style={{ '--k': 'var(--accent)', width: 26, height: 26 }}><I.House size={14} /></span><span class="m"><b>Overzicht</b></span></a> : null}<Tree pk={pk} list={list} id={String(cur || '').split('~')[0]} q={q} /></div>
       </>
     )}>
-      <div class="scroll rd-s" key={cur || 'top'}><Reader c={c} list={list} id={cur} focus={focus} setFocus={(v) => savePref('focus', v)} /></div>
+      <div class="scroll rd-s" key={cur || 'top'}><Reader c={c} list={list} id={cur} focus={focus} setFocus={(v) => { setBeside(''); if (v !== !!st.focus) savePref('focus', v); }} widen={() => setBeside(cur)} /></div>
     </Split>
   );
 }

@@ -134,8 +134,9 @@ export const KindIcon = ({ kind, size = 34 }) => { const [Ic, c] = KIND[kind] ||
 export const extKind = (ext) => ({ pdf: 'pdf', ppt: 'slides', pptx: 'slides', key: 'slides', xls: 'sheet', xlsx: 'sheet', csv: 'sheet', doc: 'word', docx: 'word', txt: 'doc', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', svg: 'image', webp: 'image', mp4: 'video', mov: 'video', webm: 'video', m4v: 'video', mp3: 'audio', wav: 'audio', m4a: 'audio', zip: 'zip', rar: 'zip', '7z': 'zip' }[String(ext || '').toLowerCase()] || 'file');
 
 /** text with the searched words marked */
-export function Mark({ text, q }) {
-  const w = String(q || '').trim().split(/\s+/).filter((x) => x.length > 1);
+/** the words you searched for in a colour; `whole` = only the exact phrase */
+export function Mark({ text, q, whole }) {
+  const s = String(q || '').trim(), w = (whole ? [s] : s.split(/\s+/)).filter((x) => x.length > 1);
   if (!w.length) return <>{text}</>;
   const re = new RegExp(`(${w.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'ig');
   return <>{String(text).split(re).map((p, i) => (i % 2 ? <mark>{p}</mark> : <Fragment>{p}</Fragment>))}</>;

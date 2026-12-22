@@ -5,9 +5,10 @@ import * as U from '../data/ultra.js';
 import * as X from '../data/services.js';
 import { ask, DOOR, KALTURA, LOKET, NetError, PORTAL, ULTRA, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
-import { S } from '../ui/store.js';
+import { go, S, toast } from '../ui/store.js';
 import { flushDisk, forget, pref } from './disk.js';
 import { original, toPath, toUrl } from './routes.js';
+import { bytes, needs } from '../transcribe/files.js';
 import { fresh, HERE, signIn, within } from './session.js';
 
 const say = async (m) => { let r; try { r = await chrome.runtime.sendMessage(m); } catch (e) { throw new NetError('extensie', { nl: 'De extensie is net bijgewerkt. Herlaad deze pagina.' }); } if (r && r.err) throw new NetError(r.err, { nl: r.nl }); return r; };
@@ -48,22 +49,27 @@ async function videoFiles(v) {
 
 /* ---- what was written out, kept in the browser */
 const T = chrome.storage.local, tk = (v) => 't:' + v.id, stale = (t) => (t && t.state === 'busy' && Date.now() - (t.ts || 0) > 9e4 ? { ...t, state: 'part' } : t);
+let chip = { gpu: true, f16: true }, looked = null; // what the graphics chip of this computer can do: it decides which files are needed and how fast it goes
+const look = () => (looked = looked || (navigator.gpu ? navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null) : Promise.resolve(null)).then((a) => { chip = { gpu: !!a, f16: !!a && a.features.has('shader-f16') }; }));
 const transcript = {
-  modelSize: __MODEL_SIZE__,
+  modelSize: () => bytes(needs(chip.gpu, chip.f16)),
   ready: () => !!pref.get('model'),
   watch(v, f) {
     let on = true, last; const k = tk(v), put = (t) => { last = t; if (on) f(stale(t) || { state: 'none' }); };
-    T.get(k).then((o) => put(o[k]));
+    look().then(() => T.get(k)).then((o) => put(o[k]));
     const ch = (c, a) => { if (a === 'local' && c[k]) put(c[k].newValue); }; chrome.storage.onChanged.addListener(ch);
     const i = setInterval(() => { if (last && last.state === 'busy') put(last); }, 3e4); // says so when the work stopped without a word
     return () => { on = false; clearInterval(i); chrome.storage.onChanged.removeListener(ch); };
   },
-  async start(v, name) { const l = await videoFiles(v), s = l[l.length - 1]; if (!s) throw new NetError('geen bestand', { nl: 'Van deze video krijgt de extensie geen geluid.' }); return say({ op: 'trStart', v: { id: v.id, url: s.url, sec: v.sec || 0 }, name }); },
+  async start(v, name) { const l = await videoFiles(v), s = l[l.length - 1]; if (!s) throw new NetError('geen bestand', { nl: 'Van deze video krijgt de extensie geen geluid.' }); return say({ op: 'trStart', v: { id: v.id, url: s.url, sec: v.sec || 0 }, name, path: S.path }); },
   stop: (v) => say({ op: 'trStop', id: v.id }),
   clear: (v) => T.remove(tk(v)),
   drop: () => say({ op: 'trDrop' }).then(() => pref.set('model', null)),
 };
 const transcripts = async () => { const keys = T.getKeys ? (await T.getKeys()).filter((k) => k.startsWith('t:')) : Object.keys(await T.get(null)).filter((k) => k.startsWith('t:')), o = await T.get(keys); return keys.filter((k) => o[k] && o[k].state === 'done').map((k) => k.slice(2)); };
+const said = async (ids) => { const o = await T.get(ids.map((i) => 't:' + i)); return Object.fromEntries(ids.map((i) => [i, (o['t:' + i] || {}).lines || []])); };
+// says so when a lecture is ready while you are doing something else
+chrome.storage.onChanged.addListener((c, a) => { if (a !== 'local' || document.hidden) return; for (const k in c) { const was = c[k].oldValue, t = c[k].newValue; if (k.startsWith('t:') && was && t && was.state === 'busy' && t.state === 'done') { if (t.path === S.path) toast('De les is uitgeschreven'); else toast(`Uitgeschreven: ${t.name}`, { t: 'Openen', run: () => go(t.path) }); } } });
 
 /* ---- back to the original */
 export function leave(p = S.path) {
@@ -79,10 +85,10 @@ const TRY = [
 const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, ms: Date.now() - t, s: e.auth ? 'niet aangemeld' : e.status ? 'fout ' + e.status : String(e.message || e).slice(0, 60) }; } }));
 
 export const api = {
-  ...live, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', ...(__TRANSCRIBE__ ? { transcript, transcripts } : {}),
+  ...live, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: (v, q, name) => say({ op: 'save', url: q.url, name: name + '.mp4' }),
-  speed: () => pref.get('speed') || 30,
+  speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),
   original: (pk) => live.originalOf(pk),
   off: () => say({ op: 'power', on: false }),
   async logout() { const to = live.logoutUrl(); await forget(); location.assign(to); },

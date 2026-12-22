@@ -11,9 +11,9 @@ const st = {}, subs = {}, tm = {};
 const tell = (k) => (subs[k] || []).forEach((f) => f({ ...st[k] }));
 let have = false;
 export const demoTranscript = {
-  modelSize: 355e6, ready: () => have, drop: () => { have = false; },
+  modelSize: () => 286129246, ready: () => have, drop: async () => { have = false; },
   watch(v, f) { (subs[v.id] = subs[v.id] || []).push(f); f(st[v.id] ? { ...st[v.id] } : { state: 'none' }); return () => { subs[v.id] = subs[v.id].filter((x) => x !== f); }; },
-  start(v) {
+  async start(v) {
     clearInterval(tm[v.id]); let i = 0; const first = !have; have = true;
     st[v.id] = { state: 'busy', p: 0, phase: first ? 'Spraakherkenning ophalen' : 'Aan het uitschrijven', lines: [], left: 0, ts: now() }; tell(v.id);
     setTimeout(() => {
