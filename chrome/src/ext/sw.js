@@ -1,5 +1,6 @@
 /* The service worker. It asks other sites on behalf of our pages, switches the extension on and off, saves files,
-   and passes work to the page that writes out weblectures. It never starts anything on its own. */
+   and passes work to the page that writes out weblectures. Apart from opening Toledo right after it is installed, it never
+   starts anything on its own. */
 import { allowed, BIZZ, direct, DOOR, KALTURA, LOKET, MEDIA, PORTAL, SEARCH, ULTRA } from '../net.js';
 import { transcribe } from '../transcribe/desk.js';
 
@@ -22,7 +23,7 @@ const settle = () => (turn = turn.then(async () => {
   await chrome.action.setTitle({ title: on ? 'Toledo Desktop staat aan' : 'Toledo Desktop staat uit' });
   return on;
 }).catch((e) => { console.warn('aan/uit', e); }));
-chrome.runtime.onInstalled.addListener(settle);
+chrome.runtime.onInstalled.addListener(async ({ reason }) => { await settle(); if (reason === 'install') chrome.tabs.create({ url: PORTAL + '/portal/' }); });
 chrome.runtime.onStartup.addListener(settle);
 
 async function power({ on }, sender) {

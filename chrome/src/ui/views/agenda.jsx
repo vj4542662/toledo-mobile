@@ -69,7 +69,7 @@ function Grid({ days, items, onOpen, onNew, one }) {
               {lanes(timed.filter((x) => x.start < addDays(d, 1) && x.end > d)).map(({ x, col, n }) => {
                 const hgt = Math.max(24, y(x.end, d) - y(x.start, d) - 3);
                 return (
-                  <button type="button" key={x.id} class={cx('ev', x.kind, x.end < t && 'past', hgt < 40 ? 'flat' : hgt < 86 && 'mid')} onClick={(e) => onOpen(x, e)} style={{ ...cvars(colorOf(x)), top: y(x.start, d) + 1, height: hgt, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}>
+                  <button type="button" key={x.id} class={cx('ev', x.kind, x.end < t && 'past', hgt < 40 ? 'flat' : hgt < 86 && 'mid', hgt < 64 && 'two')} title={[x.title, hours(x), x.room ? [x.room.code, x.room.name].filter(Boolean).join(', ') : x.place].filter(Boolean).join('\n')} onClick={(e) => onOpen(x, e)} style={{ ...cvars(colorOf(x)), top: y(x.start, d) + 1, height: hgt, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}>
                     <b><Name x={x} one={one} /></b><span>{n > 1 && days.length > 1 ? hm(x.start) : hours(x)}</span>{x.room || x.place ? <span class="r">{x.room ? x.room.name || x.room.code : x.place}</span> : null}
                   </button>
                 );

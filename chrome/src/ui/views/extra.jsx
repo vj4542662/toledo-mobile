@@ -9,17 +9,17 @@ import { cap, dLong, hm, matches, now, plural, say } from '../util.js';
 const When = ({ r, empty, icon, title, children }) => (r.loading ? <Skel n={5} h={56} /> : r.err ? <Oops title={title} err={r.err} reload={r.reload} /> : !(r.data || []).length ? <Empty icon={icon} title={empty[0]}>{empty[1]}</Empty> : children(r.data));
 
 const Person = ({ p, c }) => {
-  const body = <><Avatar name={p.name} size={38} me={p.me} color={p.me ? 0 : p.staff ? c.color : 13} /><span class="m"><b>{p.name}{p.me ? ' (jij)' : ''}</b><small>{p.role || 'Student'}</small></span>{p.email ? <I.Mail size={17} /> : null}</>;
+  const body = <><Avatar name={p.name} size={38} me={p.me} color={p.me ? 0 : p.staff ? c.color : 13} /><span class="m"><b>{p.name}{p.me ? ' (jij)' : ''}</b><small>{say(c, p.role || (c.kind === 'community' ? 'Lid' : 'Student'))}</small></span>{p.email ? <I.Mail size={17} /> : null}</>;
   return p.email ? <a class="pp" href={mailto([p], p.staff ? c.title : '')} target="_blank" rel="noopener" title={'Mail ' + p.name}>{body}</a> : <div class="pp">{body}</div>;
 };
 function People({ c }) {
   const r = useData('ppl:' + c.pk, () => api.people(c.pk), 6e5), [q, setQ] = useState(''), [k, setK] = useState('');
   return (
     <When r={r} title="De deelnemers laden niet" icon={I.Users} empty={['Geen deelnemers te zien', say(c, 'De docent toont niet wie er in dit vak zit.')]}>{(l) => {
-      const st = l.filter((p) => p.staff), stu = l.filter((p) => !p.staff), show = (x) => x.filter((p) => matches(p.name, q));
+      const st = l.filter((p) => p.staff), stu = l.filter((p) => !p.staff), them = c.kind === 'community' ? 'Leden' : 'Studenten', show = (x) => x.filter((p) => matches(p.name, q));
       return <>
-        <div class="bar"><div style={{ width: 280 }}><Find value={q} onInput={setQ} placeholder="Zoek een naam" /></div>{st.length && stu.length ? <div class="chips"><Chip on={!k} onClick={() => setK('')}>Iedereen</Chip><Chip on={k === 'l'} onClick={() => setK('l')} n={st.length}>{say(c, 'Lesgevers')}</Chip><Chip on={k === 's'} onClick={() => setK('s')} n={stu.length}>Studenten</Chip></div> : null}</div>
-        {[[say(c, 'Lesgevers'), 'l', st], ['Studenten', 's', stu]].filter(([, id, x]) => (!k || k === id) && show(x).length).map(([t, id, x]) => <section key={id}><div class="sec"><h2>{t}</h2></div><div class="ppl">{show(x).map((p) => <Person p={p} c={c} key={p.id || p.name} />)}</div></section>)}
+        <div class="bar"><div style={{ width: 280 }}><Find value={q} onInput={setQ} placeholder="Zoek een naam" /></div>{st.length && stu.length ? <div class="chips"><Chip on={!k} onClick={() => setK('')}>Iedereen</Chip><Chip on={k === 'l'} onClick={() => setK('l')} n={st.length}>{say(c, 'Lesgevers')}</Chip><Chip on={k === 's'} onClick={() => setK('s')} n={stu.length}>{them}</Chip></div> : null}</div>
+        {[[say(c, 'Lesgevers'), 'l', st], [them, 's', stu]].filter(([, id, x]) => (!k || k === id) && show(x).length).map(([t, id, x]) => <section key={id}><div class="sec"><h2>{t}</h2></div><div class="ppl">{show(x).map((p) => <Person p={p} c={c} key={p.id || p.name} />)}</div></section>)}
         {show(l).length ? null : <p class="sub">{say(c, 'Niemand met die naam in dit vak.')}</p>}
       </>;
     }}</When>

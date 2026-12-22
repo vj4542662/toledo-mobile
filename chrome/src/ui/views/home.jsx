@@ -30,7 +30,8 @@ export function Notices({ limit = 3 }) {
   const { gone } = useS();
   // what Toledo itself has to say, such as planned maintenance, comes first
   const own = (info || []).map((x) => ({ id: 'info-' + x.id, tone: 'calm', icon: I.Info, title: x.title || 'Bericht van Toledo', text: plain(x.text).slice(0, 280), act: x.url ? { t: 'Meer lezen', url: x.url } : null }));
-  const list = [...own, ...notices({ isp, exams: exams || [] })].filter((n) => !(gone || []).includes(n.id));
+  const hello = { id: 'welkom', tone: 'calm', icon: I.BookOpen, title: 'Dit is Toledo Desktop', text: 'Wil je even de gewone Toledo terug? Klik dan rechtsboven in Chrome op het icoon van de extensie. Zie je het niet? Klik op het puzzelstukje en daarna op de speld naast Toledo Desktop.' };
+  const list = [...own, ...notices({ isp, exams: exams || [] }), ...(api.demo ? [] : [hello])].filter((n) => !(gone || []).includes(n.id));
   if (!list.length) return null;
   return (
     <div class="nots">
@@ -85,10 +86,9 @@ export function Home() {
   const items = agenda || [], lacks = useKept('~lacks') || [], lack = (k) => lacks.find((x) => x.what === k && !x.ts), miss = lack('les'), noDue = lack('deadline');
   const day = sod(t);
   // the second column is the next day with something in it, not an empty weekend
-  let d2 = addDays(day, 1);
-  for (let i = 0; i < 5 && !items.some((x) => x.kind !== 'deadline' && x.start < addDays(d2, 1) && x.end > d2); i++) d2 = addDays(d2, 1);
-  if (!items.some((x) => x.kind !== 'deadline' && x.start < addDays(d2, 1) && x.end > d2)) d2 = addDays(day, 1);
-  const due = items.filter((x) => x.kind === 'deadline' && x.end > t).slice(0, 5);
+  const nx = items.find((x) => x.kind !== 'deadline' && x.start >= addDays(day, 1)), d2 = nx ? sod(nx.start) : addDays(day, 1), far = dayDiff(d2, t);
+  // what is due in the next two months; something much later only shows when nothing is closer
+  const open = items.filter((x) => x.kind === 'deadline' && x.end > t), near = open.filter((x) => dayDiff(x.end, t) <= 60), due = (near.length ? near : open.slice(0, 1)).slice(0, 5);
   const name = (x) => ({ ...x, course: ((courses || []).find((c) => c.pk === x.pk) || {}).title });
   const news = (ups || []).filter(isNew), show = [...news, ...(ups || []).filter((u) => !isNew(u))].slice(0, 6);
   const per = {}; news.forEach((u) => { if (u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
@@ -96,22 +96,22 @@ export function Home() {
     <Page title={cap(dLong(t))} sub={agenda && !miss ? daySentence(items, t) : ' '} id="home" class="home">
       <Notices />
       <div class="home-g">
-        <Sec title="Je dagen" more="Hele agenda" href={H('/agenda')} class="home-d">
-          {l1 ? <Skel n={4} h={74} /> : e1 ? <Oops title="Je agenda laadt niet" err={e1} reload={r1} /> : <><Lacks reload={r1} what={['les', 'examen']} /><div class="days"><DayCol day={day} items={items} t={t} label="Vandaag" miss={miss} /><DayCol day={d2} items={items} t={t} label={dayDiff(d2, t) === 1 ? 'Morgen' : cap(dLong(d2).split(' ')[0])} miss={miss} /></div></>}
-        </Sec>
-        <div class="home-r">
-          <Sec title="Nieuw voor jou" more={news.length > 1 ? 'Alles gelezen' : ''} onMore={() => readAll(ups)}>
-            {l3 ? <Skel n={5} /> : e3 ? <Oops title="Je updates laden niet" err={e3} reload={r3} /> : show.length ? <div class="rows tight">{show.map((u) => <UpdateRow u={u} key={u.id} />)}</div> : <Empty icon={I.CheckCheck} title="Je bent helemaal bij" />}
+        <div class="home-c">
+          <Sec title="Je dagen" more="Hele agenda" href={H('/agenda')} class="o1">
+            {l1 ? <Skel n={4} h={74} /> : e1 ? <Oops title="Je agenda laadt niet" err={e1} reload={r1} /> : <><Lacks reload={r1} what={['les', 'examen']} /><div class="days"><DayCol day={day} items={items} t={t} label="Vandaag" miss={miss} /><DayCol day={d2} items={items} t={t} label={far === 1 ? 'Morgen' : far < 7 ? cap(dLong(d2).split(' ')[0]) : 'Eerstvolgende'} miss={miss} /></div></>}
+          </Sec>
+          <Sec title="Je vakken" more="Alle vakken" href={H('/vakken')} class="o3">
+            {l2 ? <Skel n={2} h={150} /> : <div class="cts">{sideCourses(courses).slice(0, 6).map((c) => <CourseTile c={c} n={per[c.pk]} key={c.pk} />)}</div>}
           </Sec>
         </div>
-      </div>
-      <div class="home-g low">
-        <Sec title="Je vakken" more="Alle vakken" href={H('/vakken')}>
-          {l2 ? <Skel n={2} h={150} /> : <div class="cts">{sideCourses(courses).slice(0, 6).map((c) => <CourseTile c={c} n={per[c.pk]} key={c.pk} />)}</div>}
-        </Sec>
-        <Sec title="Af te werken" more="Alle deadlines" href={H('/agenda/lijst')}>
-          {l1 ? <Skel n={4} /> : due.length ? <><Lacks reload={r1} what={['deadline']} /><div class="rows tight">{due.map((d) => <DueRow d={name(d)} key={d.id} />)}</div></> : e1 || noDue ? <Oops title="Je deadlines laden niet" err={e1 || noDue.err} reload={r1} /> : <Empty icon={I.CircleCheck} title="Geen open deadlines" />}
-        </Sec>
+        <div class="home-c">
+          <Sec title="Nieuw voor jou" class="o2" more={news.length > 1 ? 'Alles gelezen' : ''} onMore={() => readAll(ups)}>
+            {l3 ? <Skel n={5} /> : e3 ? <Oops title="Je updates laden niet" err={e3} reload={r3} /> : show.length ? <div class="rows tight">{show.map((u) => <UpdateRow u={u} key={u.id} />)}</div> : <Empty icon={I.CheckCheck} title="Je bent helemaal bij" />}
+          </Sec>
+          <Sec title="Af te werken" more="Alle deadlines" href={H('/agenda/lijst')} class="o4">
+            {l1 ? <Skel n={4} /> : due.length ? <><Lacks reload={r1} what={['deadline']} /><div class="rows tight">{due.map((d) => <DueRow d={name(d)} key={d.id} />)}</div></> : e1 || noDue ? <Oops title="Je deadlines laden niet" err={e1 || noDue.err} reload={r1} /> : <Empty icon={I.CircleCheck} title="Geen open deadlines" />}
+          </Sec>
+        </div>
       </div>
     </Page>
   );
