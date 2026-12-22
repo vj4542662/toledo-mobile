@@ -1,10 +1,10 @@
 /* Start page: what must not be missed, today and tomorrow, what is new, what is due, and your courses. */
-import { CourseTile, DueRow, Oops, Page, Room, Sec, UpdateRow, isNew, readAll, useTick } from '../parts.jsx';
+import { CourseTile, DueRow, Lacks, Oops, Page, Room, Sec, UpdateRow, isNew, readAll, useTick } from '../parts.jsx';
 import { Btn, Empty, I, IconBtn, Skel } from '../kit.jsx';
 import { notices } from '../notices.js';
 import { sideCourses, useAgenda, useCourses, useExams, useIsp, useUpdates } from '../shell.jsx';
 import { plain } from '../clean.js';
-import { api, H, savePref, useData, useS } from '../store.js';
+import { api, H, savePref, useData, useKept, useS } from '../store.js';
 import { addDays, cap, cvars, cx, dLong, dayDiff, durWords, hm, now, plural, sod } from '../util.js';
 
 /** one or two sentences about the day, the way you would say it */
@@ -54,7 +54,7 @@ function DayItem({ x, t }) {
     </div>
   );
 }
-function DayCol({ day, items, t, label }) {
+function DayCol({ day, items, t, label, miss }) {
   const list = items.filter((x) => x.kind !== 'deadline' && x.start < addDays(day, 1) && x.end > day);
   const out = [];
   list.forEach((x, i) => {
@@ -65,7 +65,7 @@ function DayCol({ day, items, t, label }) {
   return (
     <div class="day">
       <a class="day-h" href={H('/agenda/dag')}><b>{label}</b><span>{dLong(day)}</span></a>
-      {out.length ? out : <div class="day-0"><I.Sun size={20} />{dayDiff(day, t) === 0 ? 'Niets gepland vandaag' : 'Niets gepland'}</div>}
+      {out.length ? out : <div class="day-0">{miss ? <I.TriangleAlert size={19} /> : <I.Sun size={20} />}{miss ? 'Je lessen staan er nog niet bij' : dayDiff(day, t) === 0 ? 'Niets gepland vandaag' : 'Niets gepland'}</div>}
     </div>
   );
 }
@@ -76,7 +76,7 @@ export function Home() {
   const { data: agenda, loading: l1, err: e1, reload: r1 } = useAgenda();
   const { data: courses, loading: l2 } = useCourses();
   const { data: ups, loading: l3, err: e3, reload: r3 } = useUpdates();
-  const items = agenda || [];
+  const items = agenda || [], lacks = useKept('~lacks') || [], lack = (k) => lacks.find((x) => x.what === k && !x.ts), miss = lack('les'), noDue = lack('deadline');
   const day = sod(t);
   // the second column is the next day with something in it, not an empty weekend
   let d2 = addDays(day, 1);
@@ -87,11 +87,11 @@ export function Home() {
   const news = (ups || []).filter(isNew), show = [...news, ...(ups || []).filter((u) => !isNew(u))].slice(0, 6);
   const per = {}; news.forEach((u) => { if (u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
   return (
-    <Page title={cap(dLong(t))} sub={agenda ? daySentence(items, t) : ' '} id="home" class="home">
+    <Page title={cap(dLong(t))} sub={agenda && !miss ? daySentence(items, t) : ' '} id="home" class="home">
       <Notices />
       <div class="home-g">
         <Sec title="Je dagen" more="Hele agenda" href={H('/agenda')} class="home-d">
-          {l1 ? <Skel n={4} h={74} /> : e1 ? <Oops title="Je agenda laadt niet" err={e1} reload={r1} /> : <div class="days"><DayCol day={day} items={items} t={t} label="Vandaag" /><DayCol day={d2} items={items} t={t} label={dayDiff(d2, t) === 1 ? 'Morgen' : cap(dLong(d2).split(' ')[0])} /></div>}
+          {l1 ? <Skel n={4} h={74} /> : e1 ? <Oops title="Je agenda laadt niet" err={e1} reload={r1} /> : <><Lacks reload={r1} what={['les', 'examen']} /><div class="days"><DayCol day={day} items={items} t={t} label="Vandaag" miss={miss} /><DayCol day={d2} items={items} t={t} label={dayDiff(d2, t) === 1 ? 'Morgen' : cap(dLong(d2).split(' ')[0])} miss={miss} /></div></>}
         </Sec>
         <div class="home-r">
           <Sec title="Nieuw voor jou" more={news.length > 1 ? 'Alles gelezen' : ''} onMore={() => readAll(ups)}>
@@ -104,7 +104,7 @@ export function Home() {
           {l2 ? <Skel n={2} h={150} /> : <div class="cts">{sideCourses(courses).slice(0, 6).map((c) => <CourseTile c={c} n={per[c.pk]} key={c.pk} />)}</div>}
         </Sec>
         <Sec title="Af te werken" more="Alle deadlines" href={H('/agenda/lijst')}>
-          {l1 ? <Skel n={4} /> : due.length ? <div class="rows tight">{due.map((d) => <DueRow d={name(d)} key={d.id} />)}</div> : <Empty icon={I.CircleCheck} title="Geen open deadlines" />}
+          {l1 ? <Skel n={4} /> : due.length ? <><Lacks reload={r1} what={['deadline']} /><div class="rows tight">{due.map((d) => <DueRow d={name(d)} key={d.id} />)}</div></> : e1 || noDue ? <Oops title="Je deadlines laden niet" err={e1 || noDue.err} reload={r1} /> : <Empty icon={I.CircleCheck} title="Geen open deadlines" />}
         </Sec>
       </div>
     </Page>

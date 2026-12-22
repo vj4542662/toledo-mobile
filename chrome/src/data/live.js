@@ -6,7 +6,7 @@ import * as K from './loket.js';
 import * as X from './services.js';
 import { JOURNEY, NetError, PORTAL, ULTRA, pool, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
-import { mutate, peek } from '../ui/store.js';
+import { mutate, peek, refresh } from '../ui/store.js';
 import { addDays, monday } from '../ui/util.js';
 import { data as disk, pref } from '../ext/disk.js';
 import { toPath } from '../ext/routes.js';
@@ -14,10 +14,11 @@ import { within, withLoket } from '../ext/session.js';
 
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 const going = new Map();
+const bad = new Map(); // parts that didn't answer the last time: {err, ts} with the time of the copy we still show, 0 when there is none
 /** a part: kept while it is fresh, asked again when it is older, and the last good copy when asking fails */
 function part(k, ttl, fn) {
   const d = disk.get(k); if (d && Date.now() - d.ts < ttl) return Promise.resolve(d.v);
-  if (!going.has(k)) going.set(k, Promise.resolve().then(() => fn(d && d.v)).then((v) => { disk.set(k, { v, ts: Date.now() }); return v; }, (e) => { if (d) return d.v; throw e; }).finally(() => going.delete(k)));
+  if (!going.has(k)) going.set(k, Promise.resolve().then(() => fn(d && d.v)).then((v) => { bad.delete(k); disk.set(k, { v, ts: Date.now() }); return v; }, (e) => { bad.set(k, { err: e, ts: d ? d.ts : 0 }); if (d) return d.v; throw e; }).finally(() => going.delete(k)));
   return going.get(k);
 }
 const kept = (k) => { const d = disk.get(k); return d && d.v; };
@@ -57,6 +58,12 @@ export async function courses() {
   l = l.sort((a, b) => w(a) - w(b) || a.title.localeCompare(b.title, 'nl'));
   setTimeout(() => more(l), 50);
   return dress(l);
+}
+/** a course that isn't in your list (yet): what Blackboard itself says about it */
+export async function course(pk) {
+  const x = await U.course(pk), lu = x.lu; learnPk([[lu, pk]]);
+  setTimeout(() => { ['mem', 'enr'].forEach((k) => { const d = disk.get(k); if (d) disk.set(k, { v: d.v, ts: 0 }); }); refresh('courses', courses); }, 0);
+  return { eid: '', lu, pk, title: P.cleanTitle(x.title), code: P.codeOf(x.title, lu), color: 0, fav: false, sem: 0, year: '', kind: P.codeOf(x.title, lu) ? 'vak' : 'community', open: true, role: 'Student', staff: [], img: '', ects: '', sp: 0, link: '' };
 }
 /** teachers, course page and picture: they hardly ever change, so they are looked up once a week, after the list is there */
 const slow = pool(3);
@@ -108,9 +115,12 @@ function compose() {
   ev.filter((e) => e.kind === 'due').forEach((e) => { const pk = e.pk || N[e.lu] || '', same = [...dl.values()].find((d) => d.pk === pk && Math.abs(d.start - e.date) < 6e4 && (d.title === e.title || e.title.includes(d.title) || d.title.includes(e.title))); if (same) { if (!same.cid) same.cid = e.cid; } else if (pk || e.lu) dl.set(e.id, { ...give([{ id: 'due-' + e.id, kind: 'deadline', what: 'task', start: e.date, end: e.date, title: e.title, form: 'Deadline', pk: pk || e.lu, cid: e.cid }])[0], title: e.title }); });
   return [...out, ...dl.values()].sort((a, b) => a.start - b.start || a.end - b.end);
 }
+/** what is missing from the agenda, or older than it looks. An empty day must never mean that a service didn't answer. */
+const lacks = () => mutate('~lacks', [['les', 'ag-near'], ['examen', 'ex'], ['deadline', 'ag-bb']].filter(([, k]) => bad.has(k)).map(([what, k]) => ({ what, ...bad.get(k) })));
 export async function agenda() {
   const t = Date.now(), a = addDays(monday(t), -7), b = addDays(a, 63), [y0, y1] = span();
   await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await withLoket(() => K.lessons(a, addDays(b, -1))) })), ok(myExams()), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));
+  lacks();
   setTimeout(async () => {
     const cal = kept('ag-bb') || [], pks = [...new Set(cal.filter((x) => x.kind === 'deadline' && x.start > t - 7 * DAY).map((x) => x.pk))].slice(0, 12);
     await Promise.all([ok(part('ag-all', 6 * HOUR, () => withLoket(() => K.lessons(y0, y1)))), ...pks.map((pk) => ok(grades(pk, 10 * MIN)))]);

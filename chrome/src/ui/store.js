@@ -59,7 +59,7 @@ export function useKept(k) {
 }
 export const peek = (k) => { const s = mem.get(k); return s ? s.v : undefined; };
 /** change kept data at once (after an action), and let every screen that shows it follow */
-export function mutate(k, fn) { const s = kept(k, slot(k)); s.v = typeof fn === 'function' ? fn(s.v) : fn; if (disk && s.v !== undefined) disk.set(k, { v: s.v, ts: s.ts || Date.now() }); tell(s); }
+export function mutate(k, fn) { const s = kept(k, slot(k)); s.v = typeof fn === 'function' ? fn(s.v) : fn; if (disk && k[0] !== '~' && s.v !== undefined) disk.set(k, { v: s.v, ts: s.ts || Date.now() }); tell(s); }
 export const refresh = (k, fn) => load(k, fn);
 /** newer data that another tab already fetched */
 export function take(k, d) { const s = mem.get(k); if (s && !s.busy && d && d.ts >= s.ts) { s.v = d.v; s.ts = d.ts; s.err = null; tell(s); } }

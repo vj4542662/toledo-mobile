@@ -3,8 +3,8 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { clean } from './clean.js';
 import { Cover } from './cover.jsx';
-import { Btn, Dot, Empty, I, IconBtn, KindIcon, Tag, extKind } from './kit.jsx';
-import { api, H, mutate, prefs, S, savePref, toast, useS } from './store.js';
+import { Btn, Dot, Empty, I, IconBtn, KindIcon, Note, Tag, extKind } from './kit.jsx';
+import { api, H, mutate, prefs, S, savePref, toast, useKept, useS } from './store.js';
 import { ago, clamp, cvars, cx, DAY, dayDiff, dayNum, dLong, durWords, fsize, hm, left, monthS, now, plural, relDay } from './util.js';
 
 /** renders again now and then, so "over 12 min" stays right */
@@ -45,6 +45,14 @@ export function Fix({ err, reload, small }) {
   return <>{door ? <Btn small={small} kind="pri" icon={I.ExternalLink} href={door} newTab>Aanmelden</Btn> : null}<Btn small={small} icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn></>;
 }
 export const Oops = ({ title, err, reload, icon = I.TriangleAlert }) => <Empty icon={icon} title={title} action={<div class="oops"><Fix err={err} reload={reload} /></div>}>{why(err)}</Empty>;
+const LACK = { les: 'Je lessen', examen: 'Je examens', deadline: 'Je deadlines en eigen items' };
+/** says when a part of the agenda is missing, or is an old copy because the service doesn't answer */
+export function Lacks({ reload, what }) {
+  const l = (useKept('~lacks') || []).filter((x) => !what || what.includes(x.what)), none = l.filter((x) => !x.ts), old = l.filter((x) => x.ts && now() - x.ts > DAY / 2), s = none.length ? none : old;
+  if (!s.length) return null;
+  const n = s.map((x, i) => (i ? LACK[x.what].toLowerCase() : LACK[x.what])).join(' en ');
+  return <Note tone="warn" icon={I.TriangleAlert} action={<Fix small err={s[0].err} reload={reload} />}><b>{none.length ? `${n} staan hier nu niet bij.` : `${n} zijn van ${relDay(s[0].ts)} om ${hm(s[0].ts)}.`}</b> {why(s[0].err)}</Note>;
+}
 export const failed = (e, t) => toast((e && e.nl) || t || 'Dat is niet gelukt. Probeer het nog eens.');
 
 /* ---- text a teacher or a student wrote, cleaned. With "at" ({pk, id, files, videos}) the files, weblectures and buttons in it stand where they were put. */

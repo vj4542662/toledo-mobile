@@ -2,7 +2,7 @@
 import { useEffect } from 'preact/hooks';
 import { Cover } from '../cover.jsx';
 import { Btn, Empty, I, IconBtn, MenuItem, Pop, Skel } from '../kit.jsx';
-import { failed, isNew, mailto, readAll } from '../parts.jsx';
+import { failed, isNew, mailto, Oops, readAll } from '../parts.jsx';
 import { useCourses, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, useData, useKept } from '../store.js';
 import { COLORS, cvars, cx } from '../util.js';
@@ -29,9 +29,12 @@ export async function setColor(c, color) {
 export const ColorPick = ({ c }) => <div class="cpick" role="group" aria-label="Kleur van dit vak">{COLORS.map((i) => <button type="button" key={i} style={cvars(i)} class={cx(i === c.color && 'on')} onClick={() => setColor(c, i)} aria-label={'Kleur ' + i}>{i === c.color ? <I.Check size={13} /> : null}</button>)}</div>;
 
 export function Course({ pk, tab = 'inhoud', id }) {
-  const { data: list, loading } = useCourses();
+  const { data: list, loading, err: e1, reload: r1 } = useCourses();
   const { data: ups } = useUpdates();
-  const c = (list || []).find((x) => x.pk === pk);
+  const mine = (list || []).find((x) => x.pk === pk);
+  // not in the list: just enrolled, or a course you may only look at. Blackboard says which, and also when it is just not answering
+  const { data: other, loading: l2, err: e2, reload: r2 } = useData(list && !mine && api.course ? '~is:' + pk : null, () => api.course(pk));
+  const c = mine || other;
   // Blackboard counts for us; a list that is already here knows better, because it follows what you just read
   const { data: cnt } = useData(c && api.counts ? 'n:' + pk : null, () => api.counts(pk), 6e4);
   const disc = useKept('disc:' + pk), conv = useKept('conv:' + pk), anns = useKept('ann:' + pk), sum = (l) => l.reduce((s, d) => s + (d.unread || 0), 0), N = cnt || {};
@@ -40,7 +43,7 @@ export function Course({ pk, tab = 'inhoud', id }) {
   // what you look at here no longer counts as new in your updates
   const seen = (ups || []).filter((u) => u.pk === pk && !u.read && (tab === 'cijfers' ? u.kind === 'gradebook' : tab === 'inhoud' && !!id && u.kind === 'content' && u.cid === String(id).split('~')[0]));
   useEffect(() => { if (!seen.length) return undefined; const t = setTimeout(() => readAll(seen), 1200); return () => clearTimeout(t); }, [tab, id, seen.length]);
-  if (!c) return loading ? <div class="in"><Skel n={6} h={70} /></div> : <Empty icon={I.Lock} title="Je hebt geen toegang tot dit vak" action={<Btn href={H('/vakken')}>Alle vakken</Btn>}>Misschien ben je er niet voor ingeschreven, of is het nog niet geopend.</Empty>;
+  if (!c) return loading || l2 ? <div class="in"><Skel n={6} h={70} /></div> : (e1 || e2) && ![403, 404].includes((e1 || e2).status) ? <Oops title="Dit vak laadt niet" err={e1 || e2} reload={() => { r1(); r2(); }} /> : <Empty icon={I.Lock} title="Je hebt geen toegang tot dit vak" action={<Btn href={H('/vakken')}>Alle vakken</Btn>}>Misschien ben je er niet voor ingeschreven, of is het nog niet geopend.</Empty>;
   const n = {
     inhoud: (ups || []).filter((u) => u.pk === pk && u.kind === 'content' && isNew(u)).length, aankondigingen: anns ? anns.filter((a) => !a.read).length : N.ann,
     discussies: disc ? sum(disc) : N.disc, berichten: conv ? sum(conv) : N.conv, cijfers: (ups || []).filter((u) => u.pk === pk && u.kind === 'gradebook' && isNew(u)).length,

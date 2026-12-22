@@ -1,7 +1,7 @@
 /* Agenda: day, week, month or list, with everything in one place. The same screen serves one course (tab Kalender). */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Chip, Dot, Empty, I, IconBtn, Modal, Seg, Skel, Tag } from '../kit.jsx';
-import { Float, Oops, Room, dueHref, failed, roomText, useTick } from '../parts.jsx';
+import { Float, Lacks, Oops, Room, dueHref, failed, roomText, useTick } from '../parts.jsx';
 import { useAgenda, useCourses } from '../shell.jsx';
 import { api, go, H, mutate, S, savePref, toast, useS } from '../store.js';
 import { DAY, MONTHS, addDays, addMonths, cap, cvars, cx, dLong, dMid, dayDiff, dayNum, dow, dowS, fromYmd, hm, hours, left, monday, month, monthS, now, pad, sod, weekNo, ymd } from '../util.js';
@@ -234,8 +234,10 @@ export function AgendaView({ pk, view: v0, day: d0 }) {
           <Btn kind="line" small onClick={() => setAt(sod(now()))}>Vandaag</Btn>
           <span class="prevn"><IconBtn icon={I.ChevronLeft} label="Vorige" onClick={() => step(-1)} /><IconBtn icon={I.ChevronRight} label="Volgende" onClick={() => step(1)} /></span>
           <span class="sp" />
+          {pk ? null : <Btn kind="pri" small class="ag-n" icon={I.Plus} title="Nieuw item" onClick={() => setForm({})} />}
           <Seg label="Weergave" value={view} onChange={pick} items={[{ id: 'dag', label: 'Dag' }, { id: 'week', label: 'Week' }, { id: 'maand', label: 'Maand' }, { id: 'lijst', label: 'Lijst' }]} />
         </div>
+        <Lacks reload={reload} />
         {loading ? <div style={{ padding: 24 }}><Skel n={6} h={80} /></div> : err ? <Oops title="Je agenda laadt niet" err={err} reload={reload} />
           : view === 'maand' ? <Month at={at} items={items} onOpen={onOpen} one={!!pk} /> : view === 'lijst' ? <Listing items={items} onOpen={onOpen} from={at} one={!!pk} /> : <Grid days={days} items={items} onOpen={onOpen} one={!!pk} onNew={pk ? null : (t) => setForm({ at: t })} />}
       </div>

@@ -174,6 +174,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
     return state.idp === false ? html(`<title>Aanmelden</title><body style="font-family:Arial;padding:60px"><h1>KU Leuven aanmelden</h1><form method="post" action="/login?to=${encodeURIComponent(to)}"><button>Aanmelden</button></form></body>`) : go(new URL(to).origin + '/__in?to=' + encodeURIComponent(to));
   }
   if (u.pathname === '/__in') { state.out = state.out.filter((x) => x !== (at || 'ultra')); return go(u.searchParams.get('to')); }
+  if ((state.fail || []).includes(at || 'ultra') && !/^\/(ultra|portal)(\/?$|\/(?!api))/.test(u.pathname)) return json({ message: 'even stuk' }, 503);
   if (at && out(at) && m !== 'OPTIONS') return login(at === 'bbsearch' ? 'https://' + host + '/' : me);
   if (host === 'toledo.kuleuven.be') { if (u.pathname.startsWith('/portal/api/')) { const r = portal(m, u.pathname.slice(12), u.searchParams, body); return r ? json(r) : json({}, 404); } return u.pathname.startsWith('/portal') ? html(old('portaal')) : html('<h1>Toledo</h1>'); }
   if (host === 'ultra.edu.kuleuven.cloud') {
