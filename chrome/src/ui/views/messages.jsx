@@ -5,7 +5,7 @@ import { Html, Oops, Split, useNarrow } from '../parts.jsx';
 import { plain } from '../clean.js';
 import { useCourses, useMe } from '../shell.jsx';
 import { api, go, H, mutate, toast, useData } from '../store.js';
-import { ago, cap, cx, dayDiff, dLong, hm, matches, now, plural } from '../util.js';
+import { ago, cap, cx, dLong, dayDiff, hm, matches, now, plural, say } from '../util.js';
 import { Compose } from './discussions.jsx';
 
 const names = (v) => { const n = v.who.length + (v.more || 0); return n > 3 ? `${v.who.slice(0, 2).join(', ')} en ${n - 2} anderen` : v.who.join(', '); };
@@ -31,8 +31,8 @@ export function NewMessage({ pk, onClose }) {
   return (
     <Modal title="Nieuw bericht" width={560} onClose={onClose}>
       <div class="form">
-        {pk ? null : <label><span>Vak</span><select value={cid} onChange={(e) => { setCid(e.currentTarget.value); setTo([]); }}><option value="">Kies een vak</option>{(courses || []).filter((c) => c.open && c.kind === 'vak').map((c) => <option value={c.pk} key={c.pk}>{c.title}</option>)}</select></label>}
-        {shut ? <Note icon={I.Lock}>In dit vak kan je zelf geen nieuw bericht beginnen, enkel antwoorden. Je kan de lesgever wel mailen.</Note> : null}
+        {pk ? null : <label><span>Vak of community</span><select value={cid} onChange={(e) => { setCid(e.currentTarget.value); setTo([]); }}><option value="">Kies een vak</option>{[['vak', 'Vakken'], ['community', 'Communities']].map(([k, t]) => { const l = (courses || []).filter((c) => c.open && c.kind === k); return l.length ? <optgroup label={t} key={k}>{l.map((c) => <option value={c.pk} key={c.pk}>{c.title}</option>)}</optgroup> : null; })}</select></label>}
+        {shut ? <Note icon={I.Lock}>{say((courses || []).find((c) => c.pk === cid), 'In dit vak kan je zelf geen nieuw bericht beginnen, enkel antwoorden. Je kan de lesgever wel mailen.')}</Note> : null}
         {cid && !shut ? (
           <label><span>Aan</span>
             <div class="toks">{to.map((p) => <button type="button" class="tok" key={key(p)} onClick={() => setTo(to.filter((x) => x !== p))} title="Weghalen">{p.name}<I.X size={13} /></button>)}<input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder={to.length ? '' : 'Typ een naam'} onKeyDown={(e) => { if (e.key === 'Enter' && left[0]) { e.preventDefault(); setTo([...to, left[0]]); setQ(''); } if (e.key === 'Backspace' && !q) setTo(to.slice(0, -1)); }} /></div>

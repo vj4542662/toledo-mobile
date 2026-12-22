@@ -5,7 +5,7 @@ import { Btn, Empty, I, IconBtn, MenuItem, Pop, Skel } from '../kit.jsx';
 import { failed, isNew, mailto, Oops, readAll } from '../parts.jsx';
 import { useCourses, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, useData, useKept } from '../store.js';
-import { COLORS, cvars, cx } from '../util.js';
+import { COLORS, cvars, cx, say } from '../util.js';
 import { AgendaView } from './agenda.jsx';
 import { Announcements } from './announcements.jsx';
 import { Content } from './content.jsx';
@@ -59,8 +59,8 @@ export function Course({ pk, tab = 'inhoud', id }) {
         </div>
         <div class="crs-a">
           <IconBtn icon={I.Star} label={c.fav ? 'Uit favorieten halen' : 'Bij je favorieten zetten'} on={c.fav} onClick={() => toggleFav(c)} />
-          {(c.staff || []).length ? <Btn kind="card" icon={I.Mail} href={mailto(c.staff, c.title)} newTab>Mail docent</Btn> : null}
-          <Pop width={290} button={({ toggle }) => <Btn kind="card" icon={I.EllipsisVertical} title="Meer over dit vak" onClick={toggle} />}>
+          {(c.staff || []).length ? <Btn kind="card" icon={I.Mail} href={mailto(c.staff, c.title)} newTab>{say(c, 'Mail docent')}</Btn> : null}
+          <Pop width={290} button={({ toggle }) => <Btn kind="card" icon={I.EllipsisVertical} title={say(c, 'Meer over dit vak')} onClick={toggle} />}>
             {(close) => (
               <>
                 {c.ects ? <MenuItem icon={I.ScrollText} sub="Inhoud, examen en studiepunten" href={c.ects} newTab onClick={close}>ECTS-fiche</MenuItem> : null}
@@ -76,7 +76,7 @@ export function Course({ pk, tab = 'inhoud', id }) {
             )}
           </Pop>
         </div>
-        <nav class="tabs" aria-label="Onderdelen van dit vak">{TABS.map(([k, l]) => <a key={k} href={H(`/vak/${pk}/${k}`)} class={cx(k === tab && 'on')} aria-current={k === tab ? 'page' : undefined}>{l}{n[k] ? <em>{n[k]}</em> : null}</a>)}</nav>
+        <nav class="tabs" aria-label={say(c, 'Onderdelen van dit vak')}>{TABS.map(([k, l]) => <a key={k} href={H(`/vak/${pk}/${k}`)} class={cx(k === tab && 'on')} aria-current={k === tab ? 'page' : undefined}>{l}{n[k] ? <em>{n[k]}</em> : null}</a>)}</nav>
       </header>
       <div class="crs-b" key={pk + tab}>{tab === 'kalender' ? <AgendaView pk={pk} /> : V ? <V c={c} pk={pk} id={id} /> : <Empty title="Dit onderdeel bestaat niet" />}</div>
     </div>

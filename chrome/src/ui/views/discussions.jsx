@@ -5,7 +5,7 @@ import { Html, Oops, Split, failed, useNarrow } from '../parts.jsx';
 import { plain } from '../clean.js';
 import { api, go, H, mutate, toast, useData } from '../store.js';
 import { useMe } from '../shell.jsx';
-import { ago, cap, cx, dLong, hm, now, plural } from '../util.js';
+import { ago, cap, cx, dLong, hm, now, plural, say } from '../util.js';
 
 /** a box to write in: grows with the text, sends with Ctrl/Cmd + Enter */
 export function Compose({ placeholder, send, button = 'Plaatsen', onCancel, auto, note }) {
@@ -54,7 +54,7 @@ export function Discussions({ c, pk, id }) {
   if (loading) return <div class="tabp"><Skel n={5} h={74} /></div>;
   if (err) return <Oops title="De discussies laden niet" err={err} reload={reload} />;
   const start = may && api.startUrl ? <Btn kind={list.length ? 'soft' : 'pri'} icon={I.Plus} href={api.startUrl(pk)} class={list.length ? 'wide' : ''} title="Een discussie starten gebeurt in het scherm van Toledo zelf">Nieuwe discussie</Btn> : null;
-  if (!list.length) return <Empty icon={I.MessagesSquare} title="Nog geen discussies in dit vak" action={start}>De docent kan hier een plek maken om samen vragen te bespreken.</Empty>;
+  if (!list.length) return <Empty icon={I.MessagesSquare} title={say(c, 'Nog geen discussies in dit vak')} action={start}>{say(c, 'De docent kan hier een plek maken om samen vragen te bespreken.')}</Empty>;
   return (
     <Split id="discw" width={330} sel={!!id} back={[H(`/vak/${pk}/discussies`), 'Alle discussies']} list={<>{start ? <div class="ol-h">{start}</div> : null}<div class="scroll ml">{list.map((d) => (
       <a key={d.id} class={cx('mr', d === cur && 'on', d.unread && 'un')} href={H(`/vak/${pk}/discussies/${d.id}`)}>

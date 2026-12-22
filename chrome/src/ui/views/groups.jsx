@@ -4,7 +4,7 @@ import { Avatar, Btn, Dot, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Html, Oops, Page, mailto } from '../parts.jsx';
 import { useCourses } from '../shell.jsx';
 import { api, go, H, mutate, useData } from '../store.js';
-import { cx, dLong, plural } from '../util.js';
+import { cx, dLong, plural, say } from '../util.js';
 
 function Card({ g, c, pk }) {
   const full = g.max && g.n >= g.max, others = g.members.filter((m) => !m.me && m.email), to = api.joinUrl ? api.joinUrl(pk) : undefined;
@@ -31,7 +31,7 @@ export function Groups({ c, pk }) {
   const { data, loading, err, reload } = useData('grp:' + pk, () => api.groups(pk), 2 * 6e4);
   if (loading) return <div class="tabp"><Skel n={3} h={150} /></div>;
   if (err) return <Oops title="De groepen laden niet" err={err} reload={reload} />;
-  if (!(data || []).length) return <Empty icon={I.Users} title="Nog geen groepen in dit vak">Als de docent groepen maakt, zie je hier de jouwe, of kies je er zelf een.</Empty>;
+  if (!(data || []).length) return <Empty icon={I.Users} title={say(c, 'Nog geen groepen in dit vak')}>{say(c, 'Als de docent groepen maakt, zie je hier de jouwe, of kies je er zelf een.')}</Empty>;
   return <div class="scroll tabp"><div class="in flat"><Sets list={data} c={c} pk={pk} /></div></div>;
 }
 export function AllGroups() {

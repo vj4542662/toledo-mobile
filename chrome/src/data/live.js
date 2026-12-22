@@ -186,7 +186,7 @@ export const tools = (pk) => U.tools(pk);
 /** a hit opens on the page of the course where it sits; only what has no such page opens as Toledo gives it */
 export async function search(q, o) { const C = inCourses(); return (await within('zoeken', true)(() => X.search(q, o))).map(({ at, file, ...h }) => { const c = C.pk[h.pk], p = at ? toPath(at) : null; return { ...h, course: (c && c.title) || P.cleanTitle(h.course), color: c ? c.color : 0, p: p && p !== '/' ? p : '', url: p && p !== '/' ? '' : at || file }; }); }
 const enrolling = within('inschrijven', true);
-export const enrollable = (q) => enrolling(() => X.enrollable(q));
+export const enrollable = (q, o) => enrolling(() => X.enrollable(q, { year: String(acYear()), ...o }));
 export const enrolled = () => enrolling(X.enrolled);
 export async function enroll(x) { await enrolling(() => X.enroll(x)); disk.set('enr', { v: kept('enr'), ts: 0 }); mored = false; }
 export async function unenroll(x) { await enrolling(() => X.unenroll(x)); disk.set('enr', { v: (kept('enr') || []).filter((c) => c.lu !== x.lu), ts: 0 }); }

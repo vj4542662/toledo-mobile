@@ -5,7 +5,7 @@ import { Avatar, Btn, Chip, Empty, Find, I, IconBtn, KindIcon, Note, Seg, Skel, 
 import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, isNew, isPic, itemMeta, kindOf, kindWord, mailto, partHref, save, secOf } from '../parts.jsx';
 import { useAgenda, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, toast, useData, useS } from '../store.js';
-import { DAY, agoIn, cap, cvars, cx, dDate, dLong, durWords, fsize, hm, left, matches, now, plural, relDay } from '../util.js';
+import { DAY, agoIn, cap, cvars, cx, dDate, dLong, durWords, fsize, hm, left, matches, now, plural, relDay, say } from '../util.js';
 import { EXTRA } from './extra.jsx';
 import { Player } from './player.jsx';
 
@@ -84,7 +84,7 @@ function Overview({ c, list }) {
       {due.length ? <section><div class="sec"><h2>Af te werken</h2></div><div class="rows">{due.map((d) => <DueRow d={{ ...d, sub: d.what === 'quiz' ? 'Test' : 'Opdracht' }} key={d.id} />)}</div></section> : null}
       {go1.length ? <section><div class="sec"><h2>Verder waar je was</h2></div><div class="rows">{go1.map((x) => <ItemRow x={x} pk={c.pk} key={x.id} />)}</div></section> : null}
       {fresh.length ? <section><div class="sec"><h2>Nieuw of gewijzigd</h2></div><div class="rows">{fresh.map((x) => <ItemRow x={x} pk={c.pk} key={x.id} />)}</div></section> : null}
-      {(c.staff || []).length ? <section><div class="sec"><h2>Lesgevers</h2><a class="more" href={H(`/vak/${c.pk}/inhoud/deelnemers`)}>Alle deelnemers</a></div><div class="ppl">{c.staff.slice(0, 8).map((s) => { const b = <><Avatar name={s.name} size={38} color={c.color} /><span class="m"><b>{s.name}</b><small>{s.role}</small></span>{s.email ? <I.Mail size={17} /> : null}</>; return s.email ? <a key={s.name} class="pp" href={mailto([s], c.title)} target="_blank" rel="noopener" title={'Mail ' + s.name}>{b}</a> : <div class="pp" key={s.name}>{b}</div>; })}</div></section> : null}
+      {(c.staff || []).length ? <section><div class="sec"><h2>{say(c, 'Lesgevers')}</h2><a class="more" href={H(`/vak/${c.pk}/inhoud/deelnemers`)}>Alle deelnemers</a></div><div class="ppl">{c.staff.slice(0, 8).map((s) => { const b = <><Avatar name={s.name} size={38} color={c.color} /><span class="m"><b>{s.name}</b><small>{s.role}</small></span>{s.email ? <I.Mail size={17} /> : null}</>; return s.email ? <a key={s.name} class="pp" href={mailto([s], c.title)} target="_blank" rel="noopener" title={'Mail ' + s.name}>{b}</a> : <div class="pp" key={s.name}>{b}</div>; })}</div></section> : null}
     </div>
   );
 }
@@ -107,8 +107,14 @@ function PdfView({ f, title }) {
     return () => { on = false; if (mine) URL.revokeObjectURL(mine); };
   }, [f.url]);
   if (api.demo) return <div class="pdf">{[0, 1].map((p) => <div class="pdf-p" key={p}>{p === 0 ? <><b>{title}</b><i style={{ width: '46%' }} /></> : null}{Array.from({ length: p ? 13 : 9 }, (_, i) => <i key={i} style={{ width: `${[96, 91, 98, 88, 94, 62, 0, 95, 90, 97, 84, 93, 55][i]}%` }} />)}</div>)}</div>;
+  if (bad && f.view) return <iframe class="pdf-f" src={f.view} title={title} />;
   if (bad) return <div class="nof"><KindIcon kind="pdf" size={64} /><b>Dit bestand opent hier niet</b><p>Download het, of open het in een nieuw tabblad.</p></div>;
   return u ? <iframe class="pdf-f" src={u + '#view=FitH&navpanes=0'} title={title} /> : <div class="pdf-f wait"><i class="spin" />Het bestand wordt geopend</div>;
+}
+const isText = (e, f) => /^(txt|csv|md|tex|bib|json|xml|py|r|rmd|do|sas|sql|m|java|js|c|cpp|cs|dat)$/.test(e) && f.size < 4e5;
+function TextView({ f }) {
+  const { data, loading } = useData('~txt:' + f.url, () => fetch(f.url, { credentials: 'include' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); }), 36e5);
+  return loading ? <Skel n={8} h={16} /> : data == null ? <p class="sub">Dit bestand opent hier niet. Je kan het wel downloaden.</p> : <pre class="txtf">{data}</pre>;
 }
 function FileView({ x }) {
   const f = x.file, e = String(f.ext || '').toLowerCase();
@@ -118,14 +124,15 @@ function FileView({ x }) {
       {x.note ? <p class="txt" style={{ marginBottom: 16 }}>{x.note}</p> : null}
       {e === 'pdf' ? <PdfView f={f} title={x.title} /> : isPic(e) ? <img class="pic" src={f.url} alt={x.title} />
         : /^(mp4|m4v|webm|mov)$/.test(e) ? <video class="scr" controls preload="metadata" src={f.url} /> : /^(mp3|m4a|wav|ogg|aac)$/.test(e) ? <audio style={{ width: '100%' }} controls preload="metadata" src={f.url} />
-          : <div class="nof"><KindIcon kind={extKind(e)} size={64} /><b>{f.name}</b><p>Chrome toont {e ? `een ${e.toUpperCase()}-bestand` : 'dit bestand'} niet zelf. Download het en open het in het juiste programma.</p>{f.view ? <Btn small icon={I.Eye} href={f.view} newTab>Voorbeeld op Toledo</Btn> : null}</div>}
+          : isText(e, f) && !api.demo ? <TextView f={f} /> : f.view && !api.demo ? <iframe class="pdf-f" src={f.view} title={x.title} />
+          : <div class="nof"><KindIcon kind={extKind(e)} size={64} /><b>{f.name}</b><p>Chrome toont {e ? `een ${e.toUpperCase()}-bestand` : 'dit bestand'} niet zelf. Download het en open het in het juiste programma.</p></div>}
     </>
   );
 }
 /** a page the teacher wrote: text, files, weblectures and questions in the order they were put */
 function Doc({ c, x }) {
   const at = { pk: c.pk, id: x.id, files: x.files, videos: x.videos }, P = x.parts || [];
-  if (!P.length) return <Empty icon={I.FileText} title="Deze pagina is leeg">De docent zette er nog niets op.</Empty>;
+  if (!P.length) return <Empty icon={I.FileText} title="Deze pagina is leeg">{say(c, 'De docent zette er nog niets op.')}</Empty>;
   return P.map((p, i) => {
     if (p.html) return <Html key={i} html={p.html} at={at} />;
     const y = p.item, idx = (l, f) => (l || []).findIndex(f);
@@ -184,9 +191,9 @@ function Body({ c, x }) {
 
 function Reader({ c, list, id, focus, setFocus }) {
   const all = useMemo(() => flatten(list), [list]);
-  if (EXTRA[id]) { const [t, s, V] = EXTRA[id]; return <div class="rd"><h2 class="rd-t">{t}</h2><p class="sub" style={{ margin: '2px 0 20px' }}>{s}</p><V c={c} /></div>; }
+  if (EXTRA[id]) { const [t, s, V] = EXTRA[id]; return <div class="rd"><h2 class="rd-t">{t}</h2><p class="sub" style={{ margin: '2px 0 20px' }}>{say(c, s)}</p><V c={c} /></div>; }
   const o = locate(all, id);
-  if (!o) return id ? <Empty icon={I.FileText} title="Dit onderdeel staat niet meer in het vak" action={<Btn href={H(`/vak/${c.pk}/inhoud`)}>Naar het overzicht</Btn>}>De docent heeft het weggehaald of verborgen.</Empty> : <Overview c={c} list={list} />;
+  if (!o) return id ? <Empty icon={I.FileText} title={say(c, 'Dit onderdeel staat niet meer in het vak')} action={<Btn href={H(`/vak/${c.pk}/inhoud`)}>Naar het overzicht</Btn>}>{say(c, 'De docent heeft het weggehaald of verborgen.')}</Empty> : <Overview c={c} list={list} />;
   const { x, up, i: at } = o;
   const leaf = all.filter((y) => isLeaf(y.x)), li = leaf.findIndex((y) => y.x.id === all[at].x.id), prev = li > 0 ? leaf[li - 1].x : null, next = li >= 0 && leaf[li + 1] ? leaf[li + 1].x : null;
   const wide = x.kind === 'video' || (x.kind === 'file' && x.file.ext === 'pdf');
@@ -227,7 +234,7 @@ function Files({ c, list }) {
   const pick = show.filter((x) => sel.has(x.id)), size = pick.reduce((s, x) => s + (x.f.size || 0), 0);
   const many = async (l) => { setSel(new Set()); toast(`${plural(l.length, 'bestand wordt', 'bestanden worden')} gedownload, in een map "${c.title}" bij je downloads`); for (const x of l) if (!(await save(x.f, c.title))) break; };
   const Th = ({ id, children }) => <button type="button" class={cx('th', by[0] === id && 'on')} onClick={() => setBy([id, by[0] === id ? -by[1] : id === 't' ? 1 : -1])}>{children}{by[0] === id ? (by[1] > 0 ? <I.ChevronUp size={14} /> : <I.ChevronDown size={14} />) : null}</button>;
-  if (!all.length) return lazy ? <div class="tabp"><Reading n={lazy} /><Skel n={6} h={46} /></div> : <Empty icon={I.FolderOpen} title="Nog geen bestanden in dit vak" />;
+  if (!all.length) return lazy ? <div class="tabp"><Reading n={lazy} /><Skel n={6} h={46} /></div> : <Empty icon={I.FolderOpen} title={say(c, 'Nog geen bestanden in dit vak')} />;
   return (
     <div class="scroll tabp">
       <div class="bar"><div style={{ width: 280 }}><Find value={q} onInput={setQ} placeholder="Zoek in de bestanden" /></div><div class="chips"><Chip on={!k} onClick={() => setK('')}>Alles</Chip>{kinds.length > 1 ? kinds.map((x) => <Chip on={k === x} onClick={() => setK(k === x ? '' : x)} key={x}>{x}</Chip>) : null}</div><Reading n={lazy} /><span class="sp" />
@@ -254,7 +261,7 @@ function Videos({ c, list }) {
   const all = useMemo(() => lectures(list).sort((a, b) => b.d - a.d), [list]), lazy = flatten(list).filter((o) => o.x.lazy).length;
   const { data: have } = useData(api.transcript && api.transcripts ? '~trs' : null, () => api.transcripts(), 3e4);
   const [q, setQ] = useState('');
-  if (!all.length) return lazy ? <div class="tabp"><Reading n={lazy} /><Skel n={3} h={150} /></div> : <Empty icon={I.Video} title="Nog geen weblectures in dit vak">Zodra een opname in het vak staat, vind je ze hier terug.</Empty>;
+  if (!all.length) return lazy ? <div class="tabp"><Reading n={lazy} /><Skel n={3} h={150} /></div> : <Empty icon={I.Video} title={say(c, 'Nog geen weblectures in dit vak')}>Zodra een opname in het vak staat, vind je ze hier terug.</Empty>;
   return (
     <div class="scroll tabp">
       <div class="bar">{all.length > 8 ? <div style={{ width: 280 }}><Find value={q} onInput={setQ} placeholder="Zoek een weblecture" /></div> : null}<Reading n={lazy} /></div>
@@ -283,11 +290,11 @@ export function Content({ c, pk, id }) {
   const list = data || [], nv = lectures(list).length;
   const seg = <Seg label="Weergave" value={view} onChange={(v) => go(`/vak/${pk}/inhoud${v === 'inhoud' ? '' : '/' + v}`)} items={[{ id: 'inhoud', label: 'Inhoud' }, { id: 'bestanden', label: 'Bestanden' }, { id: 'weblectures', label: 'Weblectures', n: nv || 0 }]} />;
   if (view !== 'inhoud') return <div class="tabv"><div class="tabv-h">{seg}</div>{view === 'bestanden' ? <Files c={c} list={list} /> : <Videos c={c} list={list} />}</div>;
-  if (!list.length && !EXTRA[id]) return <Empty icon={I.Layers} title="Dit vak heeft nog geen inhoud">Zodra de docent iets plaatst, verschijnt het hier.</Empty>;
+  if (!list.length && !EXTRA[id]) return <Empty icon={I.Layers} title={say(c, 'Dit vak heeft nog geen inhoud')}>{say(c, 'Zodra de docent iets plaatst, verschijnt het hier.')}</Empty>;
   return (
-    <Split id="outline" width={352} hide={focus && !!cur} sel={!!cur} back={[H(`/vak/${pk}/inhoud`), 'Inhoud van dit vak']} list={(
+    <Split id="outline" width={352} hide={focus && !!cur} sel={!!cur} back={[H(`/vak/${pk}/inhoud`), say(c, 'Inhoud van dit vak')]} list={(
       <>
-        <div class="ol-h">{seg}<Find value={q} onInput={setQ} placeholder="Zoek in dit vak" /></div>
+        <div class="ol-h">{seg}<Find value={q} onInput={setQ} placeholder={say(c, 'Zoek in dit vak')} /></div>
         <div class="scroll ol">{!q ? <a class={cx('tr', 'top', !cur && 'on')} style={{ '--d': 0 }} href={H(`/vak/${pk}/inhoud`)}><span class="ki" style={{ '--k': 'var(--accent)', width: 26, height: 26 }}><I.House size={14} /></span><span class="m"><b>Overzicht</b></span></a> : null}<Tree pk={pk} list={list} id={String(cur || '').split('~')[0]} q={q} /></div>
       </>
     )}>

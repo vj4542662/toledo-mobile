@@ -89,3 +89,5 @@ export function cvars(i) {
   const light = c.map((v) => Math.round(v + (255 - v) * 0.48));
   return { '--c': `rgb(${c})`, '--ci': `rgb(${ink})`, '--cd': `rgb(${light})` };
 }
+/** the same sentence about a community: that has "beheerders" and is not a "vak" */
+export const say = (c, t) => (!c || c.kind !== 'community' ? t : t.replace(/\b([Ll])esgever/g, (_, l) => (l === 'L' ? 'Beheerder' : 'beheerder')).replace(/\bdocent\b/g, 'beheerder').replace(/\b([Dd])it vak\b/g, (_, d) => (d === 'D' ? 'Deze community' : 'deze community')).replace(/\bhet vak\b/g, 'de community').replace(/\bje vak\b/g, 'je community'));

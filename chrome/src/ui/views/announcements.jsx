@@ -4,7 +4,7 @@ import { Avatar, Btn, Empty, Find, I, Skel, Tag } from '../kit.jsx';
 import { Html, Oops, Split, mailto, useNarrow } from '../parts.jsx';
 import { plain } from '../clean.js';
 import { api, H, mutate, useData } from '../store.js';
-import { ago, cap, cx, dLong, hm, matches } from '../util.js';
+import { ago, cap, cx, dLong, hm, matches, say } from '../util.js';
 
 export function readAnn(pk, a) {
   if (!a || a.read) return;
@@ -33,7 +33,7 @@ export function Announcements({ c, pk, id }) {
   useEffect(() => { if (cur && !cur.read && !(nar && !id)) { const t = setTimeout(() => readAnn(pk, cur), 900); return () => clearTimeout(t); } return undefined; }, [cur && cur.id, id, nar]);
   if (loading) return <div class="tabp"><Skel n={6} /></div>;
   if (err) return <Oops title="De aankondigingen laden niet" err={err} reload={reload} />;
-  if (!list.length) return <Empty icon={I.Megaphone} title="Nog geen aankondigingen">Berichten van de docent aan iedereen in het vak komen hier.</Empty>;
+  if (!list.length) return <Empty icon={I.Megaphone} title="Nog geen aankondigingen">{say(c, 'Berichten van de docent aan iedereen in het vak komen hier.')}</Empty>;
   return (
     <Split id="annw" sel={!!id} back={[H(`/vak/${pk}/aankondigingen`), 'Alle aankondigingen']} list={(
       <>

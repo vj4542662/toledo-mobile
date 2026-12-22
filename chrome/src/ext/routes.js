@@ -37,8 +37,8 @@ export function toPath(url) {
     return PORTAL_ROUTES.has(a) ? p : '/';
   }
   if (u.origin !== ULTRA || !u.pathname.startsWith('/ultra')) return null;
-  if (u.hash.startsWith(WANT)) { const w = safe(u.hash.slice(WANT.length)), pk = (/^\/ultra\/courses\/(_\d+_\d+)/.exec(u.pathname) || [])[1]; if (/^\/[a-z]/.test(w)) return pk ? w.replace('/vak/~/', `/vak/${pk}/`) : w.includes('/vak/~/') ? null : w; }
-  const p = u.pathname.replace(/\/+$/, ''), m = /^\/ultra\/courses\/(_\d+_\d+)\/(.+)$/.exec(p), q = (k) => { const v = u.searchParams.get(k) || ''; return PK.test(v) ? v : ''; };
+  if (u.hash.startsWith(WANT)) { const w = safe(u.hash.slice(WANT.length)), pk = (/^\/ultra\/(?:courses|organizations)\/(_\d+_\d+)/.exec(u.pathname) || [])[1]; if (/^\/[a-z]/.test(w)) return pk ? w.replace('/vak/~/', `/vak/${pk}/`) : w.includes('/vak/~/') ? null : w; }
+  const p = u.pathname.replace(/\/+$/, ''), m = /^\/ultra\/(?:courses|organizations)\/(_\d+_\d+)\/(.+)$/.exec(p), q = (k) => { const v = u.searchParams.get(k) || ''; return PK.test(v) ? v : ''; };
   if (m) {
     const [, pk, r] = m;
     if (BACK[r]) return `/vak/${pk}/${BACK[r]}${h && !/^[!/?]/.test(h) ? '/' + h : ''}`;
@@ -49,7 +49,7 @@ export function toPath(url) {
     return null;
   }
   if (p === '/ultra/redirect') { const c = q('courseId'), i = q('contentId'); return c ? `/vak/${c}/inhoud${i ? '/' + i : ''}` : null; }
-  if (/^\/ultra\/courses\/_\d+_\d+$/.test(p)) return `/vak/${p.split('/')[3]}/inhoud`;
+  if (/^\/ultra\/(?:courses|organizations)\/_\d+_\d+$/.test(p)) return `/vak/${p.split('/')[3]}/inhoud`;
   if (p === '/ultra/messages') return '/berichten' + (h ? '/' + h : '');
   if (p === '/ultra/grades') return '/cijfers';
   if (p === '/ultra/course') return h === 'groepen' ? '/groepen' : '/vakken';

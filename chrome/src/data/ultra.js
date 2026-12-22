@@ -14,8 +14,11 @@ async function all(p, max = 12) {
 const ms = (v) => (typeof v === 'number' ? v : Date.parse(v || '') || Number(v) || 0);
 const text = (b) => (b && typeof b === 'object' ? b.displayText || b.rawText || '' : b || '');
 const full = (u) => (u ? u.preferredDisplayName || [u.givenName, u.familyName].filter(Boolean).join(' ') || u.userName || '' : '');
-const abs = (u) => { try { const x = new URL(String(u || '').replace(/^@X@[^@]*@X@/i, '/'), ULTRA + '/'); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
-const extOf = (n, mime) => (/\.([a-z0-9]{1,5})$/i.exec(n || '') || [])[1]?.toLowerCase() || { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3' }[mime] || '';
+const abs = (u) => { if (!u) return ''; try { const x = new URL(String(u || '').replace(/^@X@[^@]*@X@/i, '/'), ULTRA + '/'); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+const OFFICE = 'application/vnd.openxmlformats-officedocument.', MIME = { 'application/pdf': 'pdf', [OFFICE + 'wordprocessingml.document']: 'docx', [OFFICE + 'spreadsheetml.sheet']: 'xlsx', [OFFICE + 'presentationml.presentation']: 'pptx', [OFFICE + 'presentationml.slideshow']: 'ppsx', 'application/msword': 'doc', 'application/vnd.ms-excel': 'xls', 'application/vnd.ms-powerpoint': 'ppt', 'application/rtf': 'rtf', 'application/zip': 'zip', 'application/x-zip-compressed': 'zip', 'text/plain': 'txt', 'text/csv': 'csv', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' };
+const REAL = new Set([...Object.values(MIME), ...'docm xlsm xlsb pptm odt ods odp jpeg bmp tif tiff heic m4v webm avi mkv wav ogg aac md tex bib json xml html htm py ipynb r rmd rdata rds do dta sav spv sas m mat sql java js c cpp cs dat epub 7z rar gz mpp vsdx drawio key pages numbers pbix ggb'.split(' ')]);
+/** a title often has a dot in it ("Chapter 2.3", "Porter et al. (1996)"), so only a real ending counts, and otherwise what Blackboard says it is */
+const extOf = (n, mime) => { const e = ((/\.([a-z0-9]{1,7})$/i.exec(String(n || '').trim()) || [])[1] || '').toLowerCase(); return REAL.has(e) ? e : MIME[String(mime || '').split(';')[0].trim().toLowerCase()] || (/^[a-z][a-z0-9]{1,3}$/.test(e) && !mime ? e : ''); };
 export const walk = (l, f, up = []) => { for (const x of l || []) { f(x, up); if (x.kids) walk(x.kids, f, [...up, x]); } };
 
 /* ---- writing: Blackboard wants a token that is in the HTML of its own pages */

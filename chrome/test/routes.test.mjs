@@ -19,6 +19,7 @@ test('addresses of the original', () => {
     [U + '/ultra/courses/_1_1/outline/edit/document/_2_1?courseId=_1_1', '/vak/_1_1/inhoud/_2_1'], [U + '/ultra/courses/_1_1/document/_2_1', '/vak/_1_1/inhoud/_2_1'], [U + '/ultra/courses/_1_1/outline/file/_2_1', '/vak/_1_1/inhoud/_2_1'],
     [U + '/ultra/courses/_1_1/discussion/_2_1?view=discussions', '/vak/_1_1/discussies/_2_1'], [U + '/ultra/courses/_1_1/announcements/announcement-detail?courseId=_1_1&announcementId=_9_1', '/vak/_1_1/aankondigingen/_9_1'],
     [U + '/ultra/redirect?redirectType=nautilus&courseId=_1_1&contentId=_3_1&parentId=_2_1', '/vak/_1_1/inhoud/_3_1'], [U + '/ultra/courses/_1_1/messages/edit/_7_1?courseId=_1_1', '/vak/_1_1/berichten/_7_1'],
+    [U + '/ultra/organizations/_1_1/outline/file/_2_1', '/vak/_1_1/inhoud/_2_1'], [U + '/ultra/organizations/_1_1/outline', '/vak/_1_1/inhoud'], [U + '/ultra/organizations/_1_1', '/vak/_1_1/inhoud'],
     [U + '/ultra/courses/_1_1/assessment/_4_1/overview?courseId=_1_1', null], [U + '/ultra/courses/_1_1/outline/assessment/_4_1/overview', null], [U + '/ultra/courses/_1_1/groups/enrollments', null], [U + '/ultra/courses/_1_1/outline/attendanceGrade?courseId=_1_1', null], [U + '/ultra/courses/_1_1/outline/booksAndTools', null],
     ['https://elders.be/ultra/course', null], ['geen adres', null],
   ];
