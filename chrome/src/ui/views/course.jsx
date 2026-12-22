@@ -1,0 +1,77 @@
+/* A course: its header, the seven tabs of Blackboard, and per tab a screen made for reading and working. */
+import { useEffect } from 'preact/hooks';
+import { Cover } from '../cover.jsx';
+import { Btn, Empty, I, IconBtn, MenuItem, Pop, Skel } from '../kit.jsx';
+import { mailto } from '../parts.jsx';
+import { useCourses, useUpdates } from '../shell.jsx';
+import { api, go, H, mutate, savePref, toast, useData } from '../store.js';
+import { COLORS, cvars, cx } from '../util.js';
+import { AgendaView } from './agenda.jsx';
+import { Announcements } from './announcements.jsx';
+import { Content } from './content.jsx';
+import { Discussions } from './discussions.jsx';
+import { CourseGrades } from './grades.jsx';
+import { Groups } from './groups.jsx';
+import { Messages } from './messages.jsx';
+
+export const TABS = [
+  ['inhoud', 'Inhoud', I.Layers], ['kalender', 'Kalender', I.CalendarDays], ['aankondigingen', 'Aankondigingen', I.Megaphone], ['discussies', 'Discussies', I.MessagesSquare], ['cijfers', 'Cijfers', I.Award], ['berichten', 'Berichten', I.MessageCircle], ['groepen', 'Groepen', I.Users],
+];
+
+export async function toggleFav(c) {
+  mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, fav: !c.fav } : x)));
+  try { await api.fav(c, !c.fav); } catch { mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, fav: c.fav } : x))); toast('Dat is niet gelukt. Probeer het nog eens.'); }
+}
+export async function setColor(c, color) {
+  mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, color } : x)));
+  try { await api.color(c, color); } catch { mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, color: c.color } : x))); toast('De kleur bewaren is niet gelukt.'); }
+}
+export const ColorPick = ({ c }) => <div class="cpick" role="group" aria-label="Kleur van dit vak">{COLORS.map((i) => <button type="button" key={i} style={cvars(i)} class={cx(i === c.color && 'on')} onClick={() => setColor(c, i)} aria-label={'Kleur ' + i}>{i === c.color ? <I.Check size={13} /> : null}</button>)}</div>;
+
+export function Course({ pk, tab = 'inhoud', id }) {
+  const { data: list, loading } = useCourses();
+  const { data: ups } = useUpdates();
+  const c = (list || []).find((x) => x.pk === pk);
+  const { data: disc } = useData(c ? 'disc:' + pk : null, () => api.discussions(pk), 2 * 6e4);
+  const { data: conv } = useData(c ? 'conv:' + pk : null, () => api.conversations(pk), 2 * 6e4);
+  const { data: anns } = useData(c ? 'ann:' + pk : null, () => api.announcements(pk), 2 * 6e4);
+  useEffect(() => { savePref('last:' + pk, tab); }, [pk, tab]);
+  if (!c) return loading ? <div class="in"><Skel n={6} h={70} /></div> : <Empty icon={I.Lock} title="Je hebt geen toegang tot dit vak" action={<Btn href={H('/vakken')}>Alle vakken</Btn>}>Misschien ben je er niet voor ingeschreven, of is het nog niet geopend.</Empty>;
+  const n = {
+    inhoud: (ups || []).filter((u) => u.pk === pk && u.kind === 'content' && !u.read).length, aankondigingen: (anns || []).filter((a) => !a.read).length,
+    discussies: (disc || []).reduce((s, d) => s + (d.unread || 0), 0), berichten: (conv || []).reduce((s, d) => s + (d.unread || 0), 0), cijfers: (ups || []).filter((u) => u.pk === pk && u.kind === 'gradebook' && !u.read).length,
+  };
+  const V = { inhoud: Content, aankondigingen: Announcements, discussies: Discussions, cijfers: CourseGrades, berichten: Messages, groepen: Groups }[tab];
+  return (
+    <div class="crs" style={cvars(c.color)}>
+      <header class="crs-h">
+        <Cover class="crs-c" code={c.code || c.title} color={c.color} src={c.img} />
+        <div class="crs-t">
+          <h1>{c.title}</h1>
+          <p>{c.code ? <span>{c.code}</span> : <span>Community</span>}{(c.staff || []).length ? <span>{c.staff.slice(0, 2).map((s) => s.name).join(', ')}{c.staff.length > 2 ? ` en ${c.staff.length - 2} anderen` : ''}</span> : null}{c.sp ? <span>{c.sp} studiepunten</span> : null}</p>
+        </div>
+        <div class="crs-a">
+          <IconBtn icon={I.Star} label={c.fav ? 'Uit favorieten halen' : 'Bij je favorieten zetten'} on={c.fav} onClick={() => toggleFav(c)} />
+          {(c.staff || []).length ? <Btn kind="card" icon={I.Mail} href={mailto(c.staff, c.title)} newTab>Mail docent</Btn> : null}
+          <Pop width={290} button={({ toggle }) => <Btn kind="card" icon={I.EllipsisVertical} title="Meer over dit vak" onClick={toggle} />}>
+            {(close) => (
+              <>
+                {c.ects ? <MenuItem icon={I.ScrollText} sub="Inhoud, examen en studiepunten" href={c.ects} newTab onClick={close}>ECTS-fiche</MenuItem> : null}
+                <MenuItem icon={I.Video} sub="Online les of vergadering" onClick={() => { close(); go(`/vak/${pk}/inhoud/collaborate`); }}>Class Collaborate</MenuItem>
+                <MenuItem icon={I.ListChecks} onClick={() => { close(); go(`/vak/${pk}/inhoud/aanwezigheid`); }}>Aanwezigheden</MenuItem>
+                <MenuItem icon={I.Puzzle} onClick={() => { close(); go(`/vak/${pk}/inhoud/tools`); }}>Boeken en tools</MenuItem>
+                <MenuItem icon={I.Users} onClick={() => { close(); go(`/vak/${pk}/inhoud/deelnemers`); }}>Deelnemers</MenuItem>
+                <hr />
+                <div class="mi-h">Kleur</div><ColorPick c={c} />
+                <hr />
+                <MenuItem icon={I.ExternalLink} href={api.original ? api.original(pk) : '#'} newTab onClick={close}>Openen in de originele Toledo</MenuItem>
+              </>
+            )}
+          </Pop>
+        </div>
+        <nav class="tabs" aria-label="Onderdelen van dit vak">{TABS.map(([k, l]) => <a key={k} href={H(`/vak/${pk}/${k}`)} class={cx(k === tab && 'on')} aria-current={k === tab ? 'page' : undefined}>{l}{n[k] ? <em>{n[k]}</em> : null}</a>)}</nav>
+      </header>
+      <div class="crs-b" key={pk + tab}>{tab === 'kalender' ? <AgendaView pk={pk} /> : V ? <V c={c} pk={pk} id={id} /> : <Empty title="Dit onderdeel bestaat niet" />}</div>
+    </div>
+  );
+}

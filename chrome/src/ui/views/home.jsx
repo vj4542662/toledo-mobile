@@ -1,0 +1,108 @@
+/* Start page: what must not be missed, today and tomorrow, what is new, what is due, and your courses. */
+import { CourseTile, DueRow, Page, Room, Sec, UpdateRow, readUpdate, useTick } from '../parts.jsx';
+import { Btn, Empty, I, IconBtn, Skel } from '../kit.jsx';
+import { notices } from '../notices.js';
+import { sideCourses, useAgenda, useCourses, useExams, useIsp, useUpdates } from '../shell.jsx';
+import { H, savePref, useS } from '../store.js';
+import { addDays, cap, cvars, cx, dLong, dayDiff, durWords, hm, now, plural, sod } from '../util.js';
+
+/** one or two sentences about the day, the way you would say it */
+export function daySentence(items, t) {
+  const today = items.filter((x) => x.start < addDays(sod(t), 1) && x.end > sod(t) && (x.kind === 'les' || x.kind === 'examen'));
+  const next = today.filter((x) => x.start > t)[0], cur = today.find((x) => x.start <= t && x.end > t), rest = today.filter((x) => x.end > t);
+  if (!today.length) { const n = items.find((x) => x.start > t && (x.kind === 'les' || x.kind === 'examen')); return n ? `Geen les vandaag. De volgende is ${dayDiff(n.start, t) === 1 ? 'morgen' : dLong(n.start)} om ${hm(n.start)}.` : 'Geen les vandaag.'; }
+  if (cur) return `Je hebt nu ${cur.title}, tot ${hm(cur.end)}.${next ? ` Daarna om ${hm(next.start)} ${next.title}.` : ' Daarna ben je klaar voor vandaag.'}`;
+  if (next) return `Nog ${plural(rest.length, 'les', 'lessen')} vandaag: ${next.title} om ${hm(next.start)}${next.room ? ' in ' + (next.room.name && /^(aula|auditorium)/i.test(next.room.name) ? next.room.name : next.room.code) : ''}.`;
+  return 'Je lessen voor vandaag zitten erop.';
+}
+
+export function Notices({ limit = 3 }) {
+  const { data: isp } = useIsp();
+  const { data: exams } = useExams();
+  const { gone } = useS();
+  const list = notices({ isp, exams: exams || [] }).filter((n) => !(gone || []).includes(n.id));
+  if (!list.length) return null;
+  return (
+    <div class="nots">
+      {list.slice(0, limit).map((n, i) => (
+        <div class={cx('nt', n.tone, i && 'slim')} key={n.id}>
+          <span class="nt-i"><n.icon size={i ? 18 : 22} /></span>
+          <div class="m"><b>{n.title}</b><p>{n.text}</p></div>
+          <Btn kind={i ? 'line' : 'pri'} small={!!i} href={H(n.act.p)}>{n.act.t}</Btn>
+          {n.tone === 'calm' ? <IconBtn icon={I.X} size={16} label="Verbergen" onClick={() => savePref('gone', [...(gone || []).slice(-30), n.id])} /> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DayItem({ x, t }) {
+  const past = x.end <= t, cur = x.start <= t && x.end > t;
+  const soon = !past && !cur && x.start - t < 2 * 36e5;
+  return (
+    <div class={cx('dl', past && 'past', cur && 'cur', x.kind)} style={cvars(x.kind === 'plek' ? 13 : x.color)}>
+      <span class="dl-t">{hm(x.start)}<small>{hm(x.end)}</small></span>
+      <div class="dl-c">
+        <a class="dl-a" href={x.pk ? H('/vak/' + x.pk) : H('/agenda')}><b>{x.title}</b></a>
+        <span class="dl-m">{x.form}{x.room ? <Room r={x.room} /> : null}</span>
+        {cur ? <span class="dl-now">nog {durWords((x.end - t) / 1e3)}<i style={{ width: `${((t - x.start) / (x.end - x.start)) * 100}%` }} /></span> : soon ? <span class="dl-s">over {durWords((x.start - t) / 1e3)}</span> : null}
+      </div>
+    </div>
+  );
+}
+function DayCol({ day, items, t, label }) {
+  const list = items.filter((x) => x.kind !== 'deadline' && x.start < addDays(day, 1) && x.end > day);
+  const out = [];
+  list.forEach((x, i) => {
+    const p = list[i - 1];
+    if (p && x.start - p.end >= 60 * 6e4) out.push(<div class={cx('dl-gap', x.start <= t && 'past')} key={'g' + x.id}><span>{durWords((x.start - p.end) / 1e3)} vrij</span></div>);
+    out.push(<DayItem x={x} t={t} key={x.id} />);
+  });
+  return (
+    <div class="day">
+      <a class="day-h" href={H('/agenda/dag')}><b>{label}</b><span>{dLong(day)}</span></a>
+      {out.length ? out : <div class="day-0"><I.Sun size={20} />{dayDiff(day, t) === 0 ? 'Niets gepland vandaag' : 'Niets gepland'}</div>}
+    </div>
+  );
+}
+
+export function Home() {
+  useTick(3e4);
+  const t = now();
+  const { data: agenda, loading: l1 } = useAgenda();
+  const { data: courses, loading: l2 } = useCourses();
+  const { data: ups, loading: l3 } = useUpdates();
+  const items = agenda || [];
+  const day = sod(t);
+  // the second column is the next day with something in it, not an empty weekend
+  let d2 = addDays(day, 1);
+  for (let i = 0; i < 5 && !items.some((x) => x.kind !== 'deadline' && x.start < addDays(d2, 1) && x.end > d2); i++) d2 = addDays(d2, 1);
+  if (!items.some((x) => x.kind !== 'deadline' && x.start < addDays(d2, 1) && x.end > d2)) d2 = addDays(day, 1);
+  const due = items.filter((x) => x.kind === 'deadline' && x.end > t).slice(0, 5);
+  const name = (x) => ({ ...x, course: ((courses || []).find((c) => c.pk === x.pk) || {}).title });
+  const news = (ups || []).filter((u) => !u.read), show = [...news, ...(ups || []).filter((u) => u.read)].slice(0, 6);
+  const per = {}; news.forEach((u) => { if (u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
+  return (
+    <Page title={cap(dLong(t))} sub={agenda ? daySentence(items, t) : ' '} id="home" class="home">
+      <Notices />
+      <div class="home-g">
+        <Sec title="Je dagen" more="Hele agenda" href={H('/agenda')} class="home-d">
+          {l1 ? <Skel n={4} h={74} /> : <div class="days"><DayCol day={day} items={items} t={t} label="Vandaag" /><DayCol day={d2} items={items} t={t} label={dayDiff(d2, t) === 1 ? 'Morgen' : cap(dLong(d2).split(' ')[0])} /></div>}
+        </Sec>
+        <div class="home-r">
+          <Sec title="Nieuw voor jou" more={news.length > 1 ? 'Alles gelezen' : ''} onMore={() => news.forEach(readUpdate)}>
+            {l3 ? <Skel n={5} /> : show.length ? <div class="rows tight">{show.map((u) => <UpdateRow u={u} key={u.id} />)}</div> : <Empty icon={I.CheckCheck} title="Je bent helemaal bij" />}
+          </Sec>
+        </div>
+      </div>
+      <div class="home-g low">
+        <Sec title="Je vakken" more="Alle vakken" href={H('/vakken')}>
+          {l2 ? <Skel n={2} h={150} /> : <div class="cts">{sideCourses(courses).slice(0, 6).map((c) => <CourseTile c={c} n={per[c.pk]} key={c.pk} />)}</div>}
+        </Sec>
+        <Sec title="Af te werken" more="Alle deadlines" href={H('/agenda/lijst')}>
+          {l1 ? <Skel n={4} /> : due.length ? <div class="rows tight">{due.map((d) => <DueRow d={name(d)} key={d.id} />)}</div> : <Empty icon={I.CircleCheck} title="Geen open deadlines" />}
+        </Sec>
+      </div>
+    </Page>
+  );
+}

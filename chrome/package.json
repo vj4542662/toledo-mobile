@@ -1,0 +1,15 @@
+{
+  "name": "toledo-chrome",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "demo": "node build.mjs --demo"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "lucide-preact": "^0.540.0",
+    "preact": "^10.27.0"
+  }
+}
