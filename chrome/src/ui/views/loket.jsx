@@ -1,9 +1,9 @@
-/* KU Loket: every student screen in plain words, and the screens themselves inside our frame. */
+/* KU Loket: every student screen in plain words. */
 import { useEffect, useState } from 'preact/hooks';
 import { LOKET, loketById, loketTo } from '../apps.js';
 import { Btn, Empty, Find, I } from '../kit.jsx';
 import { Page } from '../parts.jsx';
-import { api, H } from '../store.js';
+import { go, H } from '../store.js';
 import { cx, matches } from '../util.js';
 import { Ask } from './faq.jsx';
 
@@ -23,21 +23,9 @@ const Wiz = ({ steps, cur }) => <ol class="wiz">{steps.list.map((s, n) => <li ke
 /** the four steps of the ISP, above each of them */
 export const StepBar = ({ steps, cur }) => <header class="lf-h"><a class="ib" href={H('/isp')} title="Terug naar Mijn ISP" aria-label="Terug"><I.ArrowLeft size={20} /></a><Wiz steps={steps} cur={cur} /><Ask to="isp">Vragen over je ISP</Ask></header>;
 
-export function LoketFrame({ app, tab }) {
-  const x = loketById(app), [wait, setWait] = useState(true), [src, setSrc] = useState(''), name = (x && x.n) || 'KU Loket';
-  useEffect(() => { let on = true; Promise.resolve(api.beforeLoket && api.beforeLoket()).catch(() => {}).then(() => { if (on) setSrc(loketUrl(app, tab)); }); return () => { on = false; }; }, [app, tab]);
-  useEffect(() => { const t = setTimeout(() => setWait(false), 12e3); return () => clearTimeout(t); }, []);
-  if (x && x.web) return <Empty icon={x.i} title={x.n} action={<Btn kind="pri" icon={I.ExternalLink} href={x.web} newTab>Openen</Btn>}>KU Loket toont dit op een andere site. Het opent in een nieuw tabblad.</Empty>;
-  return (
-    <div class="lf">
-      <header class="lf-h">
-        <a class="ib" href={H('/loket')} title="Terug naar KU Loket" aria-label="Terug"><I.ArrowLeft size={20} /></a><div class="m"><h1>{name}</h1><small>{x && x.d}</small></div>
-        <Btn kind="line" small icon={I.ExternalLink} href={loketUrl(app, tab)} newTab>Nieuw tabblad</Btn>
-      </header>
-      <div class="lf-f">
-        {api.demo ? <Empty icon={x ? x.i : I.IdCard} title={name}>In de extensie staat hier het scherm van KU Loket zelf.</Empty> : src ? <iframe src={src} title={name} onLoad={() => setWait(false)} /> : null}
-        {wait && !api.demo ? <div class="lf-w"><i class="spin" />KU Loket wordt geopend</div> : null}
-      </div>
-    </div>
-  );
+/** an address of KU Loket that has no screen here: another page of ours shows it, or it opens in a new tab. Nothing opens in a frame any more. */
+export function LoketElsewhere({ app, tab }) {
+  const x = loketById(app), own = x && x.own;
+  useEffect(() => { if (own) go(own, true); }, [own]);
+  return own ? null : <Empty icon={x ? x.i : I.IdCard} title={x ? x.n : 'KU Loket'} action={<Btn kind="pri" icon={I.ExternalLink} href={(x && x.web) || loketUrl(app, tab)} newTab>Openen</Btn>}>KU Leuven toont dit op een andere site. Het opent in een nieuw tabblad.</Empty>;
 }

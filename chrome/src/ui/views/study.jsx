@@ -4,6 +4,7 @@ import { Btn, Chip, Empty, I, Modal, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page } from '../parts.jsx';
 import { api, H, useData } from '../store.js';
 import { clamp, cx, nf, plural } from '../util.js';
+import { loketUrl } from './loket.jsx';
 
 const useStudy = () => useData('study', () => api.study(), 30 * 6e4);
 const avg = (l) => { let a = 0, w = 0; l.forEach((c) => { if (c.n != null && c.sp) { a += c.n * c.sp; w += c.sp; } }); return w ? a / w : null; };
@@ -40,7 +41,7 @@ export function Study() {
   if (!data || !data.length) return <Empty icon={I.TrendingUp} title="Nog geen resultaten">Na je eerste examenperiode zie je hier je punten.</Empty>;
   const s = data[i] || data[0], rest = Math.max(0, s.total - s.got - s.now), all = s.years.flatMap((y) => y.c), a = avg(all);
   return (
-    <Page title="Studievoortgang" sub={s.name} acts={<Btn icon={I.ExternalLink} href={H('/loket/zr_1017')}>Openen in KU Loket</Btn>}>
+    <Page title="Studievoortgang" sub={s.name} acts={<Btn icon={I.ExternalLink} href={loketUrl('zr_1017')} newTab>Openen in KU Loket</Btn>}>
       {data.length > 1 ? <div class="chips" style={{ marginBottom: 18 }}>{data.map((x, k) => <Chip key={x.id} on={k === i} onClick={() => setI(k)}>{x.name}</Chip>)}</div> : null}
       <div class="sv">
         <div class="sv-b"><div class="sv-t"><b>{s.done ? 'Diploma behaald' : `${s.got} van ${s.total} studiepunten behaald`}</b><span>{!s.done && rest ? `Na dit jaar nog ${rest} te gaan` : ''}</span></div>

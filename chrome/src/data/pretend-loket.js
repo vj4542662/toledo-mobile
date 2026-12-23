@@ -3,12 +3,16 @@
 import { fromYmd } from '../ui/util.js';
 import * as apply from './pretend-apply.js';
 import * as stuvo from './pretend-stuvo.js';
+import * as again from './pretend-reenrol.js';
 import * as rest from './pretend-rest.js';
 import * as rooms from './pretend-rooms.js';
 import * as small from './pretend-small.js';
 
 const KEY = 'pretend', ok = (d, status = 200) => ({ status, body: { d } }), many = (results) => ok({ results }), none = { status: 204, html: '' };
 const bad = (status, value) => ({ status, body: { error: { code: 'ZC/001', message: { lang: 'nl', value } } } });
+/** asked while you enrol again */
+const HIN = (p) => /'HIN'/.test(p);
+const KOTS = ({ opKotJa, opKotNee, opKotJaMaar, opKotMisschien }) => ({ opKotJa, opKotNee, opKotJaMaar, opKotMisschien });
 const sapDay = (s) => { const d = new Date(fromYmd(s)); return `/Date(${Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())})/`; };
 const meta = (x) => ({ __metadata: { uri: 'https://x/', type: 'X' }, ...x }), later = { __deferred: { uri: 'https://x/' } };
 const adr = (o = {}) => meta({ street1: '', street2: '', street3: '', houseNumber: '', box: '', postalCode: '', city: '', country: '', country_txt: '', isCorrespondence: false, state: '', telephone: '', ...o });
@@ -23,7 +27,7 @@ const fresh = () => ({
   fin: { EmailadresRekopvolger: 'an.peeters@voorbeeld.be', Wanbetalerstatus: '0', HoofdingOverzicht: '', ReknrIns: 'BE68539007547034', ToonReknrOnk: true, Id: '00000001', ReknrOnk: '', RelatieRekopvolger: 'Mama', Bijdragecategorie: '' },
 });
 let D = fresh();
-export const reset = () => { D = fresh(); small.reset(); apply.reset(); stuvo.reset(); rest.reset(); };
+export const reset = () => { D = fresh(); small.reset(); apply.reset(); stuvo.reset(); rest.reset(); again.reset(); };
 export const now = () => D;
 
 const PRIVACY = { PRIVACYTEKST: 'Je gegevens, foto en studieresultaten komen in het studentenbestand van de universiteit. Je kan ze inkijken en laten verbeteren. Hieronder kies je wat KU Leuven nog meer mag doen.', ALMA: 'Ben je akkoord dat KU Leuven jouw aankoopgegevens in het studentenrestaurant koppelt aan jouw studentengegevens voor het maken van anonieme beleidsrapporten?', SECUNDAIR: 'Ben je akkoord dat KU Leuven jouw studieresultaten doorgeeft aan jouw school secundair onderwijs?', 'STUDENTENKRING ONTHAAL': 'Ben je akkoord dat KU Leuven jouw contactgegevens doorgeeft aan de studentenkring van jouw opleiding met het oog op de organisatie van onthaalactiviteiten?', 'STUDENTENKRING FOTOBOEK': 'Ben je akkoord dat KU Leuven jouw foto samen met je contactgegevens doorgeeft aan de studentenkring van jouw opleiding met het oog op de aanmaak van een fotoboek?', ALUMNI: 'Privacy vraag - alumni' };
@@ -32,7 +36,7 @@ const year = (y, sum, left, cat) => ({ DerdeBetalerTypes: y === '2026', Academie
 const prog = (programId, programDescription, from, to, opts) => ({ programId, programDescription, institutionDescription: 'KU Leuven', combinationDescription: 'TC101 BA HW', dateFrom: sapDay(from), dateTo: sapDay(to), toOptionSet: { results: opts.map((optionText) => ({ optionCategory: 'M', optionText })) } });
 
 const GET = {
-  ZL_RE_LOK_BEZ_SRV: rooms.GET, ...small.GET, ...apply.GET, ...stuvo.GET, ...rest.GET,
+  ZL_RE_LOK_BEZ_SRV: rooms.GET, ...small.GET, ...apply.GET, ...stuvo.GET, ...rest.GET, ...again.GET,
   ZC_MI_LOOPBAAN_SRV: {
     TekstSet: () => many([{ textId: 'INTRO', text: '<br><strong>Hier zie je een overzicht van je huidige en eventuele toekomstige inschrijving(en) aan de Associatie KU Leuven.</strong>' }]),
     AcademicYearSet: () => many([{ academicYear: '2026', description: 'Academiejaar 2026 - 2027', toProgramSet: { results: [prog('51016899', 'Bachelor in de handelswetenschappen (Brussel)', '2026-09-21', '2027-09-19', ['Afstudeerrichting: Marketing'])] } }]),
@@ -41,7 +45,7 @@ const GET = {
     InstitutionSet: () => many([{ institution: AT, academicYear: YR, institutionDescription: 'KU Leuven' }]),
     LongTextSet: () => many(Object.entries(PRIVACY).map(([type, t]) => ({ rubriek: 'PRIVACY', type, longText: '<br>' + t }))),
     BlockSet: () => many([['061', '000'], ['062', '621'], ['062', '623'], ['062', '625'], ['062', '626']].map(([blok, subblok]) => ({ sectie: '006', blok, subblok }))),
-    PrivacySet: () => ok(D.priv),
+    PrivacySet: (p) => ok(HIN(p) ? again.now().priv : D.priv),
   },
   ZC_EP_ICAL_SRV: { StudentSet: () => many([D.feed]) },
   ZC_MY_FIN_SRV: {
@@ -52,9 +56,9 @@ const GET = {
   },
   ZC_MI_ADRES_SRV: {
     InstitutionSet: () => many([{ institution: AT, academicYear: YR }]),
-    PersonalInfoSet: () => ok(D.person), CorrEmailAddressSet: () => many([{ seqnr: '1', email: 'lotte.vermeulen@student.kuleuven.be' }, { seqnr: '2', email: 'lotte@voorbeeld.be' }]),
+    PersonalInfoSet: (p) => ok(HIN(p) ? { ...D.person, ...again.now().kot, confirmed: again.now().seen } : D.person), CorrEmailAddressSet: () => many([{ seqnr: '1', email: 'lotte.vermeulen@student.kuleuven.be' }, { seqnr: '2', email: 'lotte@voorbeeld.be' }]),
     BlockSet: () => many([['004', '001'], ['004', '002'], ...['005', '006', '007', '009', '010', '011', '014'].map((b) => [b, '000'])].map(([blok, subblok]) => ({ sectie: '002', blok, subblok }))),
-    LongTextSet: () => many([['INTRO', 'Kijk je gegevens grondig na en pas aan waar nodig. Is je Belgisch domicilieadres niet meer correct, stuur dan een uitprint van je ID-kaartgegevens naar de dienst Inschrijvingen.'], ['NIET OP KOT', 'Verblijf je op een andere plaats dan op je domicilieadres, vul dan hier je verblijfsadres in.'], ['BUITENLANDS ADRES', 'Verblijf je in het buitenland? Vul dan hier je verblijfsadres in.'], ['CORRESPONDENTIEADRES', 'Hier kan je aanduiden op welk adres je jouw correspondentie wil ontvangen.'], ['DIENSTADRES', 'Geef hier je dienstadres in.']].map(([longTextId, t]) => ({ longTextId, longText: '<br>' + t }))),
+    LongTextSet: () => many([['INTRO', 'Kijk je gegevens grondig na en pas aan waar nodig. Is je Belgisch domicilieadres niet meer correct, stuur dan een uitprint van je ID-kaartgegevens naar de dienst Inschrijvingen.'], ['NIET OP KOT', 'Verblijf je op een andere plaats dan op je domicilieadres, vul dan hier je verblijfsadres in.'], ['BUITENLANDS ADRES', 'Verblijf je in het buitenland? Vul dan hier je verblijfsadres in.'], ['CORRESPONDENTIEADRES', 'Hier kan je aanduiden op welk adres je jouw correspondentie wil ontvangen.'], ['VRAAG KOT', 'KU Leuven geeft dit door aan de stad, zodat die weet hoeveel studenten er op kot zitten.'], ['DIENSTADRES', 'Geef hier je dienstadres in.']].map(([longTextId, t]) => ({ longTextId, longText: '<br>' + t }))),
   },
   ZA_ADDRESS_SRV: {
     CountrySet: () => many([['AF', 'Afghanistan'], ['BE', 'België'], ['DE', 'Duitsland'], ['FR', 'Frankrijk'], ['NL', 'Nederland'], ['ES', 'Spanje'], ['US', 'Verenigde Staten']].map(([countryCode, countryName]) => ({ countryCode, countryName }))),
@@ -65,13 +69,13 @@ const GET = {
 };
 const own = (now0, f) => { Object.entries(f).forEach(([k, v]) => { now0[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...now0[k], ...v } : v; }); return none; };
 const MERGE = {
-  ...apply.MERGE, ...stuvo.MERGE, ...rest.MERGE,
-  ZC_INSCH_STUDENT_SRV: { PrivacySet: (p, f) => own(D.priv, f) },
+  ...apply.MERGE, ...stuvo.MERGE, ...rest.MERGE, ...again.MERGE,
+  ZC_INSCH_STUDENT_SRV: { PrivacySet: (p, f) => own(HIN(p) ? again.now().priv : D.priv, f) },
   ZC_EP_ICAL_SRV: { StudentSet: () => { const n = +D.feed.Scheduleid.slice(1) + 1; return own(D.feed, { Scheduleid: 'A' + n, Schedulelink: `https://webwsp.aps.kuleuven.be/voorbeeld/uurrooster-a${n}.ics` }); } },
   ZC_MY_FIN_SRV: { StudentSet: (p, f) => own(D.fin, f) },
-  ZC_MI_ADRES_SRV: { PersonalInfoSet: (p, f) => (!f.toepassing || !f.instelling || !f.permanentAddress ? bad(400, 'Onvolledige gegevens') : f.gsm === '000' ? bad(400, 'Het gsm-nummer is niet geldig') : own(D.person, f)) },
+  ZC_MI_ADRES_SRV: { PersonalInfoSet: (p, f) => (!f.toepassing || !f.instelling || !f.permanentAddress ? bad(400, 'Onvolledige gegevens') : f.gsm === '000' ? bad(400, 'Het gsm-nummer is niet geldig') : (HIN(p) && again.room(f), own(D.person, { ...f, confirmed: false, ...(HIN(p) ? KOTS(D.person) : {}) }))) },
 };
-const POST = { ZL_RE_LOK_BEZ_SRV: rooms.POST, ...small.POST, ...apply.POST, ...stuvo.POST, ...rest.POST };
+const POST = { ZL_RE_LOK_BEZ_SRV: rooms.POST, ...small.POST, ...apply.POST, ...stuvo.POST, ...rest.POST, ...again.POST };
 export const SERVICES = new Set(Object.keys(GET));
 /** path = what comes after /sap/opu/odata/sap/, decoded. Answers { status, body or html, token } or null when it does not know the question */
 export function odata(method, path, headers = {}, json = null) {
@@ -79,5 +83,5 @@ export function odata(method, path, headers = {}, json = null) {
   if (method === 'HEAD') return { status: 200, token: KEY, html: '' };
   if (method === 'GET') return GET[svc][set] ? GET[svc][set](path, h) : null;
   if (h['x-csrf-token'] !== KEY) return { status: 403, html: 'CSRF token validation failed' };
-  const how = h['x-http-method'] || method, f = ({ MERGE, POST, DELETE: { ...apply.DELETE, ...stuvo.DELETE, ...rest.DELETE } }[how] || {})[svc]; return f && f[set] ? f[set](path, json, h) : null;
+  const how = h['x-http-method'] || method, f = ({ MERGE, POST, DELETE: { ...apply.DELETE, ...stuvo.DELETE, ...rest.DELETE, ...again.DELETE } }[how] || {})[svc]; return f && f[set] ? f[set](path, json, h) : null;
 }

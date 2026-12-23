@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.19.0', '2026-12-23', ['Je opnieuw inschrijven heeft een eigen scherm: je gegevens nakijken, je opleiding met fase en opties kiezen, de privacyvragen beantwoorden en indienen. Zolang KU Loket dicht is, lees je er hoe het gaat.', 'Geen enkel scherm van KU Loket opent nog als een kleine kopie van de oude site. Wat bij KU Leuven op een andere site staat, opent in een nieuw tabblad.']],
   ['0.18.0', '2026-12-23', ['Je bachelorproef of masterproef indienen heeft een eigen scherm. Links zie je wat er nog ontbreekt, rechts vul je je titel en samenvatting in, kies je je promotor en laad je bestanden op.']],
   ['0.17.0', '2026-12-23', ['De bevraging over je vakken heeft een eigen scherm: links je vragenlijsten per vak, rechts de vragen. Wat je invult blijft staan als je even naar een andere vragenlijst gaat.']],
   ['0.16.0', '2026-12-23', ['Gevaarlijke stoffen heeft een eigen scherm: zoek een stof op naam of CAS-nummer en zie meteen de symbolen, de gevaren en hoe je er veilig mee werkt.', 'Je maakt er ook etiketten in twee maten, past ze aan en drukt ze af op een stickervel.']],

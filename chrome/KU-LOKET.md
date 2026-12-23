@@ -13,7 +13,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 0442 ISP | ZC_ISP_ST_OPO_SRV | yes |
 | 0363 exam timetable | ZC_IER_SRV | yes |
 | 1027 enrolments | ZC_MI_LOOPBAAN_SRV | yes |
-| 1009 re-enrolment | ZC_HERINSCHRIJVING_SRV | |
+| 1009 re-enrolment | ZC_HERINSCHRIJVING_SRV, ZC_MI_ADRES_SRV, ZC_INSCH_STUDENT_SRV | yes, only ever seen closed; looking for another study and the messages open KU Loket |
 | 0332 exemptions | ZC_ST_VRIJ_AANVRAAG_SRV | yes |
 | 0292 thesis upload | ZA_ALG_PERS_SRCH_SRV, ZC_CI_UPLOAD_SRV | yes |
 | 1001 Stuvo | ZF_STUDIEFINANCIERING_SRV | yes |
@@ -130,11 +130,6 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   RegistrationSet {fileStatus: 'IG'}, after which nothing can be added. Documents: pdf, docx, xlsx, xls, jpg, gif, png, 10 MB.
 - 0292: zipSet ThesisSupervisorLinkSet thesises attachments supervisors coSupervisors evaluators files voorzitterSet verslaggeverSet assessorSet
   begeleiderSet, PersoonSet; creates, changes and removes; CreateZip.
-- 1009: `ApplicationSet(institution='..',academicYear='..')`: 404 = not started (KU Loket's own page then makes one at once, with a POST; ours must ask first),
-  400 "Op dit moment van het jaar kan je je niet herinschrijven." outside the season (read on 23/12/2026). ApplicationStatusSet?$expand=toProgressState are the
-  steps, RubriekSet the parts with status 1 nothing, 2 incomplete, 3 complete and `rubrieklink`: persInf is our own page of 1013, stud is another app
-  (zc_hi_stud), the rest are zc_oi_appl_<link> (priv, chat, ..). Handing in = PUT of the Application with status 005 made 010, or 030 made 035, only when every part but 007 is
-  complete. OverviewSet(..)?$expand is what you sign for. LongTextSet with rubriek OVERZICHT: statusText and statusTextOverzicht.
 - 0216: Users AcademicCals Events, and a Pdf.
 - 1015: `RoomSelectionSet?$filter=` with generalSearch, provinceId, city, campusId, subCampusId, street, buildingId, minCapacity, maxCapacity, roomType,
   equipment ("Krijtbord(2)"), switch (true: one of them is enough), available ("dd/mm/yyyy" or "dd/mm/yyyy - dd/mm/yyyy"), from and to (HHMMSS), noWeeks.
@@ -212,3 +207,26 @@ On 23/12/2026 there was no questionnaire to look at (the list was empty), so all
   - _ and . only, 50 characters. One main text, a pdf, under 40 MB, and only with a saved summary. Others up to 300 MB.
 - There is no handing in: KU Loket calls it complete when title, summary, pages, supervisor and main text are there.
 - All files in one: POST to `zipSet` with the header `Slug: <thesis>`, then `zipSet('Id')/$value`.
+
+## Enrolling again (1009, `views/reenrol.jsx`, `data/reenrol.js`)
+
+On 23/12/2026 it was closed, so what comes after "begin" is known from the code of its screens only.
+
+- Per row of `InstitutionSet` (institution, academicYear): `ApplicationSet(institution='..',academicYear='..')`. 404 = not begun (KU Loket's own page then
+  makes one at once, with a POST; ours asks first), 400 with a sentence = closed. `status` 005 yours to fill in, 030 sent back to you for a change; anything
+  else is handed in. Handing in = the same object back with status 010 (from 005) or 035 (from 030), only when every part but 007 is complete.
+- `ApplicationStatusSet` = the steps (Success, Warning, None), `RubriekSet` = the parts: `status` 1 nothing, 2 incomplete, 3 complete, `rubrieklink` persInf,
+  stud, priv are ours, the rest is `zc_oi_appl_<link>/index.html`. `LongTextSet` with rubriek OVERZICHT (statusText, statusTextOverzicht = what you agree to)
+  or STUDIEKEUZE. `OverviewSet(..)?$expand=toOverviewChoices/toCourseChoice,..` is what you sign for.
+- Personal data: the services of 1013 with toepassing HIN and sectie 002; blok 011 asks whether you live in a student room (`KOT` in `data/mine.js`:
+  opKotNee, opKotJa, opKotJaMaar = still looking, then only a town, opKotMisschien). `confirmed: true` makes the part complete.
+- Privacy: the service of 1012 with username '1', toepassing HIN, applicationCode '1' and sectie 006.
+- Studies: `ProposalSet` is what KU Leuven proposes (the list leaves the phase and the combination out, so ask the one you add by its key),
+  `toChoiceOfStudySet` what you chose. Adding and changing are both a POST `ChoiceOfStudySet` with all fields, taking away a DELETE. `complete` = nothing left to choose.
+  `getPhaseAmount`: amount = how many phases, overruleAllowed = you choose one, isEducatiefGraduaat = school subjects (`OnderwijsvakSet`, stiel1 and
+  stiel2) instead of options.
+- `OptionSet?$filter=programmeId, stage, moduleGroupingId, academicYear&$expand=toOptionCombinationSet`: options only go together in the combinations it
+  gives (firstChoice, secondChoice, thirdChoice, 00000000 = none). `moduleGroupingId eq null` = every option, not only what follows from what you take now;
+  `verleng` 1, 2, 3 = the one you follow already. The combination you end on goes in `moduleGroupingId`.
+- Not in the core yet, so these open KU Loket in a new tab: messages with Inschrijvingen (ZA_CHATBOX_SRV) and looking for another study, a loose course or a
+  micro-credential (`be.kuleuven.zc_zoek_opl`, ZoekSc, ZoekOpo, ZoekMc; their service was not looked up). Take them along when the core changes anyway.

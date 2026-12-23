@@ -4,6 +4,7 @@ import { Btn, Empty, I, Modal, Note, Seg, Skel } from '../kit.jsx';
 import { failed, Html, Oops, Page } from '../parts.jsx';
 import { api, H, prefs, savePref, useData, useS } from '../store.js';
 import { cx, now, relDay } from '../util.js';
+import { loketUrl } from './loket.jsx';
 
 const text = (o) => [o.year, o.prog].filter(Boolean).join(', ');
 function Ask({ g, onClose }) {
@@ -24,7 +25,7 @@ export function Attesten() {
   return (
     <Page title="Attesten" sub="Kies een attest. KU Loket mailt het als pdf naar je studentenmail.">
       {err ? <Oops icon={I.BadgeCheck} title="Je attesten laden niet" err={err} reload={reload} /> : !data ? <Skel n={5} h={66} /> : !data.length ? <Empty icon={I.BadgeCheck} title="Geen attesten">KU Loket biedt je nu geen attesten aan.</Empty> : <><Part t="Inschrijving" l={data.filter((x) => !x.results)} /><Part t="Resultaten en diploma's" l={data.filter((x) => x.results)} /></>}
-      <p class="src">Bron: <a href={H('/loket/zr_0202')}>Attesten in KU Loket</a></p>
+      <p class="src">Bron: <a href={loketUrl('zr_0202')} target="_blank" rel="noopener">Attesten in KU Loket</a></p>
       {g ? <Ask g={g} onClose={() => setG(null)} /> : null}
     </Page>
   );

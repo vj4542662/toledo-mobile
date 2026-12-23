@@ -54,19 +54,22 @@ function Photo({ at, onClose }) {
 }
 
 export function Details() {
-  const { data, loading, err, reload } = useData('~gegevens', () => api.mine.details(), 10 * 6e4), [i, setI] = useState(0), [edit, setEdit] = useState(''), [nr, setNr] = useState(false), { data: lands } = useData(edit && ['now', 'work', 'abroad'].includes(edit) ? 'landen' : null, () => api.mine.countries(), 30 * 864e5);
+  const { data, loading, err, reload } = useData('~gegevens', () => api.mine.details(), 10 * 6e4), [i, setI] = useState(0);
   const head = { title: 'Persoons- en contactgegevens', sub: 'Zo bereikt KU Leuven je. Kijk na of alles nog klopt.', acts: <ToLoket /> };
   if (loading || err) return <Page {...head}>{loading ? <Skel n={5} h={90} /> : <Oops icon={I.CircleUser} title="Je gegevens laden niet" err={err} reload={reload} />}</Page>;
   const x = data[i] || data[0]; if (!x) return <Page {...head}><Note>KU Loket heeft nu geen gegevens van jou.</Note></Page>;
-  const f = x.form, S = x.show, filled = (a) => !!(a.city || a.street), adr = { home: x.home, now: f.now, work: f.work, abroad: f.abroad }, post = POST.filter(([, k]) => filled(adr[k]) || (POST.find((p) => p[0] === f.corr) || [])[1] === k);
-  const save = async (v) => { await api.mine.saveDetails(x.at, v); await refresh('~gegevens', () => api.mine.details()); }, close = () => setEdit('');
+  return <Page {...head}><School list={data} cur={i} onPick={setI} /><You x={x} save={async (v) => { await api.mine.saveDetails(x.at, v); await refresh('~gegevens', () => api.mine.details()); }} /></Page>;
+}
+/** everything about you with a button to change each part. Also used when you enrol again, where KU Loket asks to look it all over */
+export function You({ x, save }) {
+  const [edit, setEdit] = useState(''), [nr, setNr] = useState(false), { data: lands } = useData(edit && ['now', 'work', 'abroad'].includes(edit) ? 'landen' : null, () => api.mine.countries(), 30 * 864e5);
+  const f = x.form, S = x.show, filled = (a) => !!(a.city || a.street), adr = { home: x.home, now: f.now, work: f.work, abroad: f.abroad }, post = POST.filter(([, k]) => filled(adr[k]) || (POST.find((p) => p[0] === f.corr) || [])[1] === k), close = () => setEdit('');
   const Adr = ({ k, t, lock, hint }) => { const a = adr[k], l = line(a), here = (POST.find((p) => p[0] === f.corr) || [])[1] === k; return (
     <Card title={t} lock={lock} edit={filled(a) ? 'Wijzigen' : 'Toevoegen'} onEdit={lock ? null : () => setEdit(k)}>{l.length ? <p class="ad">{l.map((y) => <span key={y}>{y}</span>)}{a.tel ? <span class="sub">{a.tel}</span> : null}{here ? <Tag tone="blue" icon={I.Mail}>Je post komt hier</Tag> : null}</p> : <p class="sub small">{hint || 'Nog niet ingevuld.'}</p>}</Card>
   ); };
   const intro = (h) => (h ? <Html html={h} /> : null);
   return (
-    <Page {...head}>
-      <School list={data} cur={i} onPick={setI} />
+    <>
       <div class="fm-g"><div>
         <h2 class="fm-t">Contact</h2>
         <div class="fm-2">
@@ -92,7 +95,7 @@ export function Details() {
       {edit === 'post' ? <Edit title="Waar wil je je post krijgen?" onClose={close} save={save} base={{ corr: f.corr }} fields={[{ k: 'corr', t: 'Adres', type: 'select', opts: [...(f.corr ? [] : [['', 'Kies een adres']]), ...post.map(([id, k, t]) => [id, `${t}: ${line(adr[k]).join(', ') || 'nog leeg'}`])], bad: must('Kies een adres.'), hint: 'Staat het juiste adres er niet bij? Vul het dan eerst in.' }]} /> : null}
       {['now', 'work', 'abroad'].includes(edit) ? <PlaceEdit key={edit} k={edit} a={f[edit]} lands={lands} intro={intro(x.text[edit])} post={(POST.find((p) => p[0] === f.corr) || [])[1] === edit} onClose={close} save={save} /> : null}
       {edit === 'face' ? <Photo at={x.at} onClose={(did) => { close(); if (did && api.photo) refresh('foto', () => api.photo()); }} /> : null}
-    </Page>
+    </>
   );
 }
 const TITLE = { now: 'Kot of andere verblijfplaats', work: 'Dienstadres', abroad: 'Adres in het buitenland' };

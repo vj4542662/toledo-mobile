@@ -34,6 +34,7 @@ function wake(at, asked) {
   if (waking[at]) return waking[at];
   if (Date.now() - (slept[at] || 0) < (asked ? 8e3 : 6e4)) return Promise.resolve(false);
   waking[at] = (async () => {
+    if (at === 'loket') await chrome.runtime.sendMessage({ op: 'tidy' }).catch(() => {}); // signing in there leaves cookies behind, too many and it refuses everything
     if (HERE === 'portal' && await frame(at)) return true;
     // a tab, even for a moment, only when you are waiting for the answer
     if (asked && Date.now() - (seen[at] || 0) > 5 * 6e4) { seen[at] = Date.now(); if (await tab(at)) return true; }

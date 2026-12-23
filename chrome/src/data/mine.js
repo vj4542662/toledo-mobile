@@ -27,19 +27,19 @@ export async function enrolments() {
 const PRIV = 'ZC_INSCH_STUDENT_SRV';
 /** [its block at KU Loket, the field, its text, a short name] */
 const ASK = [['621', 'stud_restaurant', 'ALMA', 'Aankopen in de Alma'], ['622', 'alumni', 'ALUMNI', 'Alumniwerking'], ['623', 'second_educ', 'SECUNDAIR', 'Je middelbare school'], ['624', 'stud_assoc', 'STUDENTENKRING', 'Je studentenkring'], ['625', 'stud_assoc_welc', 'STUDENTENKRING ONTHAAL', 'Onthaal door je studentenkring'], ['626', 'stud_assoc_photo', 'STUDENTENKRING FOTOBOEK', 'Fotoboek van je studentenkring'], ['627', 'employment', 'TEWERKSTEL', 'Tewerkstelling'], ['628', 'vacancy', 'VACATURE', 'Vacatures'], ['629', 'search_engine', 'ZOEKROBOT', 'Zoekmachines']];
-const privKey = (id) => `PrivacySet(username='0',institution=${q(id)},toepassing='STU')`;
-export async function privacy() {
-  return Promise.all((await schools(PRIV)).map(async (s) => {
-    const [texts, blocks, now] = await Promise.all([soft(get(PRIV, 'LongTextSet?' + where({ academicYear: s.y, institution: s.id, rubriek: 'PRIVACY', toepassing: 'STU' }))), get(PRIV, 'BlockSet?' + where({ acjaar: s.y, instelling: s.id, applicationCode: '0', toepassing: 'STU' })).then(rows), get(PRIV, privKey(s.id)).then(one)]);
-    const text = (k) => { const v = html((texts.find((t) => str(t.type) === k) || {}).longText); return /^\W*privacy vraag/i.test(v.replace(/<[^>]+>/g, '').trim()) ? '' : v; };
-    return { at: s, intro: text('PRIVACYTEKST'), list: ASK.filter(([b]) => blocks.some((x) => str(x.blok) === '062' && str(x.subblok) === b)).map(([, k, t, name]) => ({ k, t: name, text: text(t), v: /^[X-]$/.test(str(now[k])) ? str(now[k]) : '' })) };
-  }));
+/** KU Loket asks the same twice: any day of the year (STU) and again when you enrol for the next year (HIN) */
+const privKey = (id, how) => `PrivacySet(username='${how === 'HIN' ? 1 : 0}',institution=${q(id)},toepassing='${how}')`;
+export async function privacyOf(s, how = 'STU') {
+  const [texts, blocks, now] = await Promise.all([soft(get(PRIV, 'LongTextSet?' + where({ academicYear: s.y, institution: s.id, rubriek: 'PRIVACY', toepassing: how }))), get(PRIV, 'BlockSet?' + where({ acjaar: s.y, instelling: s.id, applicationCode: how === 'HIN' ? '1' : '0', toepassing: how, ...(how === 'HIN' ? { sectie: '006' } : {}) })).then(rows), get(PRIV, privKey(s.id, how)).then(one)]);
+  const text = (k) => { const v = html((texts.find((t) => str(t.type) === k) || {}).longText); return /^\W*privacy vraag/i.test(v.replace(/<[^>]+>/g, '').trim()) ? '' : v; };
+  return { at: s, intro: text('PRIVACYTEKST'), list: ASK.filter(([b]) => blocks.some((x) => str(x.blok) === '062' && str(x.subblok) === b)).map(([, k, t, name]) => ({ k, t: name, text: text(t), v: /^[X-]$/.test(str(now[k])) ? str(now[k]) : '' })) };
 }
+export const privacy = async () => Promise.all((await schools(PRIV)).map((s) => privacyOf(s)));
 /** v = { field: 'X' or '-' } */
-export async function savePrivacy(at, v) {
-  const now = bare(one(await get(PRIV, privKey(at.id))));
-  await put(PRIV, 'MERGE', privKey(at.id), { ...now, ...v, institution: at.id, academicYear: str(now.academicYear) || at.y, username: str(now.username) || '0' });
-  const then = one(await get(PRIV, privKey(at.id))); if (Object.entries(v).some(([k, x]) => str(then[k]) !== x)) throw lost('je keuze');
+export async function savePrivacy(at, v, how = 'STU') {
+  const k = privKey(at.id, how), now = bare(one(await get(PRIV, k)));
+  await put(PRIV, 'MERGE', k, { ...now, ...v, institution: at.id, academicYear: how === 'HIN' ? at.y : str(now.academicYear) || at.y, username: str(now.username) || '0' });
+  const then = one(await get(PRIV, k)); if (Object.entries(v).some(([k, x]) => str(then[k]) !== x)) throw lost('je keuze');
 }
 
 /* ---- your timetable in another calendar */
@@ -79,36 +79,39 @@ export function iban(v) {
 export const groups = (v) => str(v).replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ');
 
 /* ---- contact details */
-const ADR = 'ZC_MI_ADRES_SRV', FIND = 'ZA_ADDRESS_SRV', meKey = (id) => `PersonalInfoSet(toepassing='STU',instelling=${q(id)})`;
+const ADR = 'ZC_MI_ADRES_SRV', FIND = 'ZA_ADDRESS_SRV', meKey = (id, how) => `PersonalInfoSet(toepassing='${how}',instelling=${q(id)})`;
 const place = (a) => ({ land: str((a || {}).country), landName: str((a || {}).country_txt), zip: str((a || {}).postalCode), city: str((a || {}).city), state: str((a || {}).state), street: [str((a || {}).street1), str((a || {}).street2), str((a || {}).street3)].filter(Boolean).join(', '), nr: str((a || {}).houseNumber), box: str((a || {}).box), tel: str((a || {}).telephone) });
 /** our names for the fields, and theirs */
 const FIELDS = { call: 'callName', own: 'privateEmail', gsm: 'gsm', mail: 'commEmail', lang: 'communicationLanguage', corr: 'corrAddress', iceFirst: 'icePersFrstName', iceLast: 'icePersLastName', iceTel: 'icePersTelephone', iceMail: 'icePersEmail', iceWho: 'icePersRelation' };
 const PLACES = { now: 'currentAddress', work: 'workAddress', abroad: 'foreignAddress' };
 const form = (r) => ({ ...Object.fromEntries(Object.entries(FIELDS).map(([k, f]) => [k, str(r[f])])), ...Object.fromEntries(Object.entries(PLACES).map(([k, f]) => [k, place(r[f])])) });
-export async function details() {
-  const [all, mails] = await Promise.all([schools(ADR), soft(get(ADR, 'CorrEmailAddressSet'))]);
+/** when you enrol again KU Loket also asks whether you live in a student room: [our word, its field, the answer] */
+export const KOT = [['nee', 'opKotNee', 'Nee'], ['ja', 'opKotJa', 'Ja, en ik heb al een adres'], ['zoek', 'opKotJaMaar', 'Ja, maar ik heb nog geen adres'], ['weet', 'opKotMisschien', 'Ik weet het nog niet']];
+export async function details(at, how = 'STU') {
+  const [all, mails] = await Promise.all([at ? [at] : schools(ADR), soft(get(ADR, 'CorrEmailAddressSet'))]);
   return Promise.all(all.map(async (s) => {
-    const [r, blocks, texts] = await Promise.all([get(ADR, meKey(s.id)).then(one), soft(get(ADR, 'BlockSet?' + where({ acjaar: s.y, instelling: s.id, toepassing: 'STU' }))), soft(get(ADR, 'LongTextSet?' + where({ academicYear: s.y, institution: s.id, toepassing: 'STU' })))]);
+    const [r, blocks, texts] = await Promise.all([get(ADR, meKey(s.id, how)).then(one), soft(get(ADR, 'BlockSet?' + where(how === 'HIN' ? { instelling: s.id, sectie: '002', toepassing: how } : { acjaar: s.y, instelling: s.id, toepassing: how }))), soft(get(ADR, 'LongTextSet?' + where({ academicYear: s.y, institution: s.id, toepassing: how })))]);
     const has = (b, k) => blocks.some((x) => str(x.blok) === b && (!k || str(x.subblok) === k)), text = (k) => html((texts.find((t) => str(t.longTextId) === k) || {}).longText);
     return { at: s, form: form(r), home: place(r.permanentAddress), mails: [...new Set([...mails.map((m) => str(m.email)), str(r.commEmail)])].filter(Boolean),
       me: { name: [str(r.firstName), str(r.name)].filter(Boolean).join(' '), born: day(r.birthDate) || oldDay(r.birthDate), place: [str(r.birthPlace), str(r.birthCountry)].filter(Boolean).join(', '), nation: str(r.nationality), nr: str(r.ssn), school: str(r.primEmail) },
-      show: { call: has('004', '001'), own: has('004', '002'), home: has('005'), now: has('006'), ice: has('007'), work: has('009'), abroad: has('010'), face: has('014') },
-      text: { intro: text('INTRO'), now: text('NIET OP KOT'), abroad: text('BUITENLANDS ADRES'), work: text('DIENSTADRES'), corr: text('CORRESPONDENTIEADRES'), home: text('DOMICILIEADRES') } };
+      show: { call: has('004', '001'), own: has('004', '002'), home: has('005'), now: has('006'), ice: has('007'), work: has('009'), abroad: has('010'), kot: has('011'), face: has('014') }, kot: (KOT.find(([, f]) => yes(r[f])) || [''])[0],
+      text: { intro: text('INTRO'), now: text('NIET OP KOT'), abroad: text('BUITENLANDS ADRES'), work: text('DIENSTADRES'), corr: text('CORRESPONDENTIEADRES'), home: text('DOMICILIEADRES'), kot: text('VRAAG KOT'), room: text('WEL OP KOT') } };
   }));
 }
 /** a birthday is before 2000 for some of us */
 const oldDay = (v) => { const m = /\/Date\((-?\d+)/.exec(str(v)); if (!m) return 0; const u = new Date(Number(m[1])); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()).getTime(); };
 /** v = what changed, with our names; an address goes whole. KU Loket wants everything back, so what you did not touch is what it has now */
-export async function saveDetails(at, v) {
-  const now = bare(one(await get(ADR, meKey(at.id)))), o = { ...now, toepassing: 'STU', instelling: at.id };
+export async function saveDetails(at, v, how = 'STU') {
+  const now = bare(one(await get(ADR, meKey(at.id, how)))), o = { ...now, toepassing: how, instelling: at.id };
   Object.entries(v).forEach(([k, x]) => {
     if (FIELDS[k]) { o[FIELDS[k]] = str(x); return; }
+    if (k === 'kot') { KOT.forEach(([w, f]) => { o[f] = w === x; }); return; } if (k === 'seen') { o.confirmed = true; return; }
     const was = now[PLACES[k]] || {}, same = place(was).street === x.street;
     o[PLACES[k]] = { ...was, country: x.land, country_txt: x.landName, postalCode: x.zip, city: x.city, state: x.state, ...(same ? {} : { street1: x.street, street2: '', street3: '' }), houseNumber: x.nr, box: x.box, telephone: x.tel };
   });
-  await put(ADR, 'MERGE', meKey(at.id), o);
-  const then = form(one(await get(ADR, meKey(at.id)))), eq = (a, b) => str(a).toLowerCase() === str(b).toLowerCase();
-  if (Object.entries(v).some(([k, x]) => (FIELDS[k] ? !eq(then[k], x) : !eq(then[k].zip, x.zip) || !eq(then[k].street, x.street) || !eq(then[k].nr, x.nr)))) throw lost('je gegevens');
+  await put(ADR, 'MERGE', meKey(at.id, how), o);
+  const then = form(one(await get(ADR, meKey(at.id, how)))), eq = (a, b) => str(a).toLowerCase() === str(b).toLowerCase();
+  if (Object.entries(v).some(([k, x]) => (FIELDS[k] ? !eq(then[k], x) : !PLACES[k] ? false : !eq(then[k].zip, x.zip) || !eq(then[k].street, x.street) || !eq(then[k].nr, x.nr)))) throw lost('je gegevens');
 }
 /* ---- addresses to choose from: a Belgian address comes from KU Loket's own list of towns and streets */
 export async function countries() { const l = rows(await get(FIND, 'CountrySet')).map((c) => ({ id: str(c.countryCode), t: str(c.countryName) })).filter((c) => c.id && c.t), top = ['BE', 'NL', 'FR', 'DE', 'LU']; return l.sort((a, b) => (top.indexOf(a.id) + 1 || 9) - (top.indexOf(b.id) + 1 || 9) || a.t.localeCompare(b.t, 'nl')); }

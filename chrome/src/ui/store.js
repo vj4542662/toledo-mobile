@@ -1,5 +1,5 @@
 /* App state, data with a cache ("show what we have, then refresh"), and navigation. */
-import { useEffect, useReducer, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 
 /* ---- the data source: the real one in the extension, an invented one in the demo */
 export let api = null;
@@ -11,7 +11,7 @@ export const S = { path: '/', toast: null, theme: 'auto', mini: false, favs: nul
 export function set(patch) { Object.assign(S, patch); subs.forEach((f) => f()); }
 export function useS() {
   const [, tick] = useReducer((n) => n + 1, 0);
-  useEffect(() => { subs.add(tick); return () => subs.delete(tick); }, []);
+  useLayoutEffect(() => { subs.add(tick); return () => subs.delete(tick); }, []); // before any other effect: one of those may already go to another page
   return S;
 }
 let toastT = 0;
