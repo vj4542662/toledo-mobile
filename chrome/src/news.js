@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.6.4', '2026-12-23', ['Het kijkscherm van een weblecture volgt nu je instelling voor licht of donker.']],
   ['0.6.3', '2026-12-23', ['Groepsruimtes: je ziet nu welk lokaal het is, ook als de naam lang is.', 'Sport toont alleen dagen waarop er sessies zijn, en Alma begint bij een restaurant dat open is.']],
   ['0.6.2', '2026-12-23', ['Een nieuwe versie start vanzelf zodra haar bestanden in de map van de extensie staan. De extensie kan die bestanden niet zelf vervangen, want Chrome houdt dat tegen. De knop daarvoor is dus weg.', 'In de ECTS-fiche staan semester en taal nu in het Nederlands.']],
   ['0.6.1', '2026-12-23', ['Een weblecture opent nu in een donker scherm over alles heen, met ernaast een tabblad voor de tekst en een voor je andere opnames van het vak. Met Esc of het kruisje ga je terug.']],

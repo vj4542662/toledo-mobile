@@ -136,7 +136,7 @@ function Others({ c, x }) {
   );
 }
 
-/** a video has a dark screen of its own over the whole page, with the text and the other recordings next to it */
+/** a video has a screen of its own over the whole page, with the text and the other recordings next to it */
 export function Player({ c, x, close }) {
   const v = x.video, T = api.transcript, rec = recorded(x.title);
   const [time, setTime] = useState(0), [ask, setAsk] = useState(false), [sec, setSec] = useState(secOf(v));
@@ -180,7 +180,7 @@ export function Player({ c, x, close }) {
   const free = (e) => { const a = document.activeElement; if (e.detail && a && a.tagName === 'BUTTON' && el.current.contains(a) && !a.closest('.modal')) el.current.focus({ preventScroll: true }); };
   const facts = [c.title, rec ? rec.room : '', sec ? durWords(sec) : '', !rec && x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ');
   return createPortal(
-    <div class={cx('tmx dark cine', !side && 'wide')} ref={el} onClick={free} tabIndex={-1} role="dialog" aria-label={filmName(x.title)}>
+    <div class={cx('cine', !side && 'wide')} ref={el} onClick={free} tabIndex={-1} role="dialog" aria-label={filmName(x.title)}>
       <header class="cine-h">
         <IconBtn icon={I.X} label="Sluiten (Esc)" onClick={close} />
         <span class="m"><b>{filmName(x.title)}</b><small>{facts}</small></span>
