@@ -66,6 +66,6 @@ export function Combo({ value, look, show, onPick, onText, min = 2, placeholder,
 }
 
 /** says that you changed something that is not saved yet; stays in sight while you scroll */
-export const SaveBar = ({ title, sub = 'Nog niet bewaard', busy, off, onUndo, onSave }) => <div class="sr-s fm-s"><span class="m"><b>{title}</b><small>{sub}</small></span><Btn kind="ghost" onClick={onUndo} disabled={busy}>Ongedaan maken</Btn><Btn kind="pri" onClick={onSave} busy={busy} disabled={off}>Bewaren</Btn></div>;
+export const SaveBar = ({ title, sub = 'Nog niet bewaard', undo = 'Ongedaan maken', save = 'Bewaren', busy, off, onUndo, onSave }) => <div class="sr-s fm-s"><span class="m"><b>{title}</b><small>{sub}</small></span><Btn kind="ghost" onClick={onUndo} disabled={busy}>{undo}</Btn><Btn kind="pri" onClick={onSave} busy={busy} disabled={off}>{save}</Btn></div>;
 /** KU Leuven or another school of the association: only when you are enrolled at more than one */
 export const School = ({ list, cur, onPick }) => (list.length > 1 ? <nav class="chips" aria-label="Instelling">{list.map((x, i) => <button type="button" key={x.at.id} class={cx('chip', i === cur && 'on')} onClick={() => onPick(i)}>{x.at.t}</button>)}</nav> : null);

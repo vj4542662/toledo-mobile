@@ -8,7 +8,7 @@ import { api, mutate, toast, useData } from '../store.js';
 
 /** who to ask for a bus pass when you did not do so when you enrolled, as KU Loket has it */
 const ASK = [['KU Leuven, campus Leuven of Kortrijk', 'Formulier invullen', 'https://www.kuleuven.be/inschrijvingen/contact-aanvragen/attesten-nl/buspasaanvraag.html'], ['LUCA, campus Lemmens of C-Mine', 'inschrijvingen@luca-arts.be', 'mailto:inschrijvingen@luca-arts.be'], ['UCLL', 'Formulier invullen', 'https://ucll.topdesk.net/tas/public/ssp/content/serviceflow?unid=e60a91a001e345599eeb91b07f2e1f9c&from=20648565-3904-4f6d-900b-890c832fbd48&openedFromService=true'], ['VIVES', 'Mail met je studentennummer', 'mailto:studentenadministratie.kortrijk@vives.be']];
-const cut = (v) => v.replace(/\D/g, '').slice(0, 19), show = (v) => cut(v).replace(/^(\d{4})(\d{0,10})(\d{0,4})(\d{0,1})$/, (_, a, b, c, d) => [a, b, c, d].filter(Boolean).join(' '));
+const cut = (v) => v.replace(/\D/g, '').slice(0, 19), show = (v) => cut(v).replace(/(\d{4})(?=\d)/g, '$1 ');
 
 export function Mobib() {
   const { data, loading, err, reload } = useData('mobib', () => api.small.mobib(), 6e5), [no, setNo] = useState(''), [tried, setTried] = useState(false), [other, setOther] = useState(false), [busy, setBusy] = useState(false), raw = cut(no);

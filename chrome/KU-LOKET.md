@@ -14,11 +14,11 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 0363 exam timetable | ZC_IER_SRV | yes |
 | 1027 enrolments | ZC_MI_LOOPBAAN_SRV | yes |
 | 1009 re-enrolment | ZC_HERINSCHRIJVING_SRV | |
-| 0332 exemptions | ZC_ST_VRIJ_AANVRAAG_SRV | |
+| 0332 exemptions | ZC_ST_VRIJ_AANVRAAG_SRV | yes |
 | 0292 thesis upload | ZA_ALG_PERS_SRCH_SRV, ZC_CI_UPLOAD_SRV | |
 | 1001 Stuvo | ZF_STUDIEFINANCIERING_SRV | |
-| 0187 statutes | ZC_STATUUT_SRV | |
-| 0358 using facilities | ZC_FAC_INZ_SRV | |
+| 0187 statutes | ZC_STATUUT_SRV | yes |
+| 0358 using facilities | ZC_FAC_INZ_SRV | yes |
 | 1010 MOBIB | ZC_MOBIB_SRV | yes |
 | 1013 personal data | ZC_MI_ADRES_SRV, ZA_ADDRESS_SRV | yes |
 | 1006 finances | ZC_MY_FIN_SRV | yes |
@@ -122,8 +122,12 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 
 ## The other screens: what they call
 
-- 0332: reads RegistrationSet ModuleRequestSet TeachingActivityRequestSet NameValueSet AttachmentSet AcquiredCreditSet ModuleComponentSet
-  PriorCourseOfStudySet ModuleSet LongTextSet; creates ModuleRequestSet, attachments.
+- 0332 (`data/exempt.js`, `views/exempt.jsx`): RegistrationSet, `editable` X = you may apply. Its ModuleRequest needs `$filter=courseOfStudy eq '…'` (else 400).
+  Status NI (not handed in) and EX (more information asked) can be changed, IG IB VG NV not; nothing new while one is IB, IG or EX; only NI can be deleted.
+  NameValueSet says which fields of an earlier study are needed (V must, O may), the kinds of document (TYPEBIJLAGE EXA ECT AND) and the reasons for a refusal.
+  ModuleComponentSet gives the parts of a course, exclusionCode = why you cannot ask it. Saving = one POST ModuleRequestSet with ToTeachingActivityRequest,
+  ToAcquiredCredit and ToAttachment, then each document to `ModuleRequestSet(…)/ToAttachment` with the header `slug: name|KIND`. Handing in = MERGE
+  RegistrationSet {fileStatus: 'IG'}, after which nothing can be added. Documents: pdf, docx, xlsx, xls, jpg, gif, png, 10 MB.
 - 0292: zipSet ThesisSupervisorLinkSet thesises attachments supervisors coSupervisors evaluators files voorzitterSet verslaggeverSet assessorSet
   begeleiderSet, PersoonSet; creates, changes and removes; CreateZip.
 - 1009: `ApplicationSet(institution='..',academicYear='..')`: 404 = not started (KU Loket's own page then makes one at once, with a POST; ours must ask first),
@@ -148,10 +152,16 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   and `$expand=NPBoeking2Categorie` it is one week with the hours per kind of work. POST CategorieSet adds Tijd "00:30" or takes "-00:30" away; the same with
   Compleet closes a course, and with the header `week: X` the whole week. POST BoekingSet {OpoObjid, Uitstappen}, POST StudentSet {interval}. Its graphs are
   another app (zr_0439), which we link to. On 23/12/2026 the real account followed no course, so the real names of the kinds of work were not seen.
-- 0187: StatuteApplicationSet AttachmentSet ChatlineSet ChatboxSet RegistrationSet TextSet AllStatutesSet FaciliteitStatuutSet,
-  ReadApplicationSettings CheckChangeStatuteApplication CheckAutorisatie LopendeStatuutAanvragen. 0358: FaciliteitInzetAanvraagSet
-  InzetbaarMomentSet FaciliteitSet RegistratieSet BoekingSet, GeattesteerdeFaciliteiten InzetbareMomenten NietInzetbareMomenten
-  InzetbareBoekingen AnnuleerFaciliteitInzetAanvraag.
+- 0187 (`data/statute.js`, `views/statute.jsx`): kinds BI FB KU MZ SO SP WS, per school and academic year. statutematrixSet (status 'nieuw' or VO, ID, …) says
+  which parts of the form are shown; a part it does not name is shown. VO = kept, ID = handed in, AN = cancelled. FaciliteitStatuutSet = what you can ask, for a new
+  application with a filter, for one that exists under StatuteApplicationSet(GUID='…'). TextSet = the explanations (SubType algemeen, voorupload, upload,
+  communicatie, faciliteiten, INTROFB), DomeinSet = the lists to choose from. Saving = POST StatuteApplicationSet with ToFaciliteitStatuutSet, documents to
+  `StatuteApplicationSet(GUID='…')/ToAttachmentSet` (slug as in 0332), chat = POST ChatlineSet {hostId, chatLine}. From 2026 on BI needs a facility or
+  BioStudyGrantCertificateRequired. Looking up a study you are not enrolled in is another library: we link to KU Loket for that.
+- 0358 (`data/facil.js`, `views/facil.jsx`): RegistratieSet, Examenverwerkingstype R = January, June, September (Perid 005 006 007), else first and second chance
+  (006 007). InzetbareMomenten, NietInzetbareMomenten and InzetbareBoekingen take stobjid, scobjid, acjaar, perid, faciliteit. FacultInzetbaar X = may be chosen;
+  FacultInperking = a limit of the faculty, then KU Loket has no "select all". Bsoort 9998 = a test or paper you add yourself (Evaluatiemoment and a remark needed),
+  9999 = "Andere" (remark needed). One POST FaciliteitInzetAanvraagSet per exam; AnnuleerFaciliteitInzetAanvraag is a GET that changes something.
 - 0097: products nodes subNodes productDatas labels labelUnits hPhrases pPhrases dangerSymbols definitions productPdfs synonyms labelPdfs.
 - 0171: QuestionnaireMasters(acad_year,semester,appraisalid) Courses Formats Teachers QuestionnaireDetails QuestionsFixed AnswerOptions
   QuestionsVariable Activities VariableTexts AnswerContents; creates Answers.

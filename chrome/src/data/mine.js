@@ -106,7 +106,7 @@ export async function saveDetails(at, v) {
     const was = now[PLACES[k]] || {}, same = place(was).street === x.street;
     o[PLACES[k]] = { ...was, country: x.land, country_txt: x.landName, postalCode: x.zip, city: x.city, state: x.state, ...(same ? {} : { street1: x.street, street2: '', street3: '' }), houseNumber: x.nr, box: x.box, telephone: x.tel };
   });
-  try { await put(ADR, 'MERGE', meKey(at.id), o); } catch (e) { if (e.why && e.status === 400) e.nl = `KU Loket aanvaardt dit niet: ${e.why}`; throw e; }
+  await put(ADR, 'MERGE', meKey(at.id), o);
   const then = form(one(await get(ADR, meKey(at.id)))), eq = (a, b) => str(a).toLowerCase() === str(b).toLowerCase();
   if (Object.entries(v).some(([k, x]) => (FIELDS[k] ? !eq(then[k], x) : !eq(then[k].zip, x.zip) || !eq(then[k].street, x.street) || !eq(then[k].nr, x.nr)))) throw lost('je gegevens');
 }

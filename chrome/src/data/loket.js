@@ -18,9 +18,11 @@ export async function key(svc) {
   if (!t || /required/i.test(t)) throw new NetError('geen sleutel', { at: 'loket', auth: true, status: 401 });
   return { 'X-CSRF-Token': t, 'sap-language': 'NL' };
 }
+/** the reason KU Loket gives for a refusal, when it is a sentence and not a code */
+const told = (e) => { if (e.status === 400 && !e.nl && /\S \S/.test(e.why || '') && !/exception|\bRFC\b|resource|segment/i.test(e.why)) e.nl = `KU Loket aanvaardt dit niet: ${e.why}`; return e; };
 /** one change. how: POST makes something new, MERGE changes the fields you give, DELETE removes; extra: headers that say something about it */
 export async function put(svc, how, path, json, extra) {
-  const h = { ...(await key(svc)), ...extra }, r = await ask(ROOT + svc + '/' + at200(path), { method: 'POST', as: 'all', headers: { Accept: 'application/json', ...h, ...(how === 'POST' ? {} : { 'X-HTTP-Method': how }) }, ...(json ? { json } : {}) });
+  const h = { ...(await key(svc)), ...extra }, r = await ask(ROOT + svc + '/' + at200(path), { method: 'POST', as: 'all', headers: { Accept: 'application/json', ...h, ...(how === 'POST' ? {} : { 'X-HTTP-Method': how }) }, ...(json ? { json } : {}) }).catch((e) => { throw told(e); });
   try { return (JSON.parse(r.text) || {}).d || null; } catch { return null; }
 }
 /** several changes that KU Loket takes together or not at all: [[how, path, fields]] */
@@ -210,7 +212,7 @@ export async function room(id) {
   const j = await get('ZL_RE_LOK_FICHE_SRV', `roomSet('${id}')?$expand=mediaSet,resourceSet,responsibleSet,infoLinkSet`), d = (j && j.d) || {}, code = str(d.number), m = /^(\S+)\s+(-?\d{1,2})\.(\w+)$/.exec(code), fl = m ? parseInt(m[2], 10) : NaN;
   const street = str(d.buildingStreetHouseNr).replace(/\s{2,}/g, ' '), city = [str(d.buildingPostalCode), str(d.buildingCity)].filter(Boolean).join(' '), media = list(d.mediaSet).filter((x) => /^https:/.test(str(x.url))), kit = list(d.resourceSet), n = (v) => Number(str(v).replace(/^0+(?=\d)/, '')) || 0, exam = kit.find((r) => /examencapaciteit/i.test(r.description || ''));
   const by = {}; kit.filter((r) => str(r.description) && !/examencapaciteit|code (geel|oranje)/i.test(r.description)).forEach((r) => { (by[str(r.group) || 'Andere'] = by[str(r.group) || 'Andere'] || []).push(str(r.description) + (n(r.quantity) > 1 ? ` (${n(r.quantity)})` : '')); });
-  return { id, code, b: str(d.buildingNr), name: nice(d.name), building: str(d.buildingName).replace(/^\S*\d\S*\s+(?=\S)/, '') || str(d.buildingName), type: str(d.type), aula: /aula|auditor/i.test(`${str(d.type)} ${str(d.name)}`), floor: Number.isNaN(fl) ? '' : fl === 0 ? 'Gelijkvloers' : fl < 0 ? `Kelder ${fl}` : `Verdieping ${fl}`, sign: m ? { b: m[1], f: m[2], r: m[3] } : null, address: [street, city].filter(Boolean).join(', '), seats: n(d.capacity), examSeats: exam ? n(exam.quantity) : 0, surface: str(d.surface), access: str(d.access), kit: Object.entries(by).map(([t, l]) => ({ t, l })),
+  return { id, code, b: str(d.buildingNr), name: nice(d.name).toLowerCase() === str(d.type).toLowerCase() ? '' : nice(d.name), building: str(d.buildingName).replace(/^\S*\d\S*\s+(?=\S)/, '') || str(d.buildingName), type: str(d.type), aula: /aula|auditor/i.test(`${str(d.type)} ${str(d.name)}`), floor: Number.isNaN(fl) ? '' : fl === 0 ? 'Gelijkvloers' : fl < 0 ? `Kelder ${fl}` : `Verdieping ${fl}`, sign: m ? { b: m[1], f: m[2], r: m[3] } : null, address: [street, city].filter(Boolean).join(', '), seats: n(d.capacity), examSeats: exam ? n(exam.quantity) : 0, surface: str(d.surface), access: str(d.access), kit: Object.entries(by).map(([t, l]) => ({ t, l })),
     photos: media.filter((x) => /^(jpe?g|png)$/i.test(str(x.type))).map((x) => str(x.url)), plans: media.filter((x) => /^pdf$/i.test(str(x.type))).map((x) => str(x.url)), map: /^https:/.test(str(d.locationUrl)) ? str(d.locationUrl) : '', people: list(d.responsibleSet).map((r) => str(r.name)).filter(Boolean), owner: str(d.assignedTo1),
     route: m && fl >= 0 && /^\d{1,4}$/.test(m[3]) && /^\d+-\d+$/.test(str(d.buildingNr)) ? `https://www.kuleuven.be/kulag/nl/lokaal/${str(d.buildingNr)}-${pad(fl)}${m[3].padStart(4, '0')}/onderwijs` : '' };
 }
