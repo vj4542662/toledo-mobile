@@ -13,9 +13,13 @@ export const MEDIA = 'https://cfvod.kaltura.com';
 export const GUIDE = 'https://onderwijsaanbod.kuleuven.be';
 export const KURT = 'https://kurt3.ghum.kuleuven.be';
 export const PRINT = 'https://print.kuleuven.be';
+export const ALMA = 'https://www.alma.be';
+export const SPORT = 'https://backbone-web-api.production.leuven.delcom.nl';
+/** sites that show everyone the same: asked without your cookies */
+const PUBLIC = [ALMA, SPORT];
 
 const C = String.raw`courses\/_\d+_\d+`, ID = String.raw`_\d+_\d+`;
-const SAP = 'ZC_EP_SCHEDULE_SRV/Events|ZC_IER_SRV/EvaluationSet|ZC_ES_SVD_HOME_SRV/StudySet|ZC_ES_SVD_AW_SRV/StudySet|ZC_ISP_ST_OPO_SRV/(RegistrationSet|IndividualStudyProgrammeSet|[A-Za-z]*(Module|Rk|Series)[A-Za-z]*Set)|ZL_RE_LOK_FICHE_SRV/roomSet'.replace(/\//g, '\\/');
+const SAP = 'ZC_EP_SCHEDULE_SRV/Events|ZC_IER_SRV/EvaluationSet|ZC_ES_SVD_HOME_SRV/StudySet|ZC_ES_SVD_AW_SRV/StudySet|ZC_ISP_ST_OPO_SRV/(RegistrationSet|IndividualStudyProgrammeSet|[A-Za-z]*(Module|Rk|Series)[A-Za-z]*Set)|ZL_RE_LOK_FICHE_SRV/roomSet|ZC_ST_ATTESTEN_SRV/AttestationRequestSet'.replace(/\//g, '\\/');
 /** [method, site, path, what it changes, query]. Reading is wide where a site only shows your own data; writing is one line per action. */
 const RULES = [
   ['GET', PORTAL, /^\/portal\/api\/(user|enrollments|events|links|info|activities|emails\/unread|enrollments\/[\w-]+\/nl)$/],
@@ -32,7 +36,9 @@ const RULES = [
   ['POST', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items$/, 'agenda'],
   ['PATCH', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
   ['DELETE', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
-  // KU Loket is only ever read here. Changing the ISP or an exam moment happens in KU Loket's own screen.
+  // KU Loket is read here, and it can mail you an attest. Changing the ISP or an exam moment happens in KU Loket's own screen.
+  ['HEAD', LOKET, /^\/sap\/opu\/odata\/sap\/ZC_ST_ATTESTEN_SRV\/$/],
+  ['POST', LOKET, /^\/sap\/opu\/odata\/sap\/ZC_ST_ATTESTEN_SRV\/AttestationRequestSet\('[\w%~.-]+'\)$/, 'attest aanvragen'],
   ['GET', LOKET, new RegExp(`^\\/sap\\/opu\\/odata\\/sap\\/(${SAP})(\\(|$|\\/)`)],
   ['GET', LOKET, /^\/sap\/bc\/ui2\/start_up$/],
   ['GET', LOKET, /^\/sap\/opu\/odata\/sap\/ZC_MI_ADRES_SRV\/StudentFotoSet\('0'\)\/\$value$/],
@@ -48,6 +54,8 @@ const RULES = [
   ['PUT', KURT, /^\/api\/reservations\/$/, 'reservatie aanpassen'],
   ['DELETE', KURT, /^\/api\/reservations\/[^/]+\/$/, 'reservatie verwijderen'],
   ['POST', KURT, /^\/api\/validations\/$/, 'in- of uitchecken'],
+  ['GET', ALMA, /^\/nl\/restaurants(\/[a-z0-9-]+)?$/],
+  ['GET', SPORT, /^\/(bookings(\/schedule-bookings)?|public\/tags|tags\/query\/availableActivityTagsAndProductIds|products(\/bookable-slots)?)$/],
   // KU Leuven Print has everything on one address, so what is asked there decides
   ['GET', PRINT, /^\/app$/, '', /^\?service=page\/User(Summary|ReleaseJobs|PrintLogs|Transactions|Transfer|TopUpCards)$/],
   ['GET', PRINT, /^\/app$/, '', /^\?service=action\/1\/UserWebPrint\/0\/\$ActionLink$/],
@@ -72,19 +80,19 @@ export async function direct({ url, method = 'GET', headers, body, limit = 3e4 }
   if (__READONLY__ && changes(method, url)) return { status: 0, err: 'alleen lezen' };
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), limit);
   try {
-    const r = await fetch(url, { method, headers, body, credentials: 'include', signal: stop.signal, cache: 'no-store', redirect: new URL(url).origin === PRINT ? 'manual' : 'follow' });
+    const r = await fetch(url, { method, headers, body, credentials: PUBLIC.includes(new URL(url).origin) ? 'omit' : 'include', signal: stop.signal, cache: 'no-store', redirect: new URL(url).origin === PRINT ? 'manual' : 'follow' });
     // without a session Print sends you on to an address that signs you out everywhere: never go there
     if (r.type === 'opaqueredirect') return { status: 401 };
-    return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', text: r.status === 204 ? '' : await r.text() };
+    return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', text: r.status === 204 || method === 'HEAD' ? '' : await r.text(), ...(method === 'HEAD' ? { token: r.headers.get('x-csrf-token') || '' } : {}) };
   } catch (e) {
     // without a session a site sends you to the sign-in page of KU Leuven. A script can't follow there and only hears that it failed
-    const again = stop.signal.aborted ? '' : method === 'GET' ? url : CALM[new URL(url).origin];
+    const again = stop.signal.aborted || PUBLIC.includes(new URL(url).origin) ? '' : method === 'GET' ? url : CALM[new URL(url).origin];
     const r = again && await fetch(again, { credentials: 'include', redirect: 'manual', cache: 'no-store' }).catch(() => null);
     return r && r.type === 'opaqueredirect' ? { status: 401 } : { status: 0, err: String((e && e.message) || e) };
   } finally { clearTimeout(t); }
 }
 
-export const site = (u) => ({ [PORTAL]: 'portal', [ULTRA]: 'ultra', [LOKET]: 'loket', [VALVAS]: 'valvas', [BIZZ]: 'inschrijven', [JOURNEY]: 'inschrijven', [SEARCH]: 'zoeken', [KURT]: 'kurt', [PRINT]: 'print' })[new URL(u).origin] || '';
+export const site = (u) => ({ [PORTAL]: 'portal', [ULTRA]: 'ultra', [LOKET]: 'loket', [VALVAS]: 'valvas', [BIZZ]: 'inschrijven', [JOURNEY]: 'inschrijven', [SEARCH]: 'zoeken', [KURT]: 'kurt', [PRINT]: 'print', [ALMA]: 'alma', [SPORT]: 'sport' })[new URL(u).origin] || '';
 const heard = new Set();
 /** called with (site, 'ok' | 'auth' | 'fail') after every request */
 export const onNet = (f) => { heard.add(f); return () => heard.delete(f); };
@@ -103,13 +111,14 @@ export async function ask(url, { method = 'GET', headers, json, form, as = 'json
   }
   const at = site(url), tell = (s) => heard.forEach((f) => f(at, s));
   const html = /text\/html/.test(r.type || ''), away = r.url && new URL(r.url).origin !== new URL(url).origin && !/files\.blackboard\.com$|bizz-ui/.test(new URL(r.url).host);
-  if (r.status === 401 || away || (as === 'json' && html && r.status < 400)) { tell('auth'); throw new NetError('aanmelden nodig', { auth: true, status: r.status, at }); }
+  if (r.status === 401 || away || (as === 'json' && html && r.status < 400 && r.status !== 204)) { tell('auth'); throw new NetError('aanmelden nodig', { auth: true, status: r.status, at }); }
   if (r.status < 200 || r.status >= 300) {
     tell('fail');
     let why = ''; try { why = JSON.parse(r.text).message || ''; } catch { /* no reason given */ }
     throw new NetError(r.err || why || 'HTTP ' + r.status, { status: r.status, at, nl: r.gone && /invalidated/i.test(r.err) ? 'De extensie is net bijgewerkt. Herlaad deze pagina.' : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : undefined });
   }
   tell('ok');
+  if (as === 'token') return r.token || '';
   if (as !== 'json') return r.text;
   if (!r.text) return null;
   try { return JSON.parse(r.text); } catch { throw new NetError('onverwacht antwoord', { status: r.status, at }); }

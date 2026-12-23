@@ -1,5 +1,5 @@
 /* Invented answers of KURT and KU Leuven Print, in the shapes the real ones use: for the demo and for the pretend Toledo of the tests. */
-import { KURT, PRINT } from '../net.js';
+import { ALMA, KURT, LOKET, PRINT, SPORT } from '../net.js';
 import { addDays, fromYmd, now, pad, ymd } from '../ui/util.js';
 
 const rnd = (s) => { const x = Math.sin(s * 9301 + 49297) * 233280; return x - Math.floor(x); };
@@ -81,9 +81,38 @@ export function print(method, url, sent) {
   if (/UserWebPrintUpload/.test(s)) { const col = /Color/.test(S.opt.p); const l = S.files.map((doc, i) => ({ uid: 'u' + ++nr, id: nr, t: now(), doc, p: 'icts-s-prt6\\' + S.opt.p, n: 24 * S.opt.n, c: 24 * S.opt.n * (col ? 0.15 : 0.05), i })); S.done.push(...l); S.held.unshift(...l); return html(`<table>${l.map((j) => `<tr><td><img id="spinner-${j.uid}"></td><td><span id="document-name">${j.doc}</span></td></tr>`).join('')}</table>`); }
   return { status: 404, html: '' };
 }
+/* ---- Alma: a page as the site makes it, with only the parts that are read */
+const FOOD = { 'Warm buffet': [['Maaltijd I', 'Spaghetti bolognaise', 4.6, ['Varken en rund', 'Hoog']], ['Maaltijd I', 'Spaghetti met linzensaus', 4.6, ['Vegan', 'Heel laag']], ['Maaltijd II', 'Kip met appelmoes en kroketten', 6.2, ['Gevogelte', 'Gemiddeld']], ['Maaltijd II', 'Groentecurry met rijst', 5.9, ['Vegetarisch (niet-vegan)', 'Laag']], ['Maaltijd III', 'Zalm met prei en puree', 7.4, ['Vis', 'Gemiddeld']]], Soep: [['Soep', 'Tomatensoep met balletjes', 1.1, ['Varken en rund', 'Laag']], ['Soep', 'Pompoensoep', 0.9, ['Vegan', 'Heel laag']]], Broodjes: [['Broodje', 'Broodje kaas', 2.6, ['Vegetarisch (niet-vegan)', 'Laag']], ['Broodje', 'Broodje kip curry', 2.9, ['Gevogelte', 'Gemiddeld']], ['Broodje', 'Wrap hummus', 3.1, ['Vegan', 'Heel laag']]], Dessert: [['', 'Chocomousse', 1.5, []], ['', 'Vers fruit', 0.8, []]], Drank: [['', 'Koffie', 1.2, []], ['', 'Water 50 cl', 1, []]] };
+const TINT = ['#e7c9a0', '#cfe0b4', '#f0d7a8', '#d9c4e0', '#f1c3b4'];
+export function alma(url) {
+  const u = new URL(url), day = u.searchParams.get('date') || ymd(now()), slug = u.pathname.split('/').pop(), n = slug.length + Number(day.slice(8)), free = u.searchParams.has('allergie[]'), w = (d) => new Date(d).getDay() % 6 === 0;
+  const eu = (v) => `€ ${v.toFixed(2).replace('.', ',')}`, shot = (i) => 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="#f3efe8"/><circle cx="60" cy="50" r="40" fill="#fff"/><circle cx="60" cy="50" r="28" fill="${TINT[i % 5]}"/></svg>`);
+  const dishes = Object.entries(FOOD).filter(([c]) => slug !== 'esat2' || c !== 'Warm buffet').map(([c, l], ci) => `<div id="c${ci}" class="text-custom-title">${c} (${l.length})</div>` + l.filter((_, i) => !free || (i + n) % 3).map(([sub, t, p, lab], i) => `<div class="py-4"><div class="text-lg">${sub}</div></div><div class="js-menu"><h4>${t}</h4>${ci < 3 ? `<picture><img srcset="${shot(i + ci)} 375w"></picture>` : ''}<div class="absolute">${lab.map((x) => `<img alt="${x}">`).join('')}</div>${[['kul', 1], ['notKul', 1.2], ['other', 1.5]].map(([k, f]) => `<span class="js-price" data-type="${k}">${eu(p * f)}</span>`).join('')}</div>`).join('')).join('');
+  const table = (t, h) => `<div class="grow"><strong>${t}</strong><dl>${Array.from({ length: 7 }, (_, i) => addDays(now(), i)).map((d) => `<div><dt>${pad(new Date(d).getDate())}/${pad(new Date(d).getMonth() + 1)}</dt><dd>${w(d) ? 'gesloten' : h}</dd></div>`).join('')}</dl></div>`;
+  return { status: 200, html: `<html><body><div class="relative"><div class="not-italic"><div>Voorbeeldstraat ${n % 40}</div><div>3000 Leuven</div></div></div>${w(day + 'T12:00') ? '' : dishes}<h4>Openingsdagen en openingsuren</h4><div>${slug === 'esat2' ? '' : table('Warme maaltijden', '11:30 – 14:00 17:30 – 19:30')}${table('Snacks & sandwiches', '08:30 – 15:00')}</div></body></html>` };
+}
+
+/* ---- KU Leuven Sport */
+const GAMES = [['Badminton (alle niveaus)', 'Sporthal 1', 24], ['Yoga (beginners)', 'Danszaal', 20], ['Zumba', 'Danszaal', 30], ['Volleybal (gevorderden)', 'Sporthal 2', 18], ['Boksen (alle niveaus)', 'Gevechtszaal', 16], ['Baantjeszwemmen', 'Zwembad', 40, 1], ['Badminton voor personeel (alle niveaus)', 'Sporthal 1', 12], ['Basketbal', 'Sporthal 2', 20], ['Pilates', 'Danszaal', 18], ['Klimmen (beginners)', 'Klimmuur', 12]];
+const T = (d, h, m = 0) => new Date(new Date(addDays(now(), d)).setHours(h, m, 0, 0)).toISOString();
+export function sport(url) {
+  const u = new URL(url), p = u.pathname, ok = (data) => ({ status: 200, body: { data } }), s = JSON.parse(u.searchParams.get('s') || '{}'); let id = 0;
+  if (p === '/bookings/schedule-bookings') return ok(Array.from({ length: 14 }, (_, d) => GAMES.filter((_, i) => (i * 3 + d) % 4 < 2).map(([n, room, max, walk], i) => { const h = 12 + ((i * 2 + d) % 10), free = Math.floor(rnd(d * 31 + i) * max * 1.2) - 2; return { id: ++id, startDate: T(d, h), endDate: T(d, h + 1, i % 2 ? 30 : 0), availableParticipantCount: Math.max(0, Math.min(max, free)), maxParticipants: max, product: { description: room }, linkedProduct: { translations: [{ language: 'nl', description: n }], noReservationAllowed: !!walk } }; })).flat());
+  if (p === '/public/tags') return ok([[72, 'Padel'], [73, 'Tennis (outdoor)'], [74, 'Tafeltennis'], [75, 'Beachvolleybal (indoor)']].map(([id2, n]) => ({ id: id2, description_nl: n })));
+  if (/availableActivityTags/.test(p)) { const t = Number(u.searchParams.get('tagIds')); return { status: 200, body: { productIdsByTagId: { [t]: [t * 10] } } }; }
+  if (p === '/products/bookable-slots') { const t = s.activityProductIds.$in[0], d = Math.round((fromYmd(s.startDate.$gte) - fromYmd(ymd(now()))) / 864e5); return ok([0, 1, 2].flatMap((c) => Array.from({ length: 9 }, (_, i) => ({ startDate: T(d, 9 + Math.floor(i * 1.5), i % 2 ? 30 : 0), endDate: T(d, 9 + Math.floor((i + 1) * 1.5), (i + 1) % 2 ? 29 : 0), bookableProductId: t * 10 + c, linkedProductId: t, isAvailable: true })))); }
+  if (p === '/products') return ok(s.id.$in.map((x) => ({ id: x, category1Price: x === 720 ? 8 : 5 })));
+  if (p === '/bookings') { const d = Math.round((Date.parse(s.startDate.$gte) - fromYmd(ymd(now()))) / 864e5); return ok(s.productId.$in.flatMap((c) => Array.from({ length: 9 }, (_, i) => i).filter((i) => rnd(c * 7 + i * 3 + d) < 0.62).map((i) => ({ productId: c, status: 1, startDate: T(d, 9 + Math.floor(i * 1.5), i % 2 ? 30 : 0), endDate: T(d, 9 + Math.floor((i + 1) * 1.5), (i + 1) % 2 ? 29 : 0) })))); }
+  return { status: 404, body: {} };
+}
+
+/* ---- the attests of KU Loket */
+const AT = [['Insch_bewijs', 'Inschrijvingsbewijs', 1, 1, 2], ['Insch_bewijs_stp', 'Inschrijvingsbewijs met studiepunten', 1, 1, 2], ['NMBS', 'Attest NMBS', 1, 0, 1], ['Betalingsbewijs', 'Betalingsbewijs', 1, 0, 2], ['Studiecurriculum', 'Studiecurriculum', 2, 1, 0], ['Transcript', 'Transcript', 2, 1, 0]];
+export const attest = (method) => (method === 'HEAD' ? { status: 200, token: 'pretend', html: '' } : method === 'POST' ? { status: 204, html: '' } : { status: 200, body: { d: { results: AT.flatMap(([k, n, t, en, years], i) => Array.from({ length: years || 1 }, (_, y) => ({ attestRequestId: `A${i}${y}`, attestationKind: k, attestationDescription: n, attestationType: String(t), academicYear: years ? String(2026 - y) : '0000', programme: '5100', programmeDescription: 'Bachelor handelswetenschappen (Leuven)', translationVisible: !!en, attestationLongText: k === 'Insch_bewijs' ? 'Dit attest bewijst dat je dit academiejaar aan KU Leuven bent ingeschreven.' : '' }))) } } });
+
 /** for the demo: what the service worker would answer */
 export function pretend({ op, url, method = 'GET', body, name }) {
   if (op === 'piece') return {}; if (op === 'upload') { paper().next = name; print('POST', url); return { status: 200 }; }
-  const at = url && new URL(url).origin, r = at === KURT ? kurt(method, url, body && JSON.parse(body)) : at === PRINT ? print(method, url, body) : null;
-  return r ? { status: r.status, url, type: r.html === undefined ? 'application/json' : 'text/html', text: r.html === undefined ? JSON.stringify(r.body) : r.html } : { status: 0, err: 'demo' };
+  const at = url && new URL(url).origin, r = at === KURT ? kurt(method, url, body && JSON.parse(body)) : at === PRINT ? print(method, url, body) : at === ALMA ? alma(url) : at === SPORT ? sport(url) : at === LOKET && /ZC_ST_ATTESTEN_SRV/.test(url) ? attest(method) : null;
+  return r ? { status: r.status, url, token: r.token, type: r.html === undefined ? 'application/json' : 'text/html', text: r.html === undefined ? JSON.stringify(r.body) : r.html } : { status: 0, err: 'demo' };
 }

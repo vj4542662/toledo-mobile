@@ -4,6 +4,9 @@ import * as P from '../data/portal.js';
 import * as U from '../data/ultra.js';
 import * as X from '../data/services.js';
 import * as F from '../data/films.js';
+import * as AL from '../data/alma.js';
+import * as AT from '../data/attest.js';
+import * as SP from '../data/sport.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
 import { ask, DOOR, KALTURA, LOKET_IN, NetError, pool, PORTAL, ULTRA, VALVAS } from '../net.js';
@@ -109,6 +112,7 @@ async function toPrinter(to, file, f) {
   const r = await say({ op: 'upload', id, url: to, name: file.name, type: file.type }); if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'print', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : `${file.name} kon niet opgeladen worden.` }); f(1);
 }
 const printer = { ...through('print', { balance: PR.balance, held: PR.held, history: PR.history, payments: PR.payments, drop: PR.drop, give: PR.give, redeem: PR.redeem }), print: async (files, o, step) => { await within('print', true)(PR.balance); return PR.print(files, o, toPrinter, step); } };
+const attest = through('loket', { list: AT.list, send: AT.send });
 
 /* ---- back to the original */
 export function leave(p = S.path) {
@@ -127,7 +131,7 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), now: () => say({ op: 'upNow' }), page: () => say({ op: 'upPage' }) };
 
 export const api = {
-  ...live, kurt, printer, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, alma: AL, sport: SP, attest, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: async (v, q, name) => say({ op: 'save', url: await signed(q.url), name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),

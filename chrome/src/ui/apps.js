@@ -13,7 +13,7 @@ export const APPS = [
   { id: 'print', n: 'Printen', i: I.Printer, c: '#dd8136', p: '/printen' },
   { id: 'loket', n: 'KU Loket', i: I.LayoutGrid, c: '#1d4f73', p: '/loket' },
   { id: 'groepen', n: 'Groepswerken', i: I.Users, c: '#bd4a7a', p: '/groepen' },
-  { id: 'attesten', n: 'Attesten', i: I.BadgeCheck, c: '#8659cc', p: LK('0202') },
+  { id: 'attesten', n: 'Attesten', i: I.BadgeCheck, c: '#8659cc', p: '/attesten' },
   { id: 'onedrive', n: 'OneDrive', i: I.FolderOpen, c: '#2a6fbb', link: 'KUL-ONEDRIVE', url: 'https://onedrive.kuleuven.be/' },
   { id: 'office', n: 'Office 365', i: I.Sheet, c: '#c2513b', link: 'KUL-MS-OFFICE-365', url: 'https://office.com/' },
   { id: 'media', n: 'Mijn media', i: I.Video, c: '#2b8f86', link: 'KALTURA-MYMEDIA' },
@@ -23,8 +23,8 @@ export const APPS = [
   { id: 'inhoud', n: 'Content Collection', i: I.Folder, c: '#607d8b', link: 'MY-CONTENT-ULTRA' },
   { id: 'portfolio', n: "Portfolio's", i: I.NotebookPen, c: '#9a6b4f', link: 'PORTFOLIO-ULTRA' },
   { id: 'tracker', n: 'StudyTracker', i: I.Timer, c: '#4b8f5a', p: LK('0184') },
-  { id: 'alma', n: 'Alma', i: I.Utensils, c: '#cc524c', url: 'https://www.alma.be/nl/restaurants' },
-  { id: 'sport', n: 'Sport', i: I.Dumbbell, c: '#2f9f63', url: 'https://usc.kuleuven.cloud/' },
+  { id: 'alma', n: 'Alma', i: I.Utensils, c: '#cc524c', p: '/alma' },
+  { id: 'sport', n: 'Sport', i: I.Dumbbell, c: '#2f9f63', p: '/sport' },
 ];
 export const FAVS = ['mail', 'isp', 'examens', 'kurt', 'limo', 'print', 'loket', 'studie', 'groepen'];
 export const appById = (id) => APPS.find((a) => a.id === id);
@@ -50,7 +50,7 @@ export const LOKET = [
   { g: 'Je gegevens', items: [
     { id: '1013', n: 'Persoons- en contactgegevens', d: 'Je adres, telefoon en contactpersonen', i: I.CircleUser },
     { id: '1006', n: 'Financiële gegevens', d: 'Je rekeningnummer en wat je nog moet betalen', i: I.Wallet },
-    { id: '0202', n: 'Attesten', d: 'Een attest aanvragen', i: I.BadgeCheck },
+    { id: '0202', n: 'Attesten', d: 'Een attest aanvragen', i: I.BadgeCheck, own: '/attesten' },
     { id: '1012', n: 'Privacy', d: 'Wat KU Leuven met je gegevens mag doen', i: I.ShieldCheck },
   ] },
   { g: 'Agenda en lokalen', items: [

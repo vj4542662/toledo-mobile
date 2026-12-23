@@ -41,7 +41,7 @@ const ours = (u) => { try { return HOSTS.includes(new URL(u).origin); } catch { 
 
 /* ---- a request that starts here carries the address of the extension as its origin, and a site may refuse its own form for that */
 const own = (o, id) => ({ id, action: { type: 'modifyHeaders', requestHeaders: [{ header: 'origin', operation: 'set', value: o }] }, condition: { initiatorDomains: [chrome.runtime.id], requestDomains: [new URL(o).hostname], requestMethods: ['post', 'put', 'patch', 'delete'], resourceTypes: ['xmlhttprequest', 'other'] } });
-const headers = [PORTAL, ULTRA, BIZZ, SEARCH, KURT, PRINT].map((o, i) => own(o, i + 1));
+const headers = [PORTAL, ULTRA, BIZZ, SEARCH, KURT, PRINT, LOKET].map((o, i) => own(o, i + 1));
 const ready = chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: headers.map((r) => r.id), addRules: headers }).catch((e) => console.warn('origin', e));
 
 /* ---- files */

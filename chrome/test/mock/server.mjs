@@ -7,6 +7,8 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mock, ME } from '../../src/data/mock.js';
+import { alma, attest, kurt, print, sport } from '../../src/data/pretend.js';
+import { setClock } from '../../src/ui/util.js';
 
 const WEEK = 7 * 864e5, T0 = new Date(2026, 8, 29, 12, 24).getTime(), SHIFT = Math.round((Date.now() - T0) / WEEK) * WEEK;
 const move = (t) => (t ? shiftDay(t) : 0);
@@ -183,7 +185,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   if (u.pathname === '/__log') return json({ log: state.log, hits: state.hits }); if (u.pathname === '/__set') { Object.assign(state, body); return json(state.out); }
   const out = (s) => state.out.includes(s), wait = state.slow ? new Promise((r) => setTimeout(r, state.slow)) : null; if (wait) await wait;
   // signing in: without a session a site sends you to KU Leuven's own page, which sends you straight back as long as you are signed in there
-  const at = { 'toledo.kuleuven.be': 'portal', 'webwsp.aps.kuleuven.be': 'loket' }[host] || (/^icts-p-toledo-(bbsearch|valvas|bizz-ui)/.exec(host) || [])[1], me = `https://${host}${u.pathname}${u.search}`, login = (to) => go('https://idp.kuleuven.be/login?to=' + encodeURIComponent(to));
+  const at = { 'toledo.kuleuven.be': 'portal', 'webwsp.aps.kuleuven.be': 'loket', 'kurt3.ghum.kuleuven.be': 'kurt', 'print.kuleuven.be': 'print' }[host] || (/^icts-p-toledo-(bbsearch|valvas|bizz-ui)/.exec(host) || [])[1], me = `https://${host}${u.pathname}${u.search}`, login = (to) => go('https://idp.kuleuven.be/login?to=' + encodeURIComponent(to));
   if (host === 'idp.kuleuven.be') {
     const to = u.searchParams.get('to') || 'https://toledo.kuleuven.be/portal/';
     if (m === 'POST' && !(body && body.SAMLRequest)) state.idp = true;
@@ -200,6 +202,14 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
     if (u.pathname.endsWith('$metadata')) return send(200, 'application/xml', '<x/>');
   }
   if (at && out(at) && m !== 'OPTIONS') return login(at === 'bbsearch' ? 'https://' + host + '/' : me);
+  // the services around Toledo. A form that comes from an extension is refused, like the real sites may do
+  const SERVE = { 'kurt3.ghum.kuleuven.be': () => kurt(m, me, body), 'print.kuleuven.be': () => print(m, me, m === 'POST' && u.pathname.startsWith('/upload/') ? new Map([['file', { name: (/filename="([^"]+)"/.exec(raw) || [])[1] }]]) : raw), 'www.alma.be': () => alma(me), 'backbone-web-api.production.leuven.delcom.nl': () => sport(me) }[host] || (u.pathname.includes('ZC_ST_ATTESTEN_SRV') ? () => attest(m) : null);
+  if (SERVE && !(host.startsWith('kurt3') && !u.pathname.startsWith('/api/'))) {
+    setClock(() => Date.now()); if (m !== 'GET' && m !== 'HEAD' && /^chrome-extension:/.test(req.headers.origin || '')) return send(403, 'text/plain', 'origin');
+    if (host === 'print.kuleuven.be' && u.pathname === '/') return html('<h1>Print</h1>');
+    if (m === 'POST' && u.pathname.includes('ATTESTEN') && req.headers['x-csrf-token'] !== 'pretend') return send(403, 'text/plain', 'csrf');
+    const r = SERVE(); return r.html === undefined ? json(r.body, r.status) : send(r.status, 'text/html;charset=utf-8', r.html, r.token ? { 'x-csrf-token': r.token } : {});
+  }
   if (host === 'toledo.kuleuven.be') { if (u.pathname.startsWith('/portal/api/')) { const r = portal(m, u.pathname.slice(12), u.searchParams, body); return r ? json(r) : json({}, 404); } return u.pathname.startsWith('/portal') ? html(old('portaal')) : html('<h1>Toledo</h1>'); }
   if (host === 'ultra.edu.kuleuven.cloud') {
     if (u.pathname.startsWith('/learn/api/')) { if (out('ultra')) return json({ message: 'API request is not authenticated.' }, 401); if (m !== 'GET' && req.headers['x-blackboard-xsrf'] !== 'tok-123') return json({ message: 'xsrf' }, 403); const r = learn(m, u.pathname.slice(11), u.searchParams, body); return r ? json(r) : json({ status: 404, message: 'niet gevonden: ' + u.pathname }, 404); }

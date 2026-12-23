@@ -4,7 +4,7 @@ import { homeOf, original, toPath, toUrl } from '../src/ext/routes.js';
 
 const U = 'https://ultra.edu.kuleuven.cloud', P = 'https://toledo.kuleuven.be';
 test('every path of ours comes back from its address', () => {
-  for (const p of ['/', '/agenda', '/agenda/week/2026-12-22', '/updates/abc', '/vakken', '/inschrijven', '/isp', '/isp/vakken', '/examens', '/studie', '/loket', '/loket/zr_1015', '/lokaal/40000012', '/zoek/micro%20eco', '/instellingen', '/meldingen', '/profiel',
+  for (const p of ['/', '/agenda', '/agenda/week/2026-12-22', '/updates/abc', '/vakken', '/inschrijven', '/isp', '/isp/vakken', '/examens', '/studie', '/loket', '/loket/zr_1015', '/lokaal/40000012', '/zoek/micro%20eco', '/instellingen', '/meldingen', '/profiel', '/studieplek', '/studieplek/groep/3', '/printen', '/alma/alma-2', '/sport/velden', '/attesten',
     '/vak/_1_1/inhoud', '/vak/_1_1/inhoud/_22_1', '/vak/_1_1/inhoud/bestanden', '/vak/_1_1/kalender', '/vak/_1_1/aankondigingen/_5_1', '/vak/_1_1/discussies/_6_1', '/vak/_1_1/cijfers', '/vak/_1_1/berichten/_7_1', '/vak/_1_1/groepen', '/berichten', '/berichten/_7_1', '/cijfers', '/groepen']) {
     const u = toUrl(p, { fresh: () => true });
     assert.equal(new URL(u).origin, homeOf(p), p);

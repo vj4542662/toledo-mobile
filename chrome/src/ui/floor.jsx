@@ -12,7 +12,7 @@ function gap(seats) {
 const Seats = memo(({ seats, w, h, need, sel, only, room, onPick }) => seats.map((s) => {
   const mine = s.id === (only || sel), ok = !only && s.free > 0;
   return <button type="button" key={s.id} data-id={s.id} tabIndex={ok || mine ? 0 : -1} aria-label={`${s.name}, ${ok ? `${s.free} uur vrij` : 'niet vrij'}`} aria-pressed={mine} title={only ? (mine ? s.name : undefined) : `${s.name}: ${ok ? `nog ${s.free} uur vrij` : 'niet vrij op dit uur'}`}
-    class={cx('st', mine ? 'me' : ok ? (s.free * 60 >= need ? 'ok' : 'part') : 'no')} style={{ left: `${(s.x / w) * 100}%`, top: `${(s.y / h) * 100}%` }} onClick={() => onPick && onPick(s)}>{ok || mine ? <i>{mine && only ? (room ? '' : s.no) : s.free || ''}</i> : null}</button>;
+    class={cx('kp-st', mine ? 'me' : ok ? (s.free * 60 >= need ? 'ok' : 'part') : 'no')} style={{ left: `${(s.x / w) * 100}%`, top: `${(s.y / h) * 100}%` }} onClick={() => onPick && onPick(s)}>{ok || mine ? <i>{mine && only ? (room ? '' : s.no) : s.free || ''}</i> : null}</button>;
 }));
 /** only: the one seat to show ("where is my seat"), focus: a seat to bring into view */
 export function Floor({ plan, seats, need = 0, sel, only, room, onPick, id }) {
