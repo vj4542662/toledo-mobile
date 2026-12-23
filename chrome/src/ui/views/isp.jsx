@@ -1,10 +1,11 @@
 /* Mijn ISP: what it is, where you stand, what is left to do and by when. Changing it happens in KU Loket's own screen, inside our frame. */
-import { Btn, Empty, Explain, I, Note, Skel, Tag } from '../kit.jsx';
+import { Btn, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page, Source } from '../parts.jsx';
 import { ISP_STATUS, SOURCES, ispState } from '../notices.js';
 import { useCourses, useExams, useIsp } from '../shell.jsx';
 import { H } from '../store.js';
 import { cvars, cx, dDate, dayDiff, now, plural } from '../util.js';
+import { Ask } from './faq.jsx';
 import { LoketFrame } from './loket.jsx';
 
 /** our four steps and the screen of KU Loket behind each: w says what it is about, k what KU Loket calls it */
@@ -56,7 +57,6 @@ export function Isp({ step }) {
   const list = isp.groups.flatMap((g) => g.c.filter((c) => c.st === 'now').map((c) => ({ ...c, g: g.t })));
   const sem = [[1, 'Eerste semester', isp.sp.s1], [2, 'Tweede semester', isp.sp.s2], [0, 'Hele jaar', isp.sp.y]];
   const pick = (exams || []).filter((x) => x.choose).length, left = isp.series ? isp.series.left : null;
-  const who = <>Dat kan bij <a class="lk" href={H('/loket/zr_0442/communicatie')}>Contact in KU Loket</a>.</>;
   return (
     <Page title={<>Mijn ISP <span class="yr">{isp.year}-{Number(isp.year) + 1}</span><Tag tone={S.tone}>{S.t}</Tag></>} sub={[isp.prog, isp.spec].filter(Boolean).join(", ")} class="isp">
       <div class={cx('isp-top', st.tone)}>
@@ -88,18 +88,9 @@ export function Isp({ step }) {
         </div>
         <aside>
           <Dates isp={isp} />
-          <section class="box"><h3>Vragen</h3>
-            <Explain title="Wat is een ISP?"><p>Je individueel studieprogramma: de lijst van vakken die je dit jaar volgt. Zodra je ze bewaart, zie je je uurrooster. Een dag later staan de vakken vanzelf op Toledo.</p><p>Volg je twee opleidingen, dan vul je er per opleiding een in.</p></Explain>
-            <Explain title="Waarom kan ik nog niet indienen?"><p>Misschien moet je nog een verplichte lesreeks of een examenmoment kiezen. KU Loket zegt dan wat er ontbreekt.</p><p>In de eerste week dat het ISP open is, kunnen alleen studenten met enkel plichtvakken al indienen. Vanaf midden september kan iedereen.</p></Explain>
-            <Explain title="Kan ik nog iets wijzigen na het indienen?"><p>Nee, een ingediend ISP is definitief. Klopt er iets niet, contacteer dan je ISP-verantwoordelijke. {who}</p></Explain>
-            <Explain title="Wat als ik te laat ben?"><p>Na de deadline kan je zelf niets meer wijzigen. Alleen je ISP-verantwoordelijke kan dat dan nog. Contacteer die zo snel mogelijk. {who}</p></Explain>
-            <Explain title="Wanneer is het goedgekeurd?"><p>Je krijgt een mail, ten laatste op 15 november. Heb je dan nog niets gehoord, contacteer dan je ISP-verantwoordelijke. {who}</p><p>Uitzonderlijk duurt het tot 30 november.</p></Explain>
-            <Explain title="Kan ik later nog wisselen?"><p>Ja, {isp.opens2 ? <>van <b>{dDate(isp.opens2)}</b> tot en met <b>{dDate(isp.closes2)}</b></> : 'bij KU Leuven opent het ISP opnieuw in februari'}. Dan kan je enkel nog vakken van het tweede semester wijzigen. Vakken van het eerste semester en jaarvakken liggen dan vast.</p></Explain>
-            <Explain title="Moet ik mijn examens nu al kiezen?"><p>Dat hangt af van je opleiding. Werkt die met vroege examenplanning, dan kan je je ISP pas indienen als al je momenten vastliggen. Anders krijg je je examenrooster na de goedkeuring, ten laatste vijf weken voor de eerste examenperiode.</p></Explain>
-            <Explain title="Vrijstelling of buitenland?"><p>Dat vraag je apart aan: <a class="lk" href={H('/loket/zr_0332')}>vrijstellingen</a> of <a class="lk" href={H('/loket/zr_0122')}>studeren in het buitenland</a>.</p></Explain>
-            <Source href={SOURCES.isp}>KU Leuven over het ISP</Source>
-            <Source href={SOURCES.faq}>filmpje en vragen over het invullen</Source>
-            <Source href={SOURCES.plan}>wanneer je wat kan doen</Source>
+          <section class="box asks"><h3>Een vraag?</h3>
+            <Ask to={isp.status === 'NI' ? 'isp/indienen' : 'isp/later'}>{isp.status === 'NI' ? 'Waarom kan ik nog niet indienen?' : 'Kan ik later nog wisselen?'}</Ask>
+            <Ask to="isp">Alle vragen over je ISP</Ask>
           </section>
         </aside>
       </div>

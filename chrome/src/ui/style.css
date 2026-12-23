@@ -174,6 +174,8 @@ a.rw:hover::before,a.rw:hover+.rw::before,button.rw:hover::before,button.rw:hove
 .expl-b{padding:0 16px 15px 42px;color:var(--sub);font-size:13.5px;line-height:21px}
 .expl-b p+p,.expl-b ul{margin-top:7px}.expl-b li{position:relative;padding-left:15px}.expl-b li::before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:50%;background:var(--ter)}
 .expl-b b{color:var(--text)}
+.ask{display:inline-flex;align-items:center;gap:9px;padding:7px 0;color:var(--accent);font-weight:650;font-size:13.5px;line-height:19px}.ask:hover span{text-decoration:underline}.ask>svg{flex:none}.asks .ask{display:flex}.xl+.ask,section+.ask{margin-top:18px}
+.faq-t{display:grid;gap:14px}.faq-t>section{margin:14px 0 0}.faq .sec h2{display:flex;align-items:center;gap:10px}.faq .sec h2 svg{color:var(--accent)}.faq [data-q]+div,.faq .sec~div+div{margin-top:8px}.faq .src{margin:12px 0 0}.faq .src+.src{margin-top:4px}.faq .hit .expl{box-shadow:inset 0 0 0 2px var(--tint2)}
 
 /* ---- floating things */
 .pop-w{position:relative;display:inline-flex}

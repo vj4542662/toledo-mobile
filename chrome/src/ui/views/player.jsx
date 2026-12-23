@@ -2,7 +2,7 @@
 import { createPortal } from 'preact/compat';
 import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Btn, Empty, Explain, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
+import { Btn, Empty, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
 import { Film, failed, isSound, jump, learnPos, learnSec, posOf, save, secOf, why } from '../parts.jsx';
 import { api, go, prefs, toast, useData } from '../store.js';
 import { Seen, Thumb } from '../thumb.jsx';
@@ -10,6 +10,7 @@ import { OldPlayer, VideoPlayer } from '../video.jsx';
 import { cx, dDate, dur, durWords, filmName, fold, fsize, recorded } from '../util.js';
 import { saveText } from './agenda.jsx';
 import { lectures, setDone, useContents } from './content.jsx';
+import { Ask } from './faq.jsx';
 
 const stamp = (s, ms) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return [h, m].map((n) => String(n).padStart(2, '0')).join(':') + ':' + (ms ? x.toFixed(3).padStart(6, '0').replace('.', ms) : String(Math.floor(x)).padStart(2, '0')); };
 export const FORMATS = {
@@ -237,8 +238,7 @@ export function Player({ c, x, close }) {
       {ask ? (
         <Modal title="Eenmalig: spraakherkenning ophalen" width={500} onClose={() => setAsk(false)} foot={<><Btn kind="ghost" onClick={() => setAsk(false)}>Nu niet</Btn><Btn kind="pri" onClick={() => { setAsk(false); run(); }}>Ophalen en uitschrijven</Btn></>}>
           <p style={{ marginBottom: 12 }}>Om te kunnen uitschrijven haalt de extensie één keer een open taalmodel op bij huggingface.co, ongeveer {fsize(T.modelSize())}. Daarna staat het op je computer en werkt het altijd meteen.</p>
-          <Explain title="Wat gebeurt er met de opname?"><p>Niets: de opname en de tekst blijven op je eigen computer. Er is geen dienst of account bij betrokken.</p></Explain>
-          <Explain title="Op welke computer werkt dit goed?"><p>Het vlotst op een recente computer met een goede grafische chip, zoals een Mac met een M-chip. Op een oudere computer duurt het langer. Na de eerste les weet de extensie hoe snel jouw computer is en klopt de schatting beter.</p></Explain>
+          <Ask to="weblectures" newTab>Vragen over uitschrijven, zoals wat er met de opname gebeurt</Ask>
         </Modal>
       ) : null}
     </div>, host);

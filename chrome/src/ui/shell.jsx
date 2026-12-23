@@ -6,6 +6,7 @@ import { ispState } from './notices.js';
 import { isNew, mailLink } from './parts.jsx';
 import { api, go, H, S, savePref, set, toast, useData, useS } from './store.js';
 import { newer } from '../ext/version.js';
+import { QUESTIONS } from './views/faq.jsx';
 import { cvars, cx, fold, matches, modKey, words } from './util.js';
 
 export const useCourses = () => useData('courses', () => api.courses(), 5 * 6e4);
@@ -50,7 +51,7 @@ export function Side() {
         <Item p="/studie" icon={I.TrendingUp}>Studievoortgang</Item>
         <Item p="/loket" icon={I.LayoutGrid}>KU Loket</Item>
       </nav>
-      <div class="side-foot"><Item p="/instellingen" icon={I.Settings} n={api.up && newer((S.up || {}).v, api.version) ? 'nieuw' : 0}>Instellingen</Item>{api.demo ? <p class="side-d">Niet-officieel voorbeeld. Alle gegevens zijn verzonnen.</p> : null}</div>
+      <div class="side-foot"><Item p="/vragen" icon={I.HelpCircle}>Vragen</Item><Item p="/instellingen" icon={I.Settings} n={api.up && newer((S.up || {}).v, api.version) ? 'nieuw' : 0}>Instellingen</Item>{api.demo ? <p class="side-d">Niet-officieel voorbeeld. Alle gegevens zijn verzonnen.</p> : null}</div>
     </aside>
   );
 }
@@ -138,7 +139,7 @@ export function Top() {
 const SCREENS = [
   ['Vandaag', '/', I.House, 'start home'], ['Agenda', '/agenda', I.CalendarDays, 'rooster uurrooster lessen kalender'], ['Updates', '/updates', I.Bell, 'meldingen aankondigingen nieuw'], ['Berichten', '/berichten', I.MessageCircle, 'messages chat'], ['Cijfers', '/cijfers', I.Award, 'punten resultaten gradebook'],
   ['Alle vakken', '/vakken', I.Layers, 'cursussen communities'], ['Inschrijven voor een cursus of community', '/inschrijven', I.UserPlus, 'enroll toevoegen'], ['Mijn ISP', '/isp', I.IdCard, 'studieprogramma vakkenpakket deadline'], ['Examens', '/examens', I.GraduationCap, 'ier examenrooster'], ['Studievoortgang', '/studie', I.TrendingUp, 'punten studiepunten resultaten'], ['Groepswerken', '/groepen', I.Users, 'groep'], ['Studieplek reserveren', '/studieplek', I.Armchair, 'kurt bibliotheek agora plaats stoel zetel blokken'], ['Groepsruimte reserveren', '/studieplek/groep', I.Users, 'kurt groepslokaal lokaal bibliotheek'], ['Printen', '/printen', I.Printer, 'afdrukken print saldo opladen kopie'],
-  ['Alma', '/alma', I.Utensils, 'eten menu restaurant resto lunch middagmaal'], ['Sport', '/sport', I.Dumbbell, 'sportkaart sessies padel fitness usc'], ['Attesten', '/attesten', I.BadgeCheck, 'inschrijvingsbewijs bewijs transcript nmbs'], ['Instellingen', '/instellingen', I.Settings, 'donker thema uitzetten versie bijwerken update'],
+  ['Alma', '/alma', I.Utensils, 'eten menu restaurant resto lunch middagmaal'], ['Sport', '/sport', I.Dumbbell, 'sportkaart sessies padel fitness usc'], ['Attesten', '/attesten', I.BadgeCheck, 'inschrijvingsbewijs bewijs transcript nmbs'], ['Veelgestelde vragen', '/vragen', I.HelpCircle, 'faq hulp help uitleg'], ['Instellingen', '/instellingen', I.Settings, 'donker thema uitzetten versie bijwerken update'],
 ];
 export function Palette() {
   const [q, setQ] = useState('');
@@ -164,6 +165,7 @@ export function Palette() {
     const lk = LOKET.flatMap((g) => g.items).filter((x) => matches(x.n + ' ' + x.d, q)).map((x) => ({ t: x.n, s: x.d, h: loketTo(x, H).href, ic: x.i, ext: !!x.web }));
     const ap = APPS.filter((a) => !a.p && matches(a.n, q)).map((a) => ({ t: a.n, h: appHref(a), app: a, ext: true }));
     add('Schermen en apps', [...scr, ...ap, ...lk.filter((l) => !scr.some((s) => s.h === l.h))].slice(0, 5));
+    add('Veelgestelde vragen', QUESTIONS.filter((x) => matches(x.q + ' ' + x.more, q)).slice(0, 3).map((x) => ({ t: x.q, h: H(x.p), ic: x.icon })));
     add('In je vakken', (hits && dq === q.trim() ? hits : []).slice(0, 8).map((x) => ({ t: x.title, s: [x.course, x.path].filter(Boolean).join(' · '), h: x.url || H(x.p || `/vak/${x.pk}/inhoud/${x.cid}`), ext: !!x.url, kind: x.kind, k2: x.ext })));
     return out;
   }, [q, courses, hits, dq]);

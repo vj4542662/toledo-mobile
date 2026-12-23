@@ -1,13 +1,14 @@
 /* Alle vakken, and enrolling in plain steps. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Cover } from '../cover.jsx';
-import { Btn, Chip, Empty, Explain, Find, I, IconBtn, Modal, Note, Pop, Seg, Skel, Tag } from '../kit.jsx';
+import { Btn, Chip, Empty, Find, I, IconBtn, Modal, Note, Pop, Seg, Skel, Tag } from '../kit.jsx';
 import { CourseTile, Fix, Oops, Page, Source, failed, isNew, why } from '../parts.jsx';
 import { SOURCES } from '../notices.js';
 import { useCourses, useUpdates } from '../shell.jsx';
 import { api, H, refresh, savePref, toast, useData, useS } from '../store.js';
 import { cvars, cx, matches, plural, say } from '../util.js';
 import { ColorPick, toggleFav } from './course.jsx';
+import { Ask } from './faq.jsx';
 
 const semName = (s) => (s === 1 ? 'Eerste semester' : s === 2 ? 'Tweede semester' : 'Hele jaar');
 export function Courses() {
@@ -34,7 +35,7 @@ export function Courses() {
     <Page title="Alle vakken" sub="Vakken met een ster staan links in je menu" acts={<Btn kind="pri" icon={I.Plus} href={H('/inschrijven')}>Inschrijven</Btn>}>
       <div class="bar"><div style={{ width: 300 }}><Find value={q} onInput={setQ} placeholder="Zoek op naam, code of docent" /></div>{years.length > 1 ? <div class="chips">{years.slice(0, 5).map((v) => <Chip key={v} on={v === y} onClick={() => setYr(v)}>{v}-{Number(v) + 1}</Chip>)}</div> : null}<span class="sp" /><Seg label="Weergave" value={view} onChange={(v) => savePref('cView', v)} items={[{ id: 'tegels', label: 'Tegels', icon: I.LayoutGrid }, { id: 'lijst', label: 'Lijst', icon: I.List }]} /></div>
       {loading ? <Skel n={4} h={150} /> : err ? <Oops title="Je vakken laden niet" err={err} reload={reload} /> : G.length ? G.map(([t, l]) => <section key={t}><div class="sec"><h2>{t}</h2><span class="sub small">{plural(l.length, t === 'Communities' ? 'community' : 'vak', t === 'Communities' ? 'communities' : 'vakken')}</span></div>{view === 'tegels' ? <div class="cts four">{l.map((c) => (c.open ? <CourseTile c={c} n={per[c.pk]} key={c.pk} /> : <div class="ct off" style={cvars(c.color)} key={c.pk}><Cover code={c.code || c.title} color={c.color} /><span class="ct-b"><b>{c.title}</b><small>{say(c, 'Nog niet geopend door de docent')}</small></span></div>))}</div> : <div class="crl">{l.map((c) => <Row c={c} key={c.pk} />)}</div>}</section>) : <Empty icon={I.Search} title="Geen vak gevonden">Zoek je een vak waar je nog niet voor ingeschreven bent? <a class="lk" href={H('/inschrijven')}>Ga naar inschrijven</a>.</Empty>}
-      {!q && list.some((c) => !c.open) ? <div style={{ maxWidth: 720, marginTop: 30 }}><Explain title="Waarom kan ik een grijs vak niet openen?"><p>De docent heeft het nog niet opengezet. Een vak kan op Toledo ook uit meerdere cursussen bestaan, waarvan de docent er maar één gebruikt. De andere blijven dan het hele jaar dicht.</p><p>Wil je toch toegang, contacteer dan de docent.</p></Explain><Source href={SOURCES.closed}>studentenhandleiding Toledo, veelgestelde vragen</Source></div> : null}
+      {!q && list.some((c) => !c.open) ? <div style={{ marginTop: 26 }}><Ask to="vakken/grijs">Waarom kan ik een grijs vak niet openen?</Ask></div> : null}
     </Page>
   );
 }
@@ -72,7 +73,7 @@ export function Enroll() {
       <section><div class="sec"><h2>Uitschrijven</h2></div>
         {l2 ? <Skel n={3} /> : e2 ? <Note tone="warn" icon={I.TriangleAlert} action={<Fix small err={e2} reload={r2} />}>{why(e2)}</Note> : !own.length ? <p class="sub" style={{ marginBottom: 14 }}>Er is nu niets waaruit je jezelf kan uitschrijven.</p> : null}
         {own.length ? <div class="rows" style={{ marginBottom: 14 }}>{own.map((c) => <div class="rw" key={c.id}><i class="sqr" style={cvars(col.get(c.lu) || 0)} /><span class="m"><b>{c.title}</b><small>{KIND[c.kind]}</small></span><span class="e"><Btn small kind="line" onClick={() => setAsk({ x: c, leave: true })}>Uitschrijven</Btn></span></div>)}</div> : null}
-        <Explain title="Waarom staan de vakken van mijn ISP hier niet bij?"><p>Die inschrijving komt automatisch uit je ISP of van je administratie. Uitschrijven kan daar ook alleen via: haal het vak uit je ISP zolang dat open is, of vraag het aan je studentenadministratie.</p></Explain>
+        <Ask to="vakken/uitschrijven">Waarom staan de vakken van mijn ISP hier niet bij?</Ask>
       </section>
       <Source href={SOURCES.enroll}>studentenhandleiding Toledo, in- en uitschrijven</Source>
       {ask ? <Modal title={ask.leave ? 'Uitschrijven?' : 'Inschrijven?'} width={440} onClose={() => setAsk(null)} foot={<><Btn kind="ghost" onClick={() => setAsk(null)}>Annuleren</Btn><Btn kind="pri" busy={busy} onClick={run}>{ask.leave ? 'Uitschrijven' : 'Inschrijven'}</Btn></>}><p><b>{ask.x.title}</b></p><p class="sub" style={{ marginTop: 6 }}>{ask.leave ? 'Je ziet de inhoud en de aankondigingen daarna niet meer. Opnieuw inschrijven kan zolang de inschrijving open is.' : 'Je ziet daarna de inhoud en krijgt de aankondigingen.'}</p></Modal> : null}
