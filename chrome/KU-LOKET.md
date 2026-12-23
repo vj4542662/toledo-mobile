@@ -25,7 +25,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1012 privacy | ZC_INSCH_STUDENT_SRV | yes |
 | 0216 timetable as a list | ZC_EP_SCHEDULE_SRV | yes, the list of our agenda; its pdf not yet |
 | 1014 calendar link | ZC_EP_ICAL_SRV | yes |
-| 1015 rooms | ZL_RE_LOK_BEZ_SRV | |
+| 1015 rooms | ZL_RE_LOK_BEZ_SRV | yes, looking for a room; not asking for one, which is another screen KU Loket does not give to students |
 | 1005 report a defect | ZL_PM_MELDING_SRV | |
 | 0275 medical certificate | ZL_VGM_STUDENT_SRV | |
 | 0097 dangerous substances | ZL_BIG_ETIKET_SI_SRV | |
@@ -130,7 +130,12 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 - 1001: creates mijnFormulierenSet gezinSet studiesSet, removes DocumentSet, many changesets; checkToelageStudent checkTussenkomsten
   controleBijlagen controleCampus controleRekening controleTelnr versturenMail verwijderAanvraag.
 - 0216: Users AcademicCals Events, and a Pdf.
-- 1015: TimeSlotSet RoomSet EquipmGroupSet FileTypeSet UserSet CustomerSet TextSet; creates ReservationSet and RequestSet, removes RoomRequestedSet.
+- 1015: `RoomSelectionSet?$filter=` with generalSearch, provinceId, city, campusId, subCampusId, street, buildingId, minCapacity, maxCapacity, roomType,
+  equipment ("Krijtbord(2)"), switch (true: one of them is enough), available ("dd/mm/yyyy" or "dd/mm/yyyy - dd/mm/yyyy"), from and to (HHMMSS), noWeeks.
+  All values are strings. available needs from, to and one thing more. An unknown filter is ignored and gives all 4,500 rooms. generalSearch takes one word:
+  names and the letters of a building, not "MTC1 00.03" (rooms.js asks one word and looks for the rest itself). There is no list of taken hours:
+  dayOf() asks "free from .. to .." 28 times for a building, with $select=roomId. ReservationSet (POST, RoomSet inside) books nothing, it gives the address
+  of a page with what is planned. Asking for a room (RequestSet) belongs to the same app opened with param=AR, which students do not get.
 - 1005: prefBuildings notifs attachments contactPersons funcLocations spaces configs messages.
 - 1010: StudentSet(0) DossierSet TrajectSet, RegistreerMobibnummer?Mobibnummer=… 0275: types diplomas documents pdfs. 0184: PeriodeSet BoekingSet
   CategorieSet StudentSet.

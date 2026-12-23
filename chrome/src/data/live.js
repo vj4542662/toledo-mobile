@@ -161,7 +161,7 @@ export const examDays = (k) => within('loket', true)(() => K.examDays(k));
 export const chooseExam = (k) => within('loket', true)(() => K.chooseExam(k));
 export const leaveExam = (k) => within('loket', true)(() => K.leaveExam(k));
 export const study = () => within('loket', true)(K.study);
-export const room = (id) => part('rm:' + id, 7 * DAY, () => within('loket', true)(() => K.room(id)));
+export const room = (id) => part('rm2:' + id, 7 * DAY, () => within('loket', true)(() => K.room(id)));
 
 /* ---- one course */
 const late = new Map(); // pages of a course that arrived, put in the tree together

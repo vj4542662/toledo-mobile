@@ -1,6 +1,7 @@
 /* Invented answers of KU Loket for the screens about yourself and about applying for something, in the shapes the real ones have. The demo, the
    tests and the pretend Toledo all use this one. It keeps what you change until the page is gone, and wants the same key as the real one. */
 import { fromYmd } from '../ui/util.js';
+import * as rooms from './pretend-rooms.js';
 
 const KEY = 'pretend', ok = (d, status = 200) => ({ status, body: { d } }), many = (results) => ok({ results }), none = { status: 204, html: '' };
 const bad = (status, value) => ({ status, body: { error: { code: 'ZC/001', message: { lang: 'nl', value } } } });
@@ -27,6 +28,7 @@ const year = (y, sum, left, cat) => ({ DerdeBetalerTypes: y === '2026', Academie
 const prog = (programId, programDescription, from, to, opts) => ({ programId, programDescription, institutionDescription: 'KU Leuven', combinationDescription: 'TC101 BA HW', dateFrom: sapDay(from), dateTo: sapDay(to), toOptionSet: { results: opts.map((optionText) => ({ optionCategory: 'M', optionText })) } });
 
 const GET = {
+  ZL_RE_LOK_BEZ_SRV: rooms.GET,
   ZC_MI_LOOPBAAN_SRV: {
     TekstSet: () => many([{ textId: 'INTRO', text: '<br><strong>Hier zie je een overzicht van je huidige en eventuele toekomstige inschrijving(en) aan de Associatie KU Leuven.</strong>' }]),
     AcademicYearSet: () => many([{ academicYear: '2026', description: 'Academiejaar 2026 - 2027', toProgramSet: { results: [prog('51016899', 'Bachelor in de handelswetenschappen (Brussel)', '2026-09-21', '2027-09-19', ['Afstudeerrichting: Marketing'])] } }]),
@@ -64,7 +66,7 @@ const MERGE = {
   ZC_MY_FIN_SRV: { StudentSet: (p, f) => own(D.fin, f) },
   ZC_MI_ADRES_SRV: { PersonalInfoSet: (p, f) => (!f.toepassing || !f.instelling || !f.permanentAddress ? bad(400, 'Onvolledige gegevens') : f.gsm === '000' ? bad(400, 'Het gsm-nummer is niet geldig') : own(D.person, f)) },
 };
-const POST = {};
+const POST = { ZL_RE_LOK_BEZ_SRV: rooms.POST };
 export const SERVICES = new Set(Object.keys(GET));
 /** path = what comes after /sap/opu/odata/sap/, decoded. Answers { status, body or html, token } or null when it does not know the question */
 export function odata(method, path, headers = {}, json = null) {
