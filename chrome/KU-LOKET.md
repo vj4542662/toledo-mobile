@@ -16,7 +16,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1009 re-enrolment | ZC_HERINSCHRIJVING_SRV | |
 | 0332 exemptions | ZC_ST_VRIJ_AANVRAAG_SRV | yes |
 | 0292 thesis upload | ZA_ALG_PERS_SRCH_SRV, ZC_CI_UPLOAD_SRV | |
-| 1001 Stuvo | ZF_STUDIEFINANCIERING_SRV | |
+| 1001 Stuvo | ZF_STUDIEFINANCIERING_SRV | yes |
 | 0187 statutes | ZC_STATUUT_SRV | yes |
 | 0358 using facilities | ZC_FAC_INZ_SRV | yes |
 | 1010 MOBIB | ZC_MOBIB_SRV | yes |
@@ -135,7 +135,6 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   steps, RubriekSet the parts with status 1 nothing, 2 incomplete, 3 complete and `rubrieklink`: persInf is our own page of 1013, stud is another app
   (zc_hi_stud), the rest are zc_oi_appl_<link> (priv, chat, ..). Handing in = PUT of the Application with status 005 made 010, or 030 made 035, only when every part but 007 is
   complete. OverviewSet(..)?$expand is what you sign for. LongTextSet with rubriek OVERZICHT: statusText and statusTextOverzicht.
-- 1001: creates mijnFormulierenSet gezinSet studiesSet, removes DocumentSet, many changesets; checkToelageStudent checkTussenkomsten
   controleBijlagen controleCampus controleRekening controleTelnr versturenMail verwijderAanvraag.
 - 0216: Users AcademicCals Events, and a Pdf.
 - 1015: `RoomSelectionSet?$filter=` with generalSearch, provinceId, city, campusId, subCampusId, street, buildingId, minCapacity, maxCapacity, roomType,
@@ -165,3 +164,10 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 - 0097: products nodes subNodes productDatas labels labelUnits hPhrases pPhrases dangerSymbols definitions productPdfs synonyms labelPdfs.
 - 0171: QuestionnaireMasters(acad_year,semester,appraisalid) Courses Formats Teachers QuestionnaireDetails QuestionsFixed AnswerOptions
   QuestionsVariable Activities VariableTexts AnswerContents; creates Answers.
+- 1001 (`data/stuvoform.js` = the questions and rules, `data/stuvo.js` = asking and saving, `views/stuvo.jsx`): one form (formKey) with a set per step,
+  each saved with MERGE of the changed fields only. `POST mijnFormulierenSet {}` makes an empty form right away, so only after a click on "Begin".
+  Lists: `status eq '00'` (not finished) and `status ge '10'` (sent). What you ask: booleans on aanvraagSet, checked with checkTussenkomsten;
+  `verwijderAanvraag` (a GET) tells whether that choice makes KU Loket throw away the rest. matrixSet says which parts (elemId) and steps (routeId) to
+  show for it. Children and schools: first the yes on the step itself, then POST {parentKey} for an empty row, then MERGE. Yes/no is '1'/'2', don't
+  know '3', an empty year '0000'. Documents: slug `formKey|documentType|name`, only pdf and jpg; the parts of documentId stand in another order for
+  opening (`formNr|type|id`) than for deleting (`type|id|formNr`). Sending = MERGE verklaringSet with status '10', then GET versturenMail for the copy.

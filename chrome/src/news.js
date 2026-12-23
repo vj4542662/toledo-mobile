@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.14.0', '2026-12-23', ['Stuvo heeft een eigen scherm: vraag een toelage, voorschot, renteloze lening, laptop, studentenjob met voorrang of diagnostisch onderzoek aan, stap voor stap.', 'Links zie je welke stappen klaar zijn en waar er nog iets ontbreekt. Wat je invult wordt bij elke stap bewaard, dus je kan later verdergaan.']],
   ['0.13.0', '2026-12-23', ['Een statuut aanvragen (werkstudent, functiebeperking, topsport en meer), vrijstellingen aanvragen en examenfaciliteiten inzetten doe je nu in eigen schermen.', 'Weigert KU Loket iets, dan zie je de reden die KU Loket geeft.']],
   ['0.12.0', '2026-12-23', ['StudyTracker heeft een eigen scherm: tel met één druk op de knop tijd bij een vak op, per week en per soort werk, en zie hoeveel je de laatste weken werkte.', 'Ook MOBIB en Medisch onderzoek openen in een eigen scherm, met uitleg over wat je zelf nog moet doen.']],
   ['0.11.0', '2026-12-23', ['Lokalen en bezetting heeft een eigen scherm: zoek op gebouw, moment, aantal mensen of uitrusting, en zie per lokaal welke uren van de dag het vrij is.', 'Op de pagina van een lokaal zie je nu ook wanneer het vrij is.', 'Uurrooster (lijst) opent de lijst van je eigen agenda.']],

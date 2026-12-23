@@ -21,8 +21,8 @@ export const Step = ({ n, t, children, need }) => <section class="ap-s"><h2>{n ?
 const OK = /\.(pdf|docx?|xlsx?|jpe?g|png|gif|txt)$/i, MB = 1048576;
 /** KU Loket puts the name of a file in a header and only takes western letters there; a Mac writes é as two signs */
 const named = (f) => { const n = f.name.normalize('NFC').replace(/[^\x20-\x7e\xa0-\xff]|\|/g, '_'); return n === f.name ? f : new File([f], n, { type: f.type }); };
-/** the files with an application. list = already there, fresh = [{ file, kind }] still to be sent, kinds = [[code, name]] */
-export function Files({ list = [], fresh, setFresh, kinds, onRemove, href, text = 'Bestand toevoegen', max = 10, types = OK, hint, locked }) {
+/** the files with an application (full: no more may be added). list = already there, fresh = [{ file, kind }] still to be sent, kinds = [[code, name]] */
+export function Files({ list = [], fresh, setFresh, kinds, onRemove, href, text = 'Bestand toevoegen', max = 10, types = OK, hint, locked, full }) {
   const el = useRef(null), [busy, setBusy] = useState(''), kindT = (k) => (kinds.find((x) => x[0] === k) || [])[1] || '';
   const add = (l) => {
     const ok = [], bad = [...l].map((f) => (!types.test(f.name) ? `${f.name}: dit soort bestand neemt KU Loket niet aan.` : f.size > max * MB ? `${f.name} is groter dan ${max} MB.` : [...list, ...fresh.map((x) => x.file)].some((x) => x.name === named(f).name) ? `${f.name} staat er al bij.` : (ok.push(named(f)), ''))).find(Boolean);
@@ -33,7 +33,7 @@ export function Files({ list = [], fresh, setFresh, kinds, onRemove, href, text 
     <div class="ap-f">
       {list.map((f) => <div class="ap-d" key={f.id}><I.FileText size={19} /><span class="m">{href ? <a href={href(f)} target="_blank" rel="noopener">{f.name}</a> : <b>{f.name}</b>}{kindT(f.kind) ? <small>{kindT(f.kind)}</small> : null}</span>{onRemove && !locked ? busy === f.id ? <i class="spin" /> : <IconBtn icon={I.Trash2} size={17} label={`${f.name} weghalen`} onClick={() => drop(f)} /> : null}</div>)}
       {fresh.map((x, i) => <div class="ap-d ap-n" key={x.file.name}><I.FileUp size={19} /><span class="m"><b>{x.file.name}</b><small>Wordt mee verstuurd</small></span>{kinds.length > 1 ? <select aria-label="Soort document" value={x.kind} onChange={(e) => setFresh(fresh.map((y, k) => (k === i ? { ...y, kind: e.currentTarget.value } : y)))}>{kinds.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select> : null}<IconBtn icon={I.X} size={17} label={`${x.file.name} weghalen`} onClick={() => setFresh(fresh.filter((y) => y !== x))} /></div>)}
-      {locked ? null : <button type="button" class="ap-u" onClick={() => el.current.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}><I.Upload size={18} /><span><b>{text}</b><small>{hint || `Sleep het hierheen of kies het. Pdf, Word, Excel of foto, hoogstens ${max} MB.`}</small></span></button>}
+      {locked || full ? null : <button type="button" class="ap-u" onClick={() => el.current.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}><I.Upload size={18} /><span><b>{text}</b><small>{hint || `Sleep het hierheen of kies het. Pdf, Word, Excel of foto, hoogstens ${max} MB.`}</small></span></button>}
       <input ref={el} type="file" multiple hidden onChange={(e) => { add(e.currentTarget.files); e.currentTarget.value = ''; }} />
     </div>
   );
