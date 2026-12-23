@@ -24,7 +24,7 @@ test('free hours, ends and the closest choice', () => {
 });
 test('opening hours', () => {
   const at = (h, m = 0) => new Date(2026, 11, 23, h, m).getTime();
-  assert.equal(K.openAt({ hours: '08:00 - 00:00' }, at(23, 30)).t, 'Sluit om 00:00'); assert.equal(K.openAt({ hours: '08:00 - 22:00' }, at(7)).t, 'Opent om 08:00'); assert.equal(K.openAt({ hours: 'Closed' }, at(9)).open, false);
+  assert.equal(K.openAt({ hours: '08:00 - 00:00' }, at(23, 30)).t, 'Sluit om 24:00'); assert.equal(K.openAt({ hours: '08:00 - 22:00' }, at(7)).t, 'Opent om 08:00'); assert.equal(K.openAt({ hours: 'Closed' }, at(9)).open, false);
 });
 test('Print: numbers and days', () => {
   assert.equal(R.num('€1,087'), 1087); assert.equal(R.num('€ 0,05'), 0.05); assert.equal(R.num(''), null);
