@@ -113,6 +113,6 @@ export const attest = (method) => (method === 'HEAD' ? { status: 200, token: 'pr
 /** for the demo: what the service worker would answer */
 export function pretend({ op, url, method = 'GET', body, name }) {
   if (op === 'piece') return {}; if (op === 'upload') { paper().next = name; print('POST', url); return { status: 200 }; }
-  const at = url && new URL(url).origin, r = at === KURT ? kurt(method, url, body && JSON.parse(body)) : at === PRINT ? print(method, url, body) : at === ALMA ? alma(url) : at === SPORT ? sport(url) : at === LOKET && /ZC_ST_ATTESTEN_SRV/.test(url) ? attest(method) : null;
+  const at = url && new URL(url).origin, r = at === KURT ? kurt(method, url, body && JSON.parse(body)) : at === PRINT ? print(method, url, body) : at === ALMA ? alma(url) : at === SPORT ? sport(url) : at === LOKET ? (/ZC_ST_ATTESTEN_SRV/.test(url) ? attest(method) : { status: 200, body: {} }) : null;
   return r ? { status: r.status, url, token: r.token, type: r.html === undefined ? 'application/json' : 'text/html', text: r.html === undefined ? JSON.stringify(r.body) : r.html } : { status: 0, err: 'demo' };
 }

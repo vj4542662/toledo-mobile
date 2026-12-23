@@ -1,5 +1,6 @@
 /* Attests of KU Loket. KU Loket never hands out the pdf: asking for one makes it mail the pdf to your student address. */
 import { ask, LOKET, NetError } from '../net.js';
+import { signedIn } from './loket.js';
 
 const SRV = LOKET + '/sap/opu/odata/sap/ZC_ST_ATTESTEN_SRV', str = (v) => String(v == null ? '' : v).trim();
 const KNOWN = {
@@ -17,9 +18,10 @@ export function kinds(rows) {
     return { kind, results: str(l[0].attestationType) === '2', title: k[0] || str(l[0].attestationDescription) || kind, hint: k[1] || '', info: str((l.find((x) => x.attestationLongText) || {}).attestationLongText), opts: l.map((x) => ({ id: str(x.attestRequestId), year: year(str(x.academicYear)), prog: prog(x.programmeDescription), en: !!x.translationVisible, raw: x })) };
   }).sort((a, b) => (ORDER.indexOf(a.kind) + 1 || 99) - (ORDER.indexOf(b.kind) + 1 || 99) || a.title.localeCompare(b.title, 'nl'));
 }
-export const list = async () => kinds((((await ask(`${SRV}/AttestationRequestSet?$format=json&sap-client=200&sap-language=NL`)) || {}).d || {}).results || []);
+export const list = async () => (await signedIn(), kinds((((await ask(`${SRV}/AttestationRequestSet?$format=json&sap-client=200&sap-language=NL`)) || {}).d || {}).results || []));
 /** what KU Loket's own form does when you press Verzenden */
 export async function send(o, en) {
+  await signedIn();
   const token = await ask(`${SRV}/?sap-client=200`, { method: 'HEAD', as: 'token', headers: { 'X-CSRF-Token': 'Fetch' } });
   if (!token || /required/i.test(token)) throw new NetError('geen sleutel', { at: 'loket', auth: true, status: 401 });
   const { __metadata, ...body } = o.raw;
