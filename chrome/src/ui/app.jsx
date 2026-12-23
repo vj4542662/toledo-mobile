@@ -24,6 +24,7 @@ import { Loket, LoketFrame } from './views/loket.jsx';
 import { Statute } from './views/statute.jsx';
 import { Stuvo } from './views/stuvo.jsx';
 import { Defect } from './views/defect.jsx';
+import { Substances } from './views/substances.jsx';
 import { AllMessages } from './views/messages.jsx';
 import { CalLink, Enrolments, Privacy } from './views/mine.jsx';
 import { Money } from './views/money.jsx';
@@ -40,7 +41,7 @@ import { Updates } from './views/updates.jsx';
 
 const Miss = () => <Empty icon={I.HelpCircle} title="Deze pagina bestaat niet" action={<Btn href={H('/')}>Naar vandaag</Btn>} />;
 /** screens of KU Loket that we have ourselves; the others still open in a frame */
-const OWN = { zr_1001: Stuvo, zr_1005: Defect, zr_0184: Tracker, zr_0187: Statute, zr_0332: Exempt, zr_0358: Facil, zr_0275: Medical, zr_1010: Mobib, zr_0216: () => <Agenda view="lijst" />, zr_1006: Money, zr_1012: Privacy, zr_1013: Details, zr_1014: CalLink, zr_1015: Rooms, zr_1027: Enrolments };
+const OWN = { zr_1001: Stuvo, zr_1005: Defect, zr_0097: Substances, zr_0184: Tracker, zr_0187: Statute, zr_0332: Exempt, zr_0358: Facil, zr_0275: Medical, zr_1010: Mobib, zr_0216: () => <Agenda view="lijst" />, zr_1006: Money, zr_1012: Privacy, zr_1013: Details, zr_1014: CalLink, zr_1015: Rooms, zr_1027: Enrolments };
 const ROUTES = {
   '': () => <Home />, agenda: ([v, d]) => <Agenda view={v} day={d} />, updates: ([id]) => <Updates id={id} />, berichten: ([id]) => <AllMessages id={id} />, cijfers: () => <AllGrades />, vakken: () => <Courses />, inschrijven: () => <Enroll />,
   vak: ([pk, tab, id]) => <Course pk={pk} tab={tab || 'inhoud'} id={id} key={pk} />, isp: ([s]) => <Isp step={s} />, examens: ([a, i]) => (a === 'kiezen' ? <Moments id={i} key={i} /> : <Exams />), studie: () => <Study />, groepen: () => <AllGroups />, loket: ([a, t]) => (a === 'zr_0442' ? <Isp step={t === 'communicatie' ? 'contact' : ''} /> : OWN[a] ? createElement(OWN[a], { tab: t, key: a }) : a ? <LoketFrame app={a} tab={t} /> : <Loket />), alma: ([s]) => <Alma slug={s} />, sport: ([t]) => <Sport tab={t} />, attesten: () => <Attesten />, printen: () => <Printen />, studieplek: (p) => <Studieplek parts={p} />, lokaal: ([id]) => <Room id={id} key={id} />,

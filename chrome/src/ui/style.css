@@ -188,7 +188,7 @@ a.rw:hover::before,a.rw:hover+.rw::before,button.rw:hover::before,button.rw:hove
 .mi .mi-t{flex:1;min-width:0}.mi b{display:block;font-weight:600}.mi small{display:block;color:var(--sub);font-size:12.5px;line-height:17px}
 .mi.danger,.mi.danger>svg{color:var(--red)}
 .pop hr{height:1px;margin:7px 8px;border:0;background:var(--sep)}
-.modal-bg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(12,24,30,.34);animation:tmx-fade .14s}
+.modal-bg{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px;background:rgba(12,24,30,.34);animation:tmx-fade .14s}
 @keyframes tmx-fade{from{opacity:0}}
 .modal{display:flex;flex-direction:column;max-width:100%;max-height:100%;border-radius:24px;background:var(--card);box-shadow:var(--float);overflow:hidden;animation:tmx-pop .16s ease-out}
 .modal header{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 6px 26px}

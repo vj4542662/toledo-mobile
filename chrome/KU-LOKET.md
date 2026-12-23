@@ -28,7 +28,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1015 rooms | ZL_RE_LOK_BEZ_SRV | yes, looking for a room; not asking for one, which is another screen KU Loket does not give to students |
 | 1005 report a defect | ZL_PM_MELDING_SRV | yes |
 | 0275 medical certificate | ZL_VGM_STUDENT_SRV | yes |
-| 0097 dangerous substances | ZL_BIG_ETIKET_SI_SRV | |
+| 0097 dangerous substances | ZL_BIG_ETIKET_SI_SRV | yes, the labels are made and printed by us |
 | 0171 student survey | ZC_EO_STUDEVAL_SRV | |
 | 0184 StudyTracker | ZC_TIJDSCHRIJVEN_SRV | yes |
 
@@ -174,3 +174,17 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   show for it. Children and schools: first the yes on the step itself, then POST {parentKey} for an empty row, then MERGE. Yes/no is '1'/'2', don't
   know '3', an empty year '0000'. Documents: slug `formKey|documentType|name`, only pdf and jpg; the parts of documentId stand in another order for
   opening (`formNr|type|id`) than for deleting (`type|id|formNr`). Sending = MERGE verklaringSet with status '10', then GET versturenMail for the copy.
+
+## Dangerous substances (0097, `views/substances.jsx`, `views/label.jsx`, `data/substance.js`)
+
+- Looking: `products?$filter=searchString eq '*aceton*'` looks in names, other names and numbers, with * for "anything" (order counts). Without *
+  it has to be the whole name or number (CAS, BIG, KU Leuven; not UN). `ne` is not "not": it gives everything with one of the words, and a
+  CAS number then gives all 13,000.
+- `products('id')?$expand=nodes,synonyms`; a chapter in one go: `nodes('…')/subNodes?$expand=productDatas`. `unit` X or a "|" before the
+  group = KU Loket colours the row grey, every other group: that is how you see which rows belong together. `etikghs02.jpg` = symbol 02.
+- `product_Hphrases|product_Pphrases|product_DangerSymbols?productId='…'`. `voorkeur` 1 = put this one on the label first.
+- `hPhrases|pPhrases?$filter=substringof('e',searchString)` looks in the sentence only, not in its code, and stops at about 617. "e" and "n"
+  together give them all. Some still have a gap to fill in (`<blootstellingsroute vermelden>`).
+- Labels at KU Loket: `labels` (one per student), `labelUnits`, `link_Phrases`, pdf at `labels('id')/labelPdfs/$value`. The core does not let us
+  change labels, and that is not needed: ours stay in the settings (`labels`) and go to the printer from the browser. At most 12 H, 6 P and 5
+  symbols, as at KU Loket. Small 70 x 50 mm (15 on a page), big 105 x 74 (8).
