@@ -128,7 +128,7 @@ const TRY = [
 const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, ms: Date.now() - t, s: e.auth ? 'niet aangemeld' : e.status ? 'fout ' + e.status : String(e.message || e).slice(0, 60) }; } }));
 
 /* ---- new versions; what is known about them is in the setting "up", kept by up.js */
-const up = { look: () => say({ op: 'upLook' }) };
+const up = { look: () => say({ op: 'upLook' }), open: () => say({ op: 'upOpen' }) };
 
 export const api = {
   ...live, kurt, printer, alma: AL, sport: SP, attest, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,

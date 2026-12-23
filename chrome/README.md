@@ -16,9 +16,10 @@ The desktop version of Toledo Mobile. Not official, not made by KU Leuven.
 2. Commit and push to `beta`.
 3. `sh publish.sh` puts the build on branch `chrome-beta`. `sh publish.sh main` is for everyone (`chrome-main`), only on request.
 
-Installed copies look at their branch on GitHub when Chrome starts and every hour, and say so when there is a newer version (`src/ext/up.js`).
-They cannot replace their own files: Chrome runs Google's check on every program file an extension writes, and refuses it.
-So the files come from outside Chrome. Within five minutes after they are complete, the extension starts the new version.
+Installed copies look at their branch on GitHub when Chrome starts and every hour (`src/ext/up.js`). There are two parts:
+
+- **The screens** (`boot.js`, all of `src/ui` and `src/data`) arrive by themselves on Windows and Mac, once the student has switched on "Allow User Scripts" (`src/ext/screens.js`, `shim.js`). Screens that do not start within 20 seconds are dropped for the version before.
+- **The core** (everything else: manifest, permissions, service worker, speech recogniser) stays in the folder. Chrome refuses program files that an extension writes, so a new core means replacing the folder. When screens need something new from it, raise `core` in package.json: older copies then leave those screens alone and explain what to do. `publish.sh` stops when the core changed and `core` did not; `SAME_CORE=1` says that the new screens run on the old core too.
 
 - Files sit in a folder per version (`0.3.0/`) and in `lib/<name>-<hash>/`, and never change once they are there. `manifest.json`
   is the only file that is overwritten, and it is written last. So an update that stops halfway changes nothing.

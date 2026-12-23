@@ -75,7 +75,7 @@ async function start(p0) {
   const seen = ss.get('tmx-who'), first = who();
   if (!seen) await Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, 6e3))]);
   else first.catch(() => {});
-  app.replaceChildren(); mount(app); keepFresh();
+  app.replaceChildren(); mount(app); keepFresh(); alive();
   const old = pref.get('seen'), told = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', told); toast(`Bijgewerkt naar versie ${api.version}`, { t: 'Wat is er nieuw?', run: () => go('/instellingen/nieuw') }); } };
   if (old !== api.version) { pref.set('seen', api.version); if (old && newer(api.version, old)) { document.addEventListener('visibilitychange', told); setTimeout(told, 900); } }
 }
@@ -86,14 +86,15 @@ const calm = () => !!away && Date.now() - away > 5 * 6e4 && !document.querySelec
 
 chrome.runtime.onMessage.addListener((m, s, answer) => {
   if (s.id !== chrome.runtime.id || !m) return undefined;
-  if (m.op === 'where') answer({ mode, calm: mode === 'app' && calm() }); else if (m.op === 'leave') { answer({ ok: 1 }); if (mode === 'app') leave(); else location.reload(); } else if (m.op === 'enter') { answer({ ok: 1 }); ss.set('tmx-orig', null); location.reload(); }
+  if (m.op === 'where') answer({ mode, calm: mode === 'app' && calm(), v: api.version }); else if (m.op === 'leave') { answer({ ok: 1 }); if (mode === 'app') leave(); else location.reload(); } else if (m.op === 'enter') { answer({ ok: 1 }); ss.set('tmx-orig', null); location.reload(); }
   return undefined;
 });
+const alive = () => { if (chrome.alive) chrome.alive(); }; // tells shim.js that these screens work
 let mode = 'app';
 if (window.top === window) {
   const u = new URL(location.href);
   // ?tmx=0 shows the original in this tab, until you ask for our screen again
   if (u.searchParams.get('tmx') === '0') { ss.set('tmx-orig', '1'); u.searchParams.delete('tmx'); history.replaceState(history.state, '', u.href); }
   const p = toPath(location.href);
-  if (ss.get('tmx-orig')) { mode = 'orig'; guest('orig', () => { ss.set('tmx-orig', null); location.reload(); }); } else if (p === null) { mode = 'tool'; guest('tool'); } else start(p).catch((e) => { console.error('Toledo Desktop', e); });
+  if (ss.get('tmx-orig')) { mode = 'orig'; guest('orig', () => { ss.set('tmx-orig', null); location.reload(); }); alive(); } else if (p === null) { mode = 'tool'; guest('tool'); alive(); } else start(p).catch((e) => { console.error('Toledo Desktop', e); });
 }

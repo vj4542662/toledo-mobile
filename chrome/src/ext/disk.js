@@ -1,5 +1,5 @@
 /* What was read is kept in the browser: a page shows at once and is refreshed after. Settings live here too.
-   Keys: c:<name> data {v, ts}, p:<name> a setting, t:<video> a transcript (only read when its lecture is open). */
+   Keys: c:<name> data {v, ts}, p:<name> a setting, t:<video> a transcript (only read when its lecture is open), x:<name> screens from GitHub (never read here). */
 const area = chrome.storage.local;
 const me = Math.random().toString(36).slice(2, 8);
 const mem = new Map();
@@ -9,8 +9,8 @@ const put = (k, v) => { mem.set(k, v); todo[k] = v; if (!timer) timer = setTimeo
 
 export async function openDisk() {
   addEventListener('pagehide', flush);
-  const all = area.getKeys ? await area.get((await area.getKeys()).filter((k) => !k.startsWith('t:'))) : await area.get(null);
-  for (const k in all) if (!k.startsWith('t:')) mem.set(k, all[k]);
+  const all = area.getKeys ? await area.get((await area.getKeys()).filter((k) => !/^[tx]:/.test(k))) : await area.get(null);
+  for (const k in all) if (!/^[tx]:/.test(k)) mem.set(k, all[k]);
 }
 export const data = { get: (k) => mem.get('c:' + k), set: (k, x) => put('c:' + k, { v: x.v, ts: x.ts, by: me }) };
 export const pref = { get: (k) => mem.get('p:' + k), set: (k, v) => put('p:' + k, v) };

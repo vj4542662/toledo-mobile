@@ -1,7 +1,8 @@
 {
   "name": "toledo-chrome",
   "private": true,
-  "version": "0.6.5",
+  "version": "0.7.0",
+  "core": 1,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

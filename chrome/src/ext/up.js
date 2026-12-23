@@ -1,26 +1,36 @@
-/* Knows when there is a newer version, and starts it once its files are in the folder of the extension. Chrome only updates
-   extensions from its own store by itself, and it refuses program files that an extension writes (Google's check on new files,
-   seen on 23/12/2026). So something outside Chrome puts the files there: a small helper on the computer, or the student.
+/* Keeps the extension up to date. New screens come from GitHub by themselves (screens.js). Only when they need a newer core, or
+   when the student did not switch that on, the files have to be put in the folder of the extension: Chrome refuses program files
+   that an extension writes. Then this notices that they are complete, and starts them.
    Every version sits in a folder of its own and manifest.json says which one runs.
    The version in the Chrome Web Store (__STORE__) is put in place by Chrome; there we only choose a good moment to start it.
    This script stands apart from the rest of the service worker: it has to work even when something else doesn't. */
+import { able, bad, hear, screens, serve, take, version } from './screens.js';
 import { newer, read } from './version.js';
 
 const ME = chrome.runtime.getManifest(), DIR = new URL('.', location.href).pathname.slice(1);
 const FROM = `https://raw.githubusercontent.com/vj4542662/toledo-mobile/chrome-${__CHANNEL__}/`;
 const TOLEDO = ['https://toledo.kuleuven.be/*', 'https://ultra.edu.kuleuven.cloud/*'], HOUR = 36e5;
 const store = chrome.storage.local, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/* p:up is what the screens show: {ts: when GitHub last answered, v: the newer version, news, err: 'net' when it did not} */
+/* p:up is what the screens show: {ts: when GitHub last answered, err: 'net' when it did not, auto: new screens come by themselves,
+   v: a newer version that needs the student, news, core: it needs a newer core} */
 const state = async () => (await store.get('p:up'))['p:up'] || {};
 const put = async (x) => { const s = { ...(await state()), ...x }; await store.set({ 'p:up': s }); return s; };
 
+/** new screens, checked, for every page that opens from now on */
+async function fetchScreens(n) {
+  const path = n.version + '/boot.js', f = n.files.find((x) => x[0] === path), r = await fetch(FROM + path, { cache: 'no-cache' }); if (!f || !r.ok) throw new Error(path);
+  const b = await r.arrayBuffer(); if (b.byteLength !== f[1] || (await sha(b)) !== f[2]) throw new Error('anders dan verwacht: ' + path);
+  await take(n.version, new TextDecoder().decode(b)); await self.tm.settle();
+}
 /** is there a newer version? Asked at most once an hour, unless you ask yourself */
 const look = __STORE__ ? state : async (now) => {
   const s = await state(); if (!now && Date.now() - (s.ts || 0) < 0.9 * HOUR) return s;
   try {
     const r = await fetch(FROM + 'update.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status));
-    const n = read(await r.json(), ME.key), is = newer(n.version, ME.version);
-    return await put({ ts: Date.now(), v: is ? n.version : '', news: is ? n.news.filter((x) => newer(x[0], ME.version)) : [], err: '' });
+    const n = read(await r.json(), ME.key), cur = await version(), auto = await able(), core = (n.core || 1) > __CORE__;
+    let is = newer(n.version, cur) && n.version !== (await bad());
+    if (is && auto && !core) { await fetchScreens(n); is = false; }
+    return await put({ ts: Date.now(), auto, core: is && core, v: is ? n.version : '', news: is ? n.news.filter((x) => newer(x[0], cur)) : [], err: '' });
   } catch (e) { return put({ err: 'net' }); }
 };
 
@@ -68,7 +78,23 @@ async function after() {
   for (const id of n.tabs) await chrome.tabs.reload(id).catch(() => {});
 }
 
-const tick = async (now) => { if (!(await restart())) await look(now); };
+/** pages that still show older screens, and that nobody is using */
+async function renew() {
+  const v = await version();
+  for (const t of await chrome.tabs.query({ url: TOLEDO })) { const a = await chrome.tabs.sendMessage(t.id, { op: 'where' }).catch(() => null); if (a && a.mode === 'app' && a.calm && a.v && newer(v, a.v)) await chrome.tabs.reload(t.id).catch(() => {}); }
+}
+const tick = async (now) => { if (await restart()) return; await switched(); await look(now); await renew(); };
+/** the student switched it on or off: Chrome does not tell, so we look */
+async function switched() {
+  const auto = await able(); if (auto === !!(await state()).auto) return;
+  await put({ auto }); await self.tm.settle(); await look(true);
+  if (!auto) return;
+  const w = (await store.get('up:wait'))['up:wait']; await store.remove('up:wait');
+  if (w && Date.now() - w.ts < 9e5) await chrome.tabs.reload(w.tab).catch(() => {});
+}
+// main.js has its own part of these
+self.tm = { hear, screens, version, settle: async () => {} };
+if (!__STORE__) { serve(() => self.tm.settle()); setTimeout(() => switched().catch((e) => console.warn('schermen', e)), 0); }
 const plan = () => { chrome.alarms.create('up', { delayInMinutes: 1, periodInMinutes: 5 }); };
 chrome.runtime.onInstalled.addListener(({ reason }) => { plan(); if (reason === 'update') after().catch((e) => console.warn('na bijwerken', e)); });
 chrome.runtime.onStartup.addListener(() => { plan(); tick(true); });
@@ -76,8 +102,20 @@ if (__STORE__) chrome.runtime.onUpdateAvailable.addListener(async ({ version }) 
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'up') tick(); });
 chrome.alarms.get('up').then((a) => (a && a.periodInMinutes === 5) || plan());
 
-chrome.runtime.onMessage.addListener((m, sender, answer) => {
-  if (sender.id !== chrome.runtime.id || !m || m.op !== 'upLook') return undefined;
-  (async () => { const go = await restart(sender.tab ? sender.tab.id : 0); return go ? { go } : look(true); })().then(answer, () => answer({ err: 'net' }));
+/** while Chrome's page with the switch is open. Every question to Chrome keeps us awake. */
+let watching = 0;
+function watch() {
+  clearInterval(watching); const end = Date.now() + 3e5;
+  watching = setInterval(async () => { if (Date.now() > end || (await able())) { clearInterval(watching); switched().catch((e) => console.warn('schermen', e)); } }, 1000);
+}
+const OPS = {
+  /** now: the version of the screens a page gets when it is loaded again */
+  async upLook(tab) { const go = await restart(tab); if (go) return { go }; const { err, ...s } = await look(true); return { ...s, net: !!err, now: await version() }; },
+  /** Chrome's page with the switch for screens from GitHub. When it is on, the page that asked is loaded again. */
+  async upOpen(tab) { await store.set({ 'up:wait': { tab, ts: Date.now() } }); await chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id }); watch(); return {}; },
+};
+hear((m, sender, answer) => {
+  if (sender.id !== chrome.runtime.id || !m || !Object.hasOwn(OPS, m.op)) return undefined;
+  OPS[m.op](sender.tab ? sender.tab.id : 0).then(answer, () => answer({ net: true }));
   return true;
 });

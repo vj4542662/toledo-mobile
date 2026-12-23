@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.7.0', '2026-12-23', ['Nieuwe versies kunnen nu vanzelf komen, op Windows en Mac. Zet daarvoor één keer een schakelaar aan: in Instellingen, bij Nieuwe versies, staat hoe.', 'Lange titels lopen door op een tweede lijn in plaats van uit hun kader.', 'De kolomtitels van tabellen hebben geen grijze blokken meer.', 'In een vak zitten de ster, Mail docent en ECTS-fiche nu in het menu met de drie bolletjes.']],
   ['0.6.5', '2026-12-23', ['De uitgeschreven tekst van een weblecture loopt mee met de prof: het woord dat gezegd wordt, kleurt op, zoals bij een meezinglied.']],
   ['0.6.4', '2026-12-23', ['Het kijkscherm van een weblecture volgt nu je instelling voor licht of donker.']],
   ['0.6.3', '2026-12-23', ['Groepsruimtes: je ziet nu welk lokaal het is, ook als de naam lang is.', 'Sport toont alleen dagen waarop er sessies zijn, en Alma begint bij een restaurant dat open is.']],

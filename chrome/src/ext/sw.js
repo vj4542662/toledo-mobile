@@ -18,12 +18,14 @@ let turn = Promise.resolve();
 const settle = () => (turn = turn.then(async () => {
   const on = await isOn(), have = await chrome.scripting.getRegisteredContentScripts();
   if (have.length) await chrome.scripting.unregisterContentScripts({ ids: have.map((s) => s.id) });
-  if (on) await chrome.scripting.registerContentScripts(SCRIPTS);
+  const far = await self.tm.screens(on); // the screens from GitHub, when they are newer
+  if (on) await chrome.scripting.registerContentScripts(far ? SCRIPTS.filter((s) => s.id !== 'tmx-app') : SCRIPTS);
   const f = (n) => `/${DIR}icons/${on ? 'on' : 'off'}-${n}.png`;
   await chrome.action.setIcon({ path: { 16: f(16), 32: f(32), 48: f(48) } });
   await chrome.action.setTitle({ title: on ? 'Toledo Desktop staat aan' : 'Toledo Desktop staat uit' });
   return on;
 }).catch((e) => { console.warn('aan/uit', e); }));
+self.tm.settle = settle;
 chrome.runtime.onInstalled.addListener(async ({ reason }) => { await settle(); if (reason === 'install') chrome.tabs.create({ url: PORTAL + '/portal/' }); });
 chrome.runtime.onStartup.addListener(settle);
 
@@ -107,9 +109,9 @@ async function visit({ at }, s) {
 const OPS = {
   net: async ({ url, method, headers: h, body }, s) => { if (!s.tab || !ours(s.url) || !allowed(method || 'GET', url)) return { status: 0, err: 'niet op de lijst' }; await ready; const q = { url, method, headers: h, body }, r = await direct(q); return r.status === 400 && url.startsWith(LOKET) && (await tidy(true)).n ? direct(q) : r; },
   tidy: ({ all }) => tidy(!!all), photo: async (m, s) => (ours(s.url) ? photo() : {}),
-  power, save, size, piece, upload, visit, state: async () => ({ on: await isOn(), version: chrome.runtime.getManifest().version }), ...transcribe,
+  power, save, size, piece, upload, visit, state: async () => ({ on: await isOn(), version: await self.tm.version() }), ...transcribe,
 };
-chrome.runtime.onMessage.addListener((m, sender, answer) => {
+self.tm.hear((m, sender, answer) => {
   const f = sender.id === chrome.runtime.id && m && !m.to && OPS[m.op]; if (!f) return undefined;
   Promise.resolve().then(() => f(m, sender)).then((r) => answer(r || {}), (e) => answer({ err: String((e && e.message) || e), nl: e && e.nl }));
   return true;
