@@ -5,10 +5,11 @@ import { Html, Oops } from '../parts.jsx';
 import { api, useData } from '../store.js';
 import { cx, say } from '../util.js';
 
-const Facts = ({ s }) => { const l = [['Studiepunten', s.sp], ['Semester', s.sem], ['Contacturen', s.hours], ['Taal', s.lang]].filter((x) => x[1]); return l.length ? <div class="facts">{l.map(([t, v]) => <span key={t}><small>{t}</small><b>{t === 'Studiepunten' || t === 'Contacturen' ? (/^\d+([.,]\d+)?/.exec(v) || [v])[0] : v}</b></span>)}</div> : null; };
+const NL = { 'First semester': 'Eerste semester', 'Second semester': 'Tweede semester', 'Both semesters': 'Beide semesters', English: 'Engels', Dutch: 'Nederlands', French: 'Frans', German: 'Duits', Spanish: 'Spaans' }, nl = (t) => NL[t] || t;
+const Facts = ({ s }) => { const l = [['Studiepunten', s.sp], ['Semester', nl(s.sem)], ['Contacturen', s.hours], ['Taal', nl(s.lang)]].filter((x) => x[1]); return l.length ? <div class="facts">{l.map(([t, v]) => <span key={t}><small>{t}</small><b>{t === 'Studiepunten' || t === 'Contacturen' ? (/^\d+([.,]\d+)?/.exec(v) || [v])[0] : v}</b></span>)}</div> : null; };
 const Card = ({ x, only }) => (
   <section class="ect"><h3>{x.t}{x.code ? <small>{x.code}</small> : null}</h3>
-    {[x.sp, x.sem, x.hours, x.lang].some(Boolean) ? <p class="sub">{[x.sp, x.sem, x.hours, x.lang].filter(Boolean).join(' · ')}</p> : null}
+    {[x.sp, x.sem, x.hours, x.lang].some(Boolean) ? <p class="sub">{[x.sp, nl(x.sem), x.hours, nl(x.lang)].filter(Boolean).join(' · ')}</p> : null}
     {x.parts.map((p, i) => <div key={i}>{p.t && !(only && x.parts.length === 1) ? <h4>{p.t}</h4> : null}<Html html={p.html} /></div>)}
     {x.parts.length ? null : <p class="sub">Hier staat verder niets bij.</p>}
   </section>

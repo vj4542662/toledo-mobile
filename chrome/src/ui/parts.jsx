@@ -212,7 +212,7 @@ export const FileCard = ({ f, title, href }) => (
 );
 export const kindOf = (x) => (x.kind === 'file' && x.file ? extKind(x.file.ext) : x.kind);
 export const kindWord = (x) => ({ folder: 'Map', module: 'Module', doc: 'Pagina', video: 'Weblecture', link: 'Website', quiz: 'Test', task: 'Opdracht', forum: 'Discussie', lti: 'Tool', file: x.file ? String(x.file.ext || '').toUpperCase() || 'Bestand' : 'Bestand' })[x.kind] || '';
-export const itemMeta = (x) => (x.kind === 'video' ? [(recorded(x.title) || {}).room, secOf(x.video) ? durWords(secOf(x.video)) : x.video.yt ? 'Video' : 'Weblecture'].filter(Boolean).join(' · ') : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : (x.kind === 'folder' || x.kind === 'module') && x.kids ? plural(x.kids.length, 'onderdeel', 'onderdelen') : kindWord(x));
+export const itemMeta = (x) => (x.kind === 'video' ? [(recorded(x.title) || {}).room, secOf(x.video) ? durWords(secOf(x.video)) : x.video.yt ? 'Video' : 'Weblecture'].filter(Boolean).join(' · ') : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : (x.kind === 'folder' || x.kind === 'module') && x.kids ? (x.kids.length ? plural(x.kids.length, 'onderdeel', 'onderdelen') : 'Leeg') : kindWord(x));
 
 /** your mail opens in the browser, or in the Outlook app when you chose that in Instellingen: there you stay signed in, while KU Leuven asks to sign in again on the web */
 export const mailLink = () => (S.mail === 'app' ? { href: 'ms-outlook://emails' } : { href: 'https://outlook.office.com/mail/', target: '_blank', rel: 'noopener' });

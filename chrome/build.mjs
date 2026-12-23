@@ -34,11 +34,11 @@ if (has('demo')) {
 } else {
   const all = process.env.OUT || 'dist', out = `${all}/${VERSION}`;
   rmSync(all, { recursive: true, force: true }); mkdirSync(out + '/icons', { recursive: true });
-  const r = await build({ ...base, outdir: out, metafile: true, loader: { '.woff2': 'binary', '.svg': 'text' }, entryPoints: { up: 'src/ext/up.js', main: 'src/ext/sw.js', 'up-page': 'src/ext/up-page.jsx', boot: 'src/ext/boot.js', loket: 'src/ext/frame-loket.js', video: 'src/ext/frame-video.js', popup: 'src/ext/popup.js', desk: 'src/transcribe/desk-page.js' } });
+  const r = await build({ ...base, outdir: out, metafile: true, loader: { '.woff2': 'binary', '.svg': 'text' }, entryPoints: { up: 'src/ext/up.js', main: 'src/ext/sw.js', boot: 'src/ext/boot.js', loket: 'src/ext/frame-loket.js', video: 'src/ext/frame-video.js', popup: 'src/ext/popup.js', desk: 'src/transcribe/desk-page.js' } });
   // the speech recogniser is a module of its own, because ONNX Runtime loads the rest of itself next to it
   const w = await build({ ...base, outdir: out, metafile: true, format: 'esm', conditions: ['onnxruntime-web-use-extern-wasm'], entryPoints: { work: 'src/transcribe/work.js' } });
   cpSync('src/ext/start.js', out + '/sw.js');
-  for (const f of ['popup.html', 'popup.css', 'up.html', 'up.css']) cpSync('src/ext/' + f, `${out}/${f}`);
+  for (const f of ['popup.html', 'popup.css']) cpSync('src/ext/' + f, `${out}/${f}`);
   cpSync('src/transcribe/desk.html', out + '/desk.html');
   for (const [dir, l] of PARTS) for (const f of l) cpSync(f, `${all}/${dir}/${f.split('/').pop()}`);
   // everything that is not ours keeps its own licence

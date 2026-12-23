@@ -23,13 +23,12 @@ async function job() {
   $('job').children[1].textContent = `${w.phase || 'Aan het uitschrijven'}, ${Math.floor((w.p || 0) * 100)}%${m ? `, nog ongeveer ${m} min` : ''}`;
   $('job').querySelector('i i').style.width = (w.p || 0) * 100 + '%';
 }
-/** a newer version of the extension that did not go in by itself yet */
+/** a newer version of the extension than the one that runs */
 async function fresh() {
   const u = (await chrome.storage.local.get('p:up'))['p:up'] || {}, is = newer(u.v, chrome.runtime.getManifest().version), b = $('new').querySelector('button');
   $('new').hidden = !is; if (!is) return;
   $('new').firstElementChild.textContent = `Versie ${u.v} staat klaar`;
-  b.disabled = !!u.busy && Date.now() - u.busy < 9e4; b.textContent = b.disabled ? 'Bezig' : 'Bijwerken';
-  b.onclick = async () => { b.disabled = true; const r = await chrome.runtime.sendMessage({ op: 'upNow', tab: at && at.mode === 'app' ? tab.id : 0 }); if (r && r.why === 'busy') $('new').firstElementChild.textContent = 'Kan zodra je les uitgeschreven is'; else if (r && r.why && r.why !== 'folder') $('new').firstElementChild.textContent = 'Niet gelukt, probeer het straks'; };
+  b.textContent = 'Bekijken'; b.onclick = async () => { await chrome.tabs.create({ url: PORTAL + '/portal/#/instellingen/nieuw' }); window.close(); };
 }
 chrome.storage.onChanged.addListener((c, a) => { if (a === 'session') job(); else if (c['p:up']) fresh(); });
 job(); fresh();

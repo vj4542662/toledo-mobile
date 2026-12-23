@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { chromeOf, newer, old, read } from '../src/ext/version.js';
+import { newer, read } from '../src/ext/version.js';
 import { NEWS } from '../src/news.js';
 
 const KEY = 'k', SUM = 'a'.repeat(64);
@@ -20,14 +20,6 @@ test('what GitHub says is only taken when all of it is right', () => {
   };
   for (const p of ['../sw.js', '0.4.0/../../x.js', '/etc/x', 'manifest.json', '0.4.0', '0.4.0//x', '0.4.0/.x', 'src/x.js', '0.4.0\\x', '0.4.0/a/..']) wrong[p] = site({ files: [['0.4.0/sw.js', 1, SUM], [p, 1, SUM]] });
   for (const k in wrong) assert.throws(() => read(wrong[k], KEY), k);
-});
-
-test('only folders of older versions go', () => {
-  assert.deepEqual(old(['0.1.0', '0.2.0', '0.3.0', 'lib/ort-aaaaaaaa', 'lib/ort-bbbbbbbb', 'foto’s', 'src', '0.2'], ['0.3.0', '0.2.0', 'lib/ort-bbbbbbbb']), ['0.1.0', 'lib/ort-aaaaaaaa']);
-});
-
-test('the number of Chrome', () => {
-  assert.equal(chromeOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'), 143); assert.equal(chromeOf('iets anders'), 0);
 });
 
 test('every version tells what is new, newest first', () => {

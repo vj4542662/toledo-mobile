@@ -15,10 +15,11 @@ The desktop version of Toledo Mobile. Not official, not made by KU Leuven.
 2. Commit and push to `beta`.
 3. `sh publish.sh` puts the build on branch `chrome-beta`. `sh publish.sh main` is for everyone (`chrome-main`), only on request.
 
-Installed copies look at their branch on GitHub when Chrome starts and every hour, and replace their own files (`src/ext/up.js`).
+Installed copies look at their branch on GitHub when Chrome starts and every hour, and say so when there is a newer version (`src/ext/up.js`).
+They cannot replace their own files: Chrome runs Google's check on every program file an extension writes, and refuses it.
+So the files come from outside Chrome. Within five minutes after they are complete, the extension starts the new version.
 
-- Chrome lets an extension write only in a folder the student pointed out, with "Allow on every visit" (`src/ext/up-page.jsx`).
 - Files sit in a folder per version (`0.3.0/`) and in `lib/<name>-<hash>/`, and never change once they are there. `manifest.json`
   is the only file that is overwritten, and it is written last. So an update that stops halfway changes nothing.
-- `up.js` runs apart from the rest of the service worker (`src/ext/start.js`), so a broken version can still get the next one.
+- `up.js` runs apart from the rest of the service worker (`src/ext/start.js`), so a broken version can still start the next one.
 - Never publish a version number twice (`publish.sh` refuses): its files would be replaced while they are in use.

@@ -12,7 +12,3 @@ export function read(n, key) {
   if (bad) throw new Error('update.json klopt niet');
   return n;
 }
-/** folders of older versions that may go: everything that looks like ours and is not in the list to keep */
-export const old = (names, stay) => names.filter((x) => (VERSION.test(x) || /^lib\/[\w.-]+$/.test(x)) && !stay.includes(x));
-/** the version of this Chrome, as the first number */
-export const chromeOf = (ua) => Number((/Chrom(?:e|ium)\/(\d+)/.exec(ua) || [])[1]) || 0;
