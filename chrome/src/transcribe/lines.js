@@ -1,5 +1,6 @@
 /* From words with times to lines: short enough to read along with, broken where the speaker breaks.
-   A line is { a, b, t }: from, to (seconds in the recording) and what is said. */
+   A line is { a, b, t, w }: from, to (seconds in the recording), what is said, and when each word starts (hundredths of a
+   second after a). Lectures written out before 0.6.5 have no w. */
 const LONG = 84, LASTS = 8, PAUSE = 0.9; // characters, seconds, seconds of silence
 const END = /[.?!…]["'”’)\]]*$/, HALF = /[,;:–]["'”’)\]]*$/, TITLE = /^(prof|dr|drs|mr|mevr|dhr|ir|ing|nr|st|vs|cf)\.$/i;
 const cs = (n) => Math.round(n * 100) / 100;
@@ -42,14 +43,14 @@ export function toLines(words, from = 0) {
     const still = next.a - w.b, end = END.test(w.t) && !TITLE.test(w.t) && !/^\p{Ll}/u.test(next.t);
     if (still > PAUSE || (end && (size(cur) > 24 || still > 0.5))) said.push([]);
   });
-  return said.filter((s) => s.length).flatMap(parts).map((ws) => ({ a: cs(from + ws[0].a), b: cs(from + ws[ws.length - 1].b), t: ws.map((w) => w.t).join(' ') }));
+  return said.filter((s) => s.length).flatMap(parts).map((ws) => ({ a: cs(from + ws[0].a), b: cs(from + ws[ws.length - 1].b), t: ws.map((w) => w.t).join(' '), w: ws.map((w) => Math.round((w.a - ws[0].a) * 100)) }));
 }
 
 /** adds new lines at the end. A line stays half a second longer when nothing follows, so it can be read as a subtitle. */
 export function add(lines, more) {
   for (const l of more) {
     const prev = lines[lines.length - 1];
-    if (prev) { l.a = cs(Math.max(l.a, prev.a + 0.1)); prev.b = cs(Math.min(prev.b + 0.5, l.a)); }
+    if (prev) { const a = cs(Math.max(l.a, prev.a + 0.1)), late = Math.round((a - l.a) * 100); l.a = a; if (late && l.w) l.w = l.w.map((x) => Math.max(0, x - late)); prev.b = cs(Math.min(prev.b + 0.5, l.a)); }
     l.b = cs(Math.max(l.b, l.a + 0.3)); lines.push(l);
   }
   return lines;

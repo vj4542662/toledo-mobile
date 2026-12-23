@@ -1,5 +1,6 @@
 /* A weblecture: watch, download in the quality you want, and let your own computer write out what is said. */
 import { createPortal } from 'preact/compat';
+import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Empty, Explain, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
 import { Film, failed, isSound, jump, learnPos, learnSec, posOf, save, secOf, why } from '../parts.jsx';
@@ -22,6 +23,20 @@ export function paragraphs(lines) {
   const out = [];
   (lines || []).forEach((l, i) => { const p = out[out.length - 1], prev = lines[i - 1]; if (!p || (prev && l.a - prev.b > 2.2) || (p.text.length > 420 && /[.?!]$/.test(p.text))) out.push({ a: l.a, b: l.b, text: l.t, from: i }); else { p.text += ' ' + l.t; p.b = l.b; } });
   return out;
+}
+
+/** every word of a paragraph with the moment it starts. A lecture that was written out before 0.6.5 has no moments per word: there
+    the words of a line (8 seconds at most) share its time by their length. `z` is where the last word of a line ends. */
+export function sung(lines, from, to) {
+  return lines.slice(from, to).flatMap((l) => {
+    const ws = l.t.split(' '), known = l.w && l.w.length === ws.length; let n = 0;
+    return ws.map((t, i) => { const a = l.a + (known ? l.w[i] / 100 : ((l.b - l.a) * n) / (l.t.length + 1)); n += t.length + 1; return i < ws.length - 1 ? { t, a } : { t, a, z: l.b }; });
+  });
+}
+/** which word is being said at a moment (-1: none yet), and whether it still is: in a silence nothing is */
+export function wordAt(ws, t) {
+  let a = 0, b = ws.length - 1, i = -1; while (a <= b) { const m = (a + b) >> 1; if (ws[m].a <= t) { i = m; a = m + 1; } else b = m - 1; }
+  return { i, on: i >= 0 && (ws[i].z === undefined || t < ws[i].z) };
 }
 
 /** when exactly the words you search for are said in a paragraph */
@@ -78,13 +93,31 @@ function Qualities({ v, name }) {
   );
 }
 
-function Transcript({ sec, name, time, seek, tr, start, stop }) {
+const NOWHERE = { current: null };
+/** The paragraph the lecturer is in, with the words coloured as they are said, like a song to sing along with. It looks at the
+    clock of the video itself on every frame, because the video only tells the time four times a second. */
+function Sung({ words, clock, box }) {
+  const [at, setAt] = useState(() => wordAt(words, clock())), el = useRef(null), get = useRef(clock); get.current = clock;
+  useEffect(() => {
+    let id; const f = () => { const n = wordAt(words, get.current()); setAt((o) => (o.i === n.i && o.on === n.on ? o : n)); id = requestAnimationFrame(f); };
+    f(); return () => cancelAnimationFrame(id);
+  }, [words]);
+  // in a small window the paragraph can be longer than what you see
+  useEffect(() => {
+    const w = el.current && el.current.children[at.i], b = box.current; if (!w || !b) return;
+    const r = w.getBoundingClientRect(), v = b.getBoundingClientRect(); if (r.bottom > v.bottom - 12 && r.top - v.bottom < 80) b.scrollBy({ top: v.height / 2, behavior: 'smooth' });
+  }, [at.i]);
+  return <span class="sung" ref={el}>{words.map((w, i) => <Fragment key={i}><i class={i < at.i || (i === at.i && !at.on) ? 'was' : i === at.i ? 'now' : undefined}>{w.t}</i>{' '}</Fragment>)}</span>;
+}
+
+function Transcript({ sec, name, time, clock, seek, tr, start, stop }) {
   const [q, setQ] = useState('');
   const [follow, setFollow] = useState(true);
   const box = useRef(null);
   const ps = useMemo(() => paragraphs(tr && tr.lines), [tr && tr.lines && tr.lines.length]);
   const cur = ps.findIndex((p, i) => time >= p.a && (i === ps.length - 1 || time < ps[i + 1].a));
   useEffect(() => { if (!follow || q || !box.current || cur < 0 || time < 1) return; const e = box.current.querySelector('.cur'); if (e) box.current.scrollTo({ top: e.offsetTop - box.current.clientHeight / 3, behavior: 'smooth' }); }, [cur]);
+  const words = useMemo(() => (ps[cur] ? sung(tr.lines, ps[cur].from, ps[cur + 1] ? ps[cur + 1].from : tr.lines.length) : []), [cur, ps]);
   const hits = q.trim().length > 1 ? ps.filter((p) => fold(p.text).includes(fold(q.trim()))) : ps;
   const est = sec / (api.speed ? api.speed() : 40);
   if (!tr || tr.state === 'none') {
@@ -109,7 +142,7 @@ function Transcript({ sec, name, time, seek, tr, start, stop }) {
         </Pop>
       </div> : null}
       <div class="scroll trs-l" ref={box} onWheel={() => setFollow(false)}>
-        {hits.map((p) => <button type="button" key={p.a} class={cx('tl', !q && ps[cur] === p && 'cur')} onClick={() => { seek(q ? moment(p, tr.lines, q) : p.a); setFollow(true); }}><small>{dur(p.a)}</small><span><Mark text={p.text} q={q} whole /></span></button>)}
+        {hits.map((p) => <button type="button" key={p.a} class={cx('tl', !q && ps[cur] === p && 'cur')} onClick={() => { seek(q ? moment(p, tr.lines, q) : p.a); setFollow(true); }}><small>{dur(p.a)}</small>{!q && ps[cur] === p && time > 0 ? <Sung words={words} clock={clock} box={follow ? box : NOWHERE} /> : <span><Mark text={p.text} q={q} whole /></span>}</button>)}
         {tr.state === 'busy' && !ps.length ? <p class="trs-w">Je kan intussen gewoon verder werken, ook op een andere pagina. Laat Chrome wel open en je computer aan.</p> : null}
         {tr.state === 'busy' ? <div class="tl wait"><small /><span><i /><i /><i /></span></div> : null}
         {q && !hits.length ? <p class="sub" style={{ padding: 16 }}>Dat woord komt niet voor in de tekst.</p> : null}
@@ -199,7 +232,7 @@ export function Player({ c, x, close }) {
       </div></div>
       {side ? <aside class="cine-s">
         {text ? <div class="seg" role="tablist" aria-label="Naast de video">{[['tekst', 'Tekst'], ['andere', 'Andere opnames']].map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} class={cx(tab === k && 'on')} onClick={() => pick(k)}>{n}</button>)}</div> : <h3>Andere opnames</h3>}
-        {text && tab === 'tekst' ? <div class="pl-t"><Transcript sec={sec} name={name} time={time} seek={seek} tr={tr} start={start} stop={() => T.stop(v)} /></div> : <Others c={c} x={x} />}
+        {text && tab === 'tekst' ? <div class="pl-t"><Transcript sec={sec} name={name} time={time} clock={() => (!old && ctl.current ? ctl.current.now() : time)} seek={seek} tr={tr} start={start} stop={() => T.stop(v)} /></div> : <Others c={c} x={x} />}
       </aside> : null}
       {ask ? (
         <Modal title="Eenmalig: spraakherkenning ophalen" width={500} onClose={() => setAsk(false)} foot={<><Btn kind="ghost" onClick={() => setAsk(false)}>Nu niet</Btn><Btn kind="pri" onClick={() => { setAsk(false); run(); }}>Ophalen en uitschrijven</Btn></>}>

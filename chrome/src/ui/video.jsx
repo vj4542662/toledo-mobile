@@ -75,7 +75,7 @@ export function VideoPlayer({ id, files, poster, strip, shot, sec: s0, lines, fr
   const subs = !!(lines && lines.length), setSubs = (on) => { setCc(on); prefs.set('v:cc', on); };
   const screen = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (box.current.requestFullscreen) box.current.requestFullscreen().catch(() => {}); };
   const pip = () => { const v = el.current; if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (v && v.requestPictureInPicture) v.requestPictureInPicture().catch(() => {}); };
-  if (ctl) ctl.current = { seek: (t) => go(t, true) };
+  if (ctl) ctl.current = { seek: (t) => go(t, true), now: () => (el.current && el.current.readyState && !drag.current ? el.current.currentTime : time) };
 
   /** something went wrong while loading: once more, then in a lower quality, then with new addresses, and then it is up to the page */
   const failed = () => {

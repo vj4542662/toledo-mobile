@@ -28,6 +28,12 @@ test('lines never overlap and stay a little longer when there is room', () => {
   assert.deepEqual(l.map((x) => [x.a, x.b]), [[1, 2.5], [5, 6.1], [6.1, 6.4]]);
 });
 
+test('a line knows when each word starts, also when the line had to move up', () => {
+  const [l] = lines('Vandaag bekijken we dat.', { bekijken: 0.5 }, 100);
+  assert.deepEqual([l.a, l.w], [100, [0, 35, 120, 155]]);
+  assert.deepEqual(add([], [{ a: 5, b: 5.2, t: 'ja' }, { a: 5, b: 6, t: 'nee dus', w: [0, 40] }])[1].w, [0, 30]);
+});
+
 const tone = (hz, rate, sec) => Float32Array.from({ length: rate * sec }, (_, i) => Math.sin((2 * Math.PI * hz * i) / rate));
 const loud = (x) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
 test('44.1 and 48 kHz become 16 kHz: speech stays, too high tones go, nothing shifts', () => {
