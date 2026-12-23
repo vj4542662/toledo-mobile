@@ -23,7 +23,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1013 personal data | ZC_MI_ADRES_SRV, ZA_ADDRESS_SRV | yes |
 | 1006 finances | ZC_MY_FIN_SRV | yes |
 | 1012 privacy | ZC_INSCH_STUDENT_SRV | yes |
-| 0216 timetable as a list | ZC_EP_SCHEDULE_SRV | |
+| 0216 timetable as a list | ZC_EP_SCHEDULE_SRV | yes, the list of our agenda; its pdf not yet |
 | 1014 calendar link | ZC_EP_ICAL_SRV | yes |
 | 1015 rooms | ZL_RE_LOK_BEZ_SRV | |
 | 1005 report a defect | ZL_PM_MELDING_SRV | |

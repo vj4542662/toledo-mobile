@@ -55,7 +55,7 @@ export const LOKET = [
   ] },
   { g: 'Agenda en lokalen', items: [
     { id: '0367', n: 'Uurrooster (kalender)', d: 'Je lessen per dag, week of maand', i: I.CalendarDays, own: '/agenda' },
-    { id: '0216', n: 'Uurrooster (lijst)', d: 'Dezelfde lessen onder elkaar', i: I.List },
+    { id: '0216', n: 'Uurrooster (lijst)', d: 'Dezelfde lessen onder elkaar', i: I.List, own: '/agenda/lijst' },
     { id: '1014', n: 'Agenda koppelen', d: 'Je uurrooster in je eigen agenda (iCal)', i: I.CalendarPlus },
     { id: '1015', n: 'Lokalen en bezetting', d: 'Een lokaal zoeken en zien of het vrij is', i: I.DoorOpen },
   ] },
