@@ -27,14 +27,14 @@ const clashText = (l, c) => (c.length === 1 && c[0][1] < l.length ? `Valt ${c[0]
 
 export function Series({ steps, cur: step }) {
   const { data, loading, err, reload } = useData('reeksen', () => api.series(), 5 * 6e4), { data: courses } = useCourses();
-  const sets = useMemo(() => (data ? data.courses.flatMap((c) => c.parts.flatMap((p) => p.sets.map((s) => ({ ...s, c, p })))) : []), [data]);
+  const mineOf = (c) => (courses || []).find((x) => x.code && x.code.toUpperCase() === c.code) || {}, color = (c) => mineOf(c).color || 0;
+  const sets = useMemo(() => (data ? data.courses.map((c) => ({ ...c, t: mineOf(c).title || c.t })).flatMap((c) => c.parts.flatMap((p) => p.sets.map((s) => ({ ...s, c, p })))) : []), [data, courses]); // KU Loket cuts a long name off
   const ids = sets.flatMap((s) => s.opts.map((o) => o.id)), hrs = useData(ids.length ? 'reeksuren' : null, () => api.seriesTimes(ids), 5 * 6e4);
   const [, redraw] = useState(0), [cur, setCur] = useState(''), [at, setAt] = useState(0), [busy, setBusy] = useState(false);
-  const color = (c) => ((courses || []).find((x) => x.code === c.code) || {}).color || 0;
   const by = useMemo(() => { const m = {}; (hrs.data || []).forEach((x) => { (m[x.opt] = m[x.opt] || []).push(x); }); Object.values(m).forEach((l) => l.sort((a, b) => a.start - b.start)); return m; }, [hrs.data]);
   const was = (s) => s.opts.filter((o) => o.on).map((o) => o.id), val = (s) => draft[s.id] || was(s);
-  const picks = sets.filter((s) => s.edit && s.opts.length > 1), left = picks.filter((s) => !val(s).length), changed = picks.filter((s) => !same(val(s), was(s)));
-  const now1 = picks.find((s) => s.id === cur) || left[0], fixed = data ? data.courses.filter((c) => !picks.some((s) => s.c === c)).length : 0;
+  const picks = sets.filter((s) => s.edit && (s.opts.length > 1 || !was(s).length)), left = picks.filter((s) => !val(s).length), changed = picks.filter((s) => !same(val(s), was(s)));
+  const now1 = picks.find((s) => s.id === cur) || left[0], fixed = data ? data.courses.filter((c) => !picks.some((s) => s.c.id === c.id)).length : 0;
   const lesson = (s, o, cls) => (by[o.id] || []).map((m) => ({ ...m, id: `${o.id}-${m.id}`, kind: 'les', title: s.c.t, place: s === now1 ? o.t : `${s.p.t}${s.opts.length > 1 ? ', ' + o.t.toLowerCase() : ''}`, room: null, color: color(s.c), set: s, o, cls }));
   const chosen = sets.flatMap((s) => s.opts.filter((o) => val(s).includes(o.id)).flatMap((o) => lesson(s, o, s === now1 && 'sel')));
   const maybe = now1 ? now1.opts.filter((o) => !val(now1).includes(o.id)).flatMap((o) => lesson(now1, o, cx('ghost', o.full && 'vol'))) : [];
@@ -45,7 +45,8 @@ export function Series({ steps, cur: step }) {
 
   const choose = (s, o) => {
     if (!data.open || (o.full && !was(s).includes(o.id))) return;
-    draft = { ...draft, [s.id]: [o.id] }; setCur(s.id); redraw((n) => n + 1);
+    // a series that is free to choose may also be none, or more than one
+    const v = val(s), on = v.includes(o.id); draft = { ...draft, [s.id]: s.must ? [o.id] : on ? v.filter((k) => k !== o.id) : [...v, o.id] }; setCur(s.id); redraw((n) => n + 1);
   };
   const undo = () => { draft = {}; setCur(''); redraw((n) => n + 1); };
   const save = async () => {
@@ -62,10 +63,10 @@ export function Series({ steps, cur: step }) {
   const choice = (s) => {
     const rest = chosen.filter((x) => x.set !== s);
     return <section class="sr-c" key={s.id}>
-      <div class="sr-t"><i class="sqr" style={cvars(color(s.c))} /><span class="m"><b>{s.c.t}</b><small>{s.p.t}{s.must ? '' : ', niet verplicht'}</small></span></div>
-      <div role="radiogroup" aria-label={`${s.c.t}, ${s.p.t}`}>{s.opts.map((o) => {
+      <div class="sr-t"><i class="sqr" style={cvars(color(s.c))} /><span class="m"><b>{s.c.t}</b><small>{s.p.t}{s.must ? '' : ', vrij te kiezen: er mag er meer dan één'}</small></span></div>
+      <div role={s.must ? 'radiogroup' : 'group'} aria-label={`${s.c.t}, ${s.p.t}`}>{s.opts.map((o) => {
         const l = by[o.id] || [], on = val(s).includes(o.id), c = clashes(l, rest), room = (most(l.map((m) => m.room).filter(Boolean))[0] || [])[0], no = !data.open || (o.full && !was(s).includes(o.id));
-        return <button type="button" role="radio" aria-checked={on} key={o.id} disabled={no} class={cx('sr-o', on && 'on')} onClick={() => choose(s, o)}><i /><span class="m"><b>{o.t}</b><small>{hrs.loading ? 'Lesuren worden geladen' : whenOf(l)}</small>{c.length ? <small class="bad"><I.TriangleAlert size={15} />{clashText(l, c)}</small> : null}</span><span class="e">{o.full && !on ? 'Volzet' : room ? <><I.MapPin size={14} />{room}</> : null}</span></button>;
+        return <button type="button" role={s.must ? 'radio' : 'checkbox'} aria-checked={on} key={o.id} disabled={no} class={cx('sr-o', !s.must && 'sq', on && 'on')} onClick={() => choose(s, o)}><i>{s.must ? null : <I.Check size={13} />}</i><span class="m"><b>{o.t}</b><small>{hrs.loading ? 'Lesuren worden geladen' : whenOf(l)}</small>{c.length ? <small class="bad"><I.TriangleAlert size={15} />{clashText(l, c)}</small> : null}</span><span class="e">{o.full && !on ? 'Volzet' : room ? <><I.MapPin size={14} />{room}</> : null}</span></button>;
       })}</div>
     </section>;
   };

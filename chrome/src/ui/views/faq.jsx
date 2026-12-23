@@ -23,9 +23,9 @@ const FAQ = [
     ['vrijstelling', 'Vrijstelling of buitenland?', () => <p>Dat vraag je apart aan: <Go to="/loket/zr_0332">vrijstellingen</Go> of <Go to="/loket/zr_0122">studeren in het buitenland</Go>.</p>, 'erasmus evk'],
   ], [['isp', 'KU Leuven over het ISP'], ['faq', 'filmpje en vragen over het invullen'], ['plan', 'wanneer je wat kan doen']]],
   ['examens', 'Examens', I.GraduationCap, [
-    ['verplaatsen', 'Kan ik een examen verplaatsen?', () => <p>Alleen als er in KU Loket een potlood bij staat. Je ziet dan welke andere momenten nog vrij zijn. Je nieuwe keuze wordt meteen bewaard.</p>, 'wijzigen moment ier'],
+    ['verplaatsen', 'Kan ik een examen verplaatsen?', () => <p>Alleen als er op je <Go to="/examens">examenpagina</Go> "Moment wijzigen" bij staat. Je ziet dan welke andere momenten er zijn, naast je andere examens. Je keuze telt pas als je op Bewaren klikt.</p>, 'wijzigen moment ier'],
     ['uur', 'Kan het uur nog veranderen?', () => <><p>Ja. Kijk je rooster de avond voor het examen na, en die ochtend nog eens.</p><p>Ook de duur kan anders zijn dan wat hier staat. Die hoor je bij het begin van het examen.</p></>, 'lokaal tijd duur'],
-    ['uitschrijven', 'Kan ik me uitschrijven?', () => <><p>Vanaf vier weken voor het examen, met de knop "Schrijf uit" in KU Loket. Voor een paper kan dat niet.</p><p>Let op: niet deelnemen kost je wel een examenkans, ook als je je uitschrijft.</p></>, 'afmelden niet deelnemen'],
+    ['uitschrijven', 'Kan ik me uitschrijven?', () => <><p>Vanaf vier weken voor het examen, met "Uitschrijven" op je <Go to="/examens">examenpagina</Go>. Voor een paper kan dat niet.</p><p>Let op: niet deelnemen kost je wel een examenkans, ook als je je uitschrijft.</p></>, 'afmelden niet deelnemen'],
     ['ontbreken', 'Mijn examens staan er niet', () => <p>Niet elke campus werkt met dit examenrooster. Kijk dan op de website van je faculteit.</p>, 'leeg rooster ontbreekt'],
   ], [['ier', 'KU Leuven over het examenrooster']]],
   ['vakken', 'Vakken', I.Layers, [

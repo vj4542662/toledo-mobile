@@ -19,8 +19,40 @@ export const SPORT = 'https://backbone-web-api.production.leuven.delcom.nl';
 const PUBLIC = [ALMA, SPORT];
 
 const C = String.raw`courses\/_\d+_\d+`, ID = String.raw`_\d+_\d+`;
-const SAP = 'ZC_EP_SCHEDULE_SRV/Events|ZC_IER_SRV/EvaluationSet|ZC_ES_SVD_HOME_SRV/StudySet|ZC_ES_SVD_AW_SRV/StudySet|ZC_ISP_ST_OPO_SRV/(RegistrationSet|IndividualStudyProgrammeSet|[A-Za-z]*(Module|Rk|Series)[A-Za-z]*Set)|ZL_RE_LOK_FICHE_SRV/roomSet|ZC_ST_ATTESTEN_SRV/AttestationRequestSet'.replace(/\//g, '\\/');
-/** [method, site, path, what it changes, query]. Reading is wide where a site only shows your own data; writing is one line per action. */
+/** KU Loket, by service: [what may be read, what may be changed, what that changes]. Read are the sets of a service: a function there may
+    change something although it is a GET (SubmitISP hands in your ISP), so those that only look something up are named one by one. */
+const SETS = String.raw`\w+Set`;
+const SAP = {
+  ZC_ISP_ST_OPO_SRV: [SETS],
+  ZC_IER_SRV: [SETS, 'EvaluationSet', 'examenmoment'],
+  ZC_ES_SVD_HOME_SRV: ['StudySet'], ZC_ES_SVD_AW_SRV: ['StudySet'], ZL_RE_LOK_FICHE_SRV: ['roomSet'],
+  ZC_EP_SCHEDULE_SRV: ['Users|Events|EventLocations|EventTeachers|Programs|AcademicCals|Pdf'],
+  ZC_ST_ATTESTEN_SRV: ['AttestationRequestSet', 'AttestationRequestSet', 'attest aanvragen'],
+  ZC_MI_LOOPBAAN_SRV: [SETS],
+  ZC_HERINSCHRIJVING_SRV: [SETS + '|isEducatiefGraduaat|getPhaseAmount|getPeriodType|getBlockActiveFeecat|getSwitchOpenSearch', 'ApplicationSet', 'herinschrijving'],
+  ZC_ST_VRIJ_AANVRAAG_SRV: [SETS, 'ModuleRequestSet|TeachingActivityRequestSet|AttachmentSet', 'vrijstelling aanvragen'],
+  ZC_CI_UPLOAD_SRV: [SETS + '|thesises|attachments|supervisors|coSupervisors|evaluators|files', SETS + '|thesises|attachments|supervisors|coSupervisors|evaluators|files', 'masterproef'],
+  ZA_ALG_PERS_SRCH_SRV: ['PersoonSet'],
+  ZF_STUDIEFINANCIERING_SRV: [SETS + '|controleCampus|checkToelageStudent|controleRekening|controleTelnr|ophalenInfo|checkTussenkomsten|controleBijlagen', SETS, 'aanvraag bij Stuvo'],
+  ZC_STATUUT_SRV: [SETS + '|ReadApplicationSettings|CheckChangeStatuteApplication|CheckAutorisatie|LopendeStatuutAanvragen', SETS, 'statuut aanvragen'],
+  ZC_FAC_INZ_SRV: [SETS + '|GeattesteerdeFaciliteiten|InzetbareMomenten|NietInzetbareMomenten|InzetbareBoekingen', SETS, 'faciliteit inzetten'],
+  ZC_MOBIB_SRV: [SETS],
+  ZC_MI_ADRES_SRV: [SETS, 'PersonalInfoSet|CorrEmailAddressSet', 'je gegevens'],
+  ZA_ADDRESS_SRV: [SETS + '|hasRegions|validate[A-Z][a-z]+'],
+  ZC_MY_FIN_SRV: [SETS, 'StudentSet|DerdeBetaler(Reg|Adres)?Set|RegistreerDerdeBetaler', 'je financiële gegevens'],
+  ZC_INSCH_STUDENT_SRV: ['InstitutionSet|LongTextSet|BlockSet|PrivacySet', 'PrivacySet', 'je privacykeuzes'],
+  ZC_EP_ICAL_SRV: ['StudentSet', 'StudentSet', 'agenda koppelen'],
+  ZL_RE_LOK_BEZ_SRV: [SETS, 'ReservationSet|RequestSet|RoomRequestedSet|AttachmentSet', 'lokaal aanvragen'],
+  ZL_PM_MELDING_SRV: ['prefBuildings|notifs|attachments|contactPersons|funcLocations|spaces|configs|messages', 'notifs|attachments|contactPersons', 'defect melden'],
+  ZL_VGM_STUDENT_SRV: ['types|diplomas|documents|pdfs', 'documents', 'medisch attest'],
+  ZL_BIG_ETIKET_SI_SRV: ['products|nodes|subNodes|productDatas|labels|labelUnits|hPhrases|pPhrases|dangerSymbols|definitions|productPdfs|synonyms|labelPdfs|product_Hphrases|product_Pphrases|product_DangerSymbols'],
+  ZC_EO_STUDEVAL_SRV: ['QuestionnaireMasters|Courses|Formats|Teachers|QuestionnaireDetails|QuestionsFixed|AnswerOptions|QuestionsVariable|Activities|Answers|VariableTexts|AnswerContents', 'Answers|AnswerContents|QuestionnaireMasters|QuestionnaireDetails', 'bevraging invullen'],
+  ZC_TIJDSCHRIJVEN_SRV: [SETS, 'BoekingSet', 'StudyTracker'],
+};
+const ODATA = String.raw`^/sap/opu/odata/sap/`;
+/** what several changes at once may hold: series and courses of your own ISP, and nothing else */
+const ISP = (body) => { const l = String(body || '').match(/^(GET|HEAD|POST|PUT|PATCH|MERGE|DELETE) .*$/gm) || []; return !!l.length && l.every((x) => /^((PUT|MERGE) (rkEventSet\(eventId='\d+',moduleId='\d+'\)|IndividualStudyProgrammeSet\([^)/?]+\))|POST IndividualStudyProgrammeSet)(\?[\w=&-]*)? HTTP\/1\.1\s*$/.test(x)); };
+/** [method, site, path, what it changes, query, body]. Reading is wide where a site only shows your own data; writing is one line per action. */
 const RULES = [
   ['GET', PORTAL, /^\/portal\/api\/(user|enrollments|events|links|info|activities|emails\/unread|enrollments\/[\w-]+\/nl)$/],
   ['PATCH', PORTAL, /^\/portal\/api\/batch\/events$/, 'updates gelezen'],
@@ -36,12 +68,20 @@ const RULES = [
   ['POST', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items$/, 'agenda'],
   ['PATCH', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
   ['DELETE', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
-  // KU Loket is read here, and it can mail you an attest. Changing the ISP or an exam moment happens in KU Loket's own screen.
-  ['HEAD', LOKET, /^\/sap\/opu\/odata\/sap\/ZC_ST_ATTESTEN_SRV\/$/],
-  ['POST', LOKET, /^\/sap\/opu\/odata\/sap\/ZC_ST_ATTESTEN_SRV\/AttestationRequestSet\('[\w%~.-]+'\)$/, 'attest aanvragen'],
-  ['GET', LOKET, new RegExp(`^\\/sap\\/opu\\/odata\\/sap\\/(${SAP})(\\(|$|\\/)`)],
+  // KU Loket: a change goes out as a POST that says itself which kind it is, as KU Loket's own screens do
+  ...Object.entries(SAP).flatMap(([k, [get, put, what]]) => [
+    ['GET', LOKET, new RegExp(`${ODATA}${k}/(${get})(\\(|$|/)`)],
+    ...(put ? [['HEAD', LOKET, new RegExp(`${ODATA}${k}/$`)], ['POST', LOKET, new RegExp(`${ODATA}${k}/(${put})(\\([^/]*\\))?(/\\w+)?$`), what]] : []),
+  ]),
+  ['HEAD', LOKET, new RegExp(ODATA + 'ZC_ISP_ST_OPO_SRV/$')],
+  ['POST', LOKET, new RegExp(ODATA + String.raw`ZC_ISP_ST_OPO_SRV/\$batch$`), 'ISP', null, ISP],
+  ['GET', LOKET, new RegExp(ODATA + 'ZC_ISP_ST_OPO_SRV/SubmitISP$'), 'ISP indienen'],
+  ['HEAD', LOKET, new RegExp(ODATA + '(ZC_FAC_INZ_SRV|ZC_MOBIB_SRV)/$')],
+  ['GET', LOKET, new RegExp(ODATA + 'ZC_FAC_INZ_SRV/AnnuleerFaciliteitInzetAanvraag$'), 'faciliteit annuleren'],
+  ['GET', LOKET, new RegExp(ODATA + 'ZC_MOBIB_SRV/RegistreerMobibnummer$'), 'MOBIB'],
+  ['GET', LOKET, new RegExp(ODATA + 'ZF_STUDIEFINANCIERING_SRV/(verwijderAanvraag|versturenMail)$'), 'aanvraag bij Stuvo'],
+  ['GET', LOKET, new RegExp(ODATA + 'ZC_CI_UPLOAD_SRV/CreateZip$'), 'masterproef'],
   ['GET', LOKET, /^\/sap\/bc\/ui2\/start_up$/],
-  ['GET', LOKET, /^\/sap\/opu\/odata\/sap\/ZC_MI_ADRES_SRV\/StudentFotoSet\('0'\)\/\$value$/],
   ['GET', GUIDE, /^\/\d{4}\/syllabi\/[ne]\/[A-Z0-9]{5,8}[NE]\.htm$/],
   ['GET', VALVAS, /^\/student\/messages(\/\d+)?$/],
   ['GET', BIZZ, /^\/learningUnits\/(enroll|unenroll)$/],
@@ -65,7 +105,7 @@ const RULES = [
   ['POST', PRINT, /^\/upload\/[\w-]+$/, 'printen'],
 ];
 const unq = (q) => { try { return decodeURIComponent(q); } catch { return q; } };
-const rule = (method, url) => { let u; try { u = new URL(url); } catch { return null; } return /submit/i.test(u.pathname) ? null : RULES.find((r) => r[0] === method && r[1] === u.origin && r[2].test(u.pathname) && (!r[4] || r[4].test(unq(u.search)))) || null; };
+const rule = (method, url) => { let u; try { u = new URL(url); } catch { return null; } return RULES.find((r) => r[0] === method && r[1] === u.origin && r[2].test(u.pathname) && (!r[4] || r[4].test(unq(u.search)))) || null; };
 export const allowed = (method, url) => !!rule(method, url);
 /** what an action changes on the account, or '' when it only reads */
 export const changes = (method, url) => (rule(method, url) || [])[3] || '';
@@ -73,20 +113,24 @@ export const changes = (method, url) => (rule(method, url) || [])[3] || '';
 export class NetError extends Error { constructor(m, x) { super(m); this.name = 'NetError'; Object.assign(this, x); } }
 
 /** a page that changes nothing and needs you to be signed in, to find out why something else failed */
-const CALM = { [PORTAL]: PORTAL + '/portal/api/user', [BIZZ]: BIZZ + '/learningUnits/unenroll', [SEARCH]: SEARCH + '/', [KURT]: KURT + '/api/information' };
+const CALM = { [PORTAL]: PORTAL + '/portal/api/user', [BIZZ]: BIZZ + '/learningUnits/unenroll', [SEARCH]: SEARCH + '/', [KURT]: KURT + '/api/information', [LOKET]: LOKET + '/sap/bc/ui2/start_up' };
+/** KU Loket puts its remarks on what you chose in headers of the answer */
+const said = (h) => Object.fromEntries([...h].filter(([k]) => /^(validation|sequentiality|sap-message)/.test(k)));
 /** the request itself, used on the page for its own site and in the service worker for the others */
 export async function direct({ url, method = 'GET', headers, body, limit = 3e4 }) {
   if (!allowed(method, url)) return { status: 0, err: 'niet op de lijst' };
-  if (__READONLY__ && changes(method, url)) return { status: 0, err: 'alleen lezen' };
-  const stop = new AbortController(), t = setTimeout(() => stop.abort(), limit);
+  const [, , , change, , fits] = rule(method, url);
+  if (fits && !fits(body)) return { status: 0, err: 'niet op de lijst' };
+  if (__READONLY__ && change) return { status: 0, err: 'alleen lezen' };
+  const at = new URL(url).origin, stop = new AbortController(), t = setTimeout(() => stop.abort(), limit);
   try {
-    const r = await fetch(url, { method, headers, body, credentials: PUBLIC.includes(new URL(url).origin) ? 'omit' : 'include', signal: stop.signal, cache: 'no-store', redirect: new URL(url).origin === PRINT ? 'manual' : 'follow' });
+    const r = await fetch(url, { method, headers, body, credentials: PUBLIC.includes(at) ? 'omit' : 'include', signal: stop.signal, cache: 'no-store', redirect: at === PRINT ? 'manual' : 'follow' });
     // without a session Print sends you on to an address that signs you out everywhere: never go there
     if (r.type === 'opaqueredirect') return { status: 401 };
-    return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', text: r.status === 204 || method === 'HEAD' ? '' : await r.text(), ...(method === 'HEAD' ? { token: r.headers.get('x-csrf-token') || '' } : {}) };
+    return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', text: r.status === 204 || method === 'HEAD' ? '' : await r.text(), ...(method === 'HEAD' ? { token: r.headers.get('x-csrf-token') || '' } : {}), ...(at === LOKET ? { said: said(r.headers) } : {}) };
   } catch (e) {
     // without a session a site sends you to the sign-in page of KU Leuven. A script can't follow there and only hears that it failed
-    const again = stop.signal.aborted || PUBLIC.includes(new URL(url).origin) ? '' : method === 'GET' ? url : CALM[new URL(url).origin];
+    const again = stop.signal.aborted || PUBLIC.includes(at) ? '' : method === 'GET' && !change ? url : CALM[at];
     const r = again && await fetch(again, { credentials: 'include', redirect: 'manual', cache: 'no-store' }).catch(() => null);
     return r && r.type === 'opaqueredirect' ? { status: 401 } : { status: 0, err: String((e && e.message) || e) };
   } finally { clearTimeout(t); }
@@ -97,9 +141,9 @@ const heard = new Set();
 /** called with (site, 'ok' | 'auth' | 'fail') after every request */
 export const onNet = (f) => { heard.add(f); return () => heard.delete(f); };
 
-export async function ask(url, { method = 'GET', headers, json, form, as = 'json' } = {}) {
+export async function ask(url, { method = 'GET', headers, json, form, raw, as = 'json' } = {}) {
   const h = { Accept: as === 'json' ? 'application/json' : 'text/html,*/*', ...headers };
-  let body;
+  let body = raw;
   if (json !== undefined) { body = JSON.stringify(json); h['Content-Type'] = 'application/json'; }
   if (form) { body = new URLSearchParams(form).toString(); h['Content-Type'] = 'application/x-www-form-urlencoded'; }
   const q = { url, method, headers: h, body };
@@ -114,11 +158,12 @@ export async function ask(url, { method = 'GET', headers, json, form, as = 'json
   if (r.status === 401 || away || (as === 'json' && html && r.status < 400 && r.status !== 204)) { tell('auth'); throw new NetError('aanmelden nodig', { auth: true, status: r.status, at }); }
   if (r.status < 200 || r.status >= 300) {
     tell('fail');
-    let why = ''; try { why = JSON.parse(r.text).message || ''; } catch { /* no reason given */ }
-    throw new NetError(r.err || why || 'HTTP ' + r.status, { status: r.status, at, nl: r.gone && /invalidated/i.test(r.err) ? 'De extensie is net bijgewerkt. Herlaad deze pagina.' : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : undefined });
+    let why = ''; try { const j = JSON.parse(r.text); why = (typeof j.message === 'string' && j.message) || (j.error && ((j.error.message || {}).value || j.error.message)) || ''; } catch { /* no reason given */ }
+    throw new NetError(r.err || why || 'HTTP ' + r.status, { status: r.status, at, nl: r.gone && /invalidated/i.test(r.err) ? 'De extensie is net bijgewerkt. Herlaad deze pagina.' : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : undefined, why, text: at === 'loket' ? r.text : undefined });
   }
   tell('ok');
   if (as === 'token') return r.token || '';
+  if (as === 'all') return r;
   if (as !== 'json') return r.text;
   if (!r.text) return null;
   try { return JSON.parse(r.text); } catch { throw new NetError('onverwacht antwoord', { status: r.status, at }); }

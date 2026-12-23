@@ -11,6 +11,7 @@ import { Attesten } from './views/attesten.jsx';
 import { Course } from './views/course.jsx';
 import { Courses, Enroll } from './views/courses.jsx';
 import { Exams } from './views/exams.jsx';
+import { Moments } from './views/moments.jsx';
 import { AllGrades } from './views/grades.jsx';
 import { AllGroups } from './views/groups.jsx';
 import { Faq } from './views/faq.jsx';
@@ -29,7 +30,7 @@ import { Updates } from './views/updates.jsx';
 const Miss = () => <Empty icon={I.HelpCircle} title="Deze pagina bestaat niet" action={<Btn href={H('/')}>Naar vandaag</Btn>} />;
 const ROUTES = {
   '': () => <Home />, agenda: ([v, d]) => <Agenda view={v} day={d} />, updates: ([id]) => <Updates id={id} />, berichten: ([id]) => <AllMessages id={id} />, cijfers: () => <AllGrades />, vakken: () => <Courses />, inschrijven: () => <Enroll />,
-  vak: ([pk, tab, id]) => <Course pk={pk} tab={tab || 'inhoud'} id={id} key={pk} />, isp: ([s]) => <Isp step={s} />, examens: () => <Exams />, studie: () => <Study />, groepen: () => <AllGroups />, loket: ([a, t]) => (a ? <LoketFrame app={a} tab={t} /> : <Loket />), alma: ([s]) => <Alma slug={s} />, sport: ([t]) => <Sport tab={t} />, attesten: () => <Attesten />, printen: () => <Printen />, studieplek: (p) => <Studieplek parts={p} />, lokaal: ([id]) => <Room id={id} key={id} />,
+  vak: ([pk, tab, id]) => <Course pk={pk} tab={tab || 'inhoud'} id={id} key={pk} />, isp: ([s]) => <Isp step={s} />, examens: ([a, i]) => (a === 'kiezen' ? <Moments id={i} key={i} /> : <Exams />), studie: () => <Study />, groepen: () => <AllGroups />, loket: ([a, t]) => (a ? <LoketFrame app={a} tab={t} /> : <Loket />), alma: ([s]) => <Alma slug={s} />, sport: ([t]) => <Sport tab={t} />, attesten: () => <Attesten />, printen: () => <Printen />, studieplek: (p) => <Studieplek parts={p} />, lokaal: ([id]) => <Room id={id} key={id} />,
   zoek: ([q]) => <Results q={q} key={q} />, instellingen: ([x]) => <Settings part={x} />, meldingen: () => <Notif />, vragen: ([p, i]) => <Faq part={p} id={i} />, profiel: () => <Profile />,
 };
 export const TITLES = { '': 'Vandaag', agenda: 'Agenda', updates: 'Updates', berichten: 'Berichten', cijfers: 'Cijfers', vakken: 'Alle vakken', inschrijven: 'Inschrijven', isp: 'Mijn ISP', examens: 'Examens', studie: 'Studievoortgang', groepen: 'Groepswerken', studieplek: 'Studieplek', printen: 'Printen', alma: 'Alma', sport: 'Sport', attesten: 'Attesten', loket: 'KU Loket', zoek: 'Zoeken', instellingen: 'Instellingen', meldingen: 'Meldingen', profiel: 'Mijn profiel', lokaal: 'Lokaal', vragen: 'Veelgestelde vragen' };

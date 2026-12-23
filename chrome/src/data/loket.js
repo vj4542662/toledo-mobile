@@ -1,13 +1,41 @@
-/* KU Loket: timetable, exams, ISP, results and rooms. Everything here only reads: a change is made in KU Loket's own screen. */
-import { ask, LOKET, LOKET_IN } from '../net.js';
+/* KU Loket: timetable, exams, ISP, results and rooms, and how a change is sent there. What each service is for: KU-LOKET.md. */
+import { ask, LOKET, LOKET_IN, NetError } from '../net.js';
 import { addDays, fromYmd, now, pad, ymd } from '../ui/util.js';
 
 let inAt = 0, asking = null;
 /** one question for everything that is asked at the same moment, and only when we have not heard from KU Loket for a while */
 export const signedIn = () => (Date.now() - inAt < 4 * 6e4 ? Promise.resolve() : (asking = asking || ask(LOKET_IN).then(() => { inAt = Date.now(); }).finally(() => { asking = null; })));
-async function get(svc, path) {
+const ROOT = LOKET + '/sap/opu/odata/sap/', at200 = (p) => p + (p.includes('?') ? '&' : '?') + 'sap-client=200';
+export async function get(svc, path, headers, as) {
   await signedIn();
-  try { const r = await ask(`${LOKET}/sap/opu/odata/sap/${svc}/${path}${path.includes('?') ? '&' : '?'}$format=json&sap-client=200`); inAt = Date.now(); return r; } catch (e) { if (e.auth) inAt = 0; throw e; }
+  try { const r = await ask(ROOT + svc + '/' + at200(path + (path.includes('?') ? '&' : '?') + '$format=json'), { headers, as: as || 'json', ...(as ? { headers: { Accept: 'application/json', ...headers } } : {}) }); inAt = Date.now(); return r; } catch (e) { if (e.auth) inAt = 0; throw e; }
+}
+/** every change needs a key that belongs to your session at KU Loket */
+async function key(svc) {
+  await signedIn();
+  const t = await ask(ROOT + svc + '/' + at200(''), { method: 'HEAD', as: 'token', headers: { 'X-CSRF-Token': 'Fetch' } });
+  if (!t || /required/i.test(t)) throw new NetError('geen sleutel', { at: 'loket', auth: true, status: 401 });
+  return { 'X-CSRF-Token': t, 'sap-language': 'NL' };
+}
+/** one change. how: POST makes something new, MERGE changes the fields you give, DELETE removes */
+export async function put(svc, how, path, json) {
+  const h = await key(svc), r = await ask(ROOT + svc + '/' + at200(path), { method: 'POST', as: 'all', headers: { Accept: 'application/json', ...h, ...(how === 'POST' ? {} : { 'X-HTTP-Method': how }) }, ...(json ? { json } : {}) });
+  try { return (JSON.parse(r.text) || {}).d || null; } catch { return null; }
+}
+/** several changes that KU Loket takes together or not at all: [[how, path, fields]] */
+export function batchBody(l, h = {}) {
+  const N = '\r\n', head = Object.entries({ ...h, Accept: 'application/json', 'Content-Type': 'application/json' }).map(([k, v]) => k + ': ' + v).join(N), size = (t) => new TextEncoder().encode(t).length;
+  return ['--batch_tmx', 'Content-Type: multipart/mixed; boundary=changeset_tmx', '', ...l.flatMap(([how, path, json]) => { const t = JSON.stringify(json); return ['--changeset_tmx', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', '', `${how} ${path}?sap-client=200 HTTP/1.1`, head, 'Content-Length: ' + size(t), '', t]; }), '--changeset_tmx--', '', '--batch_tmx--', ''].join(N);
+}
+/** the answer to a batch is always "fine"; what happened stands inside it */
+export function batchAnswer(text) {
+  const codes = [...String(text).matchAll(/^HTTP\/1\.1 (\d{3})/gm)].map((m) => +m[1]), bad = codes.find((c) => c >= 400);
+  if (!codes.length || bad) { let j = null; const m = /\{"error":[\s\S]*\}/.exec(text || ''); try { j = JSON.parse(m[0].slice(0, m[0].lastIndexOf('}') + 1)); } catch { /* no reason given */ } return { ok: false, status: bad || 0, error: (j && j.error) || null }; }
+  return { ok: true };
+}
+async function batch(svc, l, extra) {
+  const h = { ...(await key(svc)), ...extra }, r = await ask(ROOT + svc + '/' + at200('$batch'), { method: 'POST', as: 'all', raw: batchBody(l, h), headers: { ...h, Accept: 'multipart/mixed', 'Content-Type': 'multipart/mixed; boundary=batch_tmx', DataServiceVersion: '2.0', MaxDataServiceVersion: '2.0' } }), a = batchAnswer(r.text);
+  if (!a.ok) { const e = a.error || {}, w = str((e.message || {}).value); throw new NetError(w || 'niet bewaard', { at: 'loket', status: a.status, code: w, nl: ispWhy(w, e) }); }
 }
 const list = (v) => (Array.isArray(v) ? v : v && Array.isArray(v.results) ? v.results : []);
 const rows = (v) => { const d = v && v.d; return Array.isArray(d) ? d : d && Array.isArray(d.results) ? d.results : d ? [d] : []; };
@@ -47,14 +75,36 @@ export async function lessons(from, to) {
 }
 
 const yes = (v) => v === true || v === 'X' || v === 'true';
+const until = (d) => (d ? addDays(d, 1) - 1 : 0);
+/** when and where, the same for an exam you have and a moment you may choose */
+function sitting(x) {
+  const d = day(x.examDate), s = time(x.examBegtime), e = time(x.examEndtime), [room, more] = rooms(x.toLocation);
+  return { start: d ? at(d, Math.max(0, s)) : 0, end: d ? (e > s ? at(d, e) : at(d, Math.max(0, s)) + 2 * 36e5) : 0, allDay: !!d && s <= 0, ...(d && e <= s ? { noEnd: true } : {}), room, more, people: list(x.toStaff).map((p) => str(p.staffName || p.name || p.fullName)).filter(Boolean).join(', '), group: str(x.groupInfo).replace(/<[^>]+>/g, ' ').trim(), second: str(x.periodId) === '007' };
+}
+/** evaluationStatus: 01 to choose, 02 something to do, 03 nothing booked, 04 chosen or given, 05 over, 06 signed out */
 export async function exams() {
-  const t = now(), end = (d) => (d ? addDays(d, 1) - 1 : 0);
+  const t = now();
   return rows(await get('ZC_IER_SRV', 'EvaluationSet?$expand=toLocation,toStaff,toExam')).map((x) => {
-    const d = day(x.examDate), s = time(x.examBegtime), e = time(x.examEndtime), [room, more] = rooms(x.toLocation), code = str(x.moduleCode), alt = list(x.toExam);
-    const cf = day(x.updateFrom), cu = end(day(x.updateUntil)), of = day(x.deregisterFrom), ou = end(day(x.deregisterUntil)), can = (yes(x.hasAlternatives) || alt.length > 1) && (!cf || cf <= t) && !!cu && cu >= t;
-    return { id: `ex-${code}-${str(x.evaluationId || x.examId || x.objectId) || d}`, kind: 'examen', start: d ? at(d, Math.max(0, s)) : 0, end: d ? (e > s ? at(d, e) : at(d, Math.max(0, s)) + 2 * 36e5) : 0, allDay: !!d && s <= 0, ...(d && e <= s ? { noEnd: true } : {}), title: str(x.moduleTitle).replace(EXAM, '') || 'Examen', code, form: 'Examen', note: str(x.evaluationText), room, more, people: list(x.toStaff).map((p) => str(p.name || p.fullName)).filter(Boolean).join(', '),
-      choose: !d && can ? { until: cu, n: alt.length } : null, swap: d && can ? { until: cu } : null, out: of || ou ? { from: of, until: ou, ok: yes(x.deregisterAllowed) } : null };
+    const m = sitting(x), code = str(x.moduleCode), alt = list(x.toExam), gone = yes(x.deregistered) || str(x.evaluationStatus) === '06';
+    const cf = day(x.updateFrom), cu = until(day(x.updateUntil)), of = day(x.deregisterFrom), ou = until(day(x.deregisterUntil)), can = !gone && (yes(x.hasAlternatives) || alt.length > 1) && (!cf || cf <= t) && !!cu && cu >= t, booked = !!m.start && str(x.evaluationStatus) !== '01';
+    return { id: `ex-${code}-${str(x.evaluationId || x.examId || x.objectId) || m.start}`, kind: 'examen', title: str(x.moduleTitle).replace(EXAM, '') || 'Examen', code, form: 'Examen', note: str(x.evaluationText), ...m, key: { e: str(x.evaluationId), y: str(x.academicYear), p: str(x.periodId), o: str(x.offerNo) }, gone,
+      choose: !booked && can ? { until: cu, n: alt.length } : null, swap: booked && can ? { until: cu } : null, out: !gone && (of || ou) ? { from: of, until: ou, ok: yes(x.deregisterAllowed) } : null };
   }).filter((x) => x.code || x.start).sort((a, b) => (a.start || Infinity) - (b.start || Infinity));
+}
+const quote = (v) => `'${encodeURIComponent(str(v).replace(/'/g, "''"))}'`, examKey = (k) => `EvaluationSet(evaluationId=${quote(k.e)},academicYear=${quote(k.y)},periodId=${quote(k.p)},offerNo=${quote(k.o)})`;
+/** the moments you may choose between for one exam */
+export async function examDays(k) {
+  const f = `evaluationId eq '${k.e}' and academicYear eq '${k.y}'`, seen = new Set();
+  return rows(await get('ZC_IER_SRV', `ExamSet?$filter=${encodeURIComponent(f)}&$expand=toLocation,toStaff`)).map((x) => ({ ...sitting(x), id: `${str(x.periodId)}-${str(x.offerNo)}`, key: { e: str(x.evaluationId), y: str(x.academicYear), p: str(x.periodId), o: str(x.offerNo) }, on: yes(x.chosen) })).filter((x) => x.start && !seen.has(x.id) && seen.add(x.id)).sort((a, b) => a.start - b.start);
+}
+export async function chooseExam(k) {
+  await put('ZC_IER_SRV', 'MERGE', examKey(k), { offerNo: k.o });
+  if (!(await exams()).some((x) => x.key.e === k.e && x.key.o === k.o && x.key.p === k.p && !x.gone)) throw new NetError('niet overgenomen', { at: 'loket', nl: 'KU Loket heeft je keuze niet overgenomen. Misschien is dit moment net volzet. Kijk na wat er nu staat en probeer opnieuw.' });
+}
+/** you lose the exam chance for good: only after the student confirmed it */
+export async function leaveExam(k) {
+  await put('ZC_IER_SRV', 'MERGE', examKey(k), { deregistered: true });
+  if ((await exams()).some((x) => x.key.e === k.e && x.key.p === k.p && !x.gone)) throw new NetError('niet overgenomen', { at: 'loket', nl: 'KU Loket heeft je uitschrijving niet overgenomen. Kijk na wat er nu staat en probeer opnieuw.' });
 }
 
 /* ---- ISP. KU Loket gives the date that counts now; the other dates of the year are KU Leuven's own calendar. */
@@ -85,8 +135,65 @@ export async function isp() {
   const [a, b] = await Promise.all([get(S, q('boekOpo')), soft(get(S, q('reekskeuze') + '&$expand=toRkModules/toRkModuleComponents/toRkEventCollections/toRkEvents')).then((r) => r || soft(get(S, q('reekskeuze'))))]);
   const regs = rows(a).filter((r) => str(r.programmeId)).sort((x, y) => (Number(x.ispPrio) || 9) - (Number(y.ispPrio) || 9)); if (!regs.length) return null;
   const all = await Promise.all(regs.slice(0, 3).map(oneIsp)), ser = rows(b);
-  all.forEach((x) => { const r = ser.find((y) => str(y.programmeId) === x.id) || ser[0]; x.series = r ? { left: r.toRkModules && r.toRkModules.results ? list(r.toRkModules).filter((m) => !yes(m.selectionCompleted)).length : null, state: str(r.reekskeuzeText) === 'open' ? 'open' : 'closed', date: day(r.reekskeuzeDate) } : null; });
+  all.forEach((x) => { const r = ser.find((y) => str(y.programmeId) === x.id) || ser[0]; x.series = r ? { left: r.toRkModules && r.toRkModules.results ? toChoose([r]) : null, state: str(r.reekskeuzeText) === 'open' ? 'open' : 'closed', date: day(r.reekskeuzeDate) } : null; });
   return { ...all[0], also: all.slice(1).map((x) => ({ id: x.id, prog: x.prog, status: x.status, state: x.state, date: x.date })) };
+}
+
+/* ---- lesson series. What you may choose stands per part of a course; when the lessons are is asked per month, with your series in a header */
+/** what KU Loket gives as a reason, in its own words: only a code comes along, its screen holds the sentence */
+const WHY = {
+  SAVE_ISP_STUDENT_LOCK: 'Je ISP-verantwoordelijke is nu in je ISP bezig. Probeer het later opnieuw.', SAVE_ISP_EVENT_LOCK: 'Een medewerker is nu met deze reeksen bezig. Probeer het later opnieuw.',
+  SAVE_TECHERROR: 'KU Loket heeft een technische fout. Probeer het later opnieuw.', SAVE_IllegalAction: 'KU Loket laat deze wijziging niet toe.', EVENTSELECTION_EventDeadlinePassed: 'De periode om je reeksen te kiezen is voorbij.',
+};
+export function ispWhy(code, e = {}) {
+  const more = list((e.innererror || {}).errordetails).map((x) => WHY[str(x.code)] || WHY[str(x.message)]).find(Boolean);
+  return WHY[code] || more || (/\s/.test(code || '') ? code : 'KU Loket heeft je keuze niet aanvaard. Er is niets gewijzigd.');
+}
+const ISPS = 'ZC_ISP_ST_OPO_SRV', bare = (t, code) => str(t).replace(new RegExp('^' + code.replace(/\W/g, '') + String.raw`\w?\s*[-:]?\s*`, 'i'), '').trim();
+/** every series as KU Loket gave it: a change sends it back whole */
+let RK = new Map();
+/** the answer of KU Loket as our screen wants it. A part you are exempt from, or that has nothing in it, is not a choice */
+export function seriesOf(regs) {
+  const raw = new Map(), courses = regs.flatMap((r) => list(r.toRkModules).map((m) => {
+    const code = (/^\w{6}(?=\W|$)/.exec(str(m.moduleDescription)) || [''])[0].toUpperCase(), t = bare(m.moduleDescription, code) || code;
+    return { id: str(m.moduleId), code, t, parts: list(m.toRkModuleComponents).map((c) => {
+      const full = str(c.moduleComponentDescription), own = bare(full, code), short = (full.match(/^\w{7}(?=\W|$)|^\w{6}[a-z](?=\W|$)/i) || full.match(/^\w{6}/) || [''])[0];
+      return { id: str(c.moduleComponentId), t: own && own !== t ? own : short || 'Lessen', sets: list(c.toRkEventCollections).filter((s) => !str(s.isExempt)).map((s) => ({ id: str(s.eventCollectionId), must: yes(s.isObligated), edit: yes(s.isEditable), opts: list(s.toRkEvents).map((e) => {
+        const id = `${str(e.eventId)}.${str(e.moduleId)}`; raw.set(id, { ...e, programmeId: str(e.programmeId) || str(r.programmeId) });
+        return { id, t: str(e.eventDescription) || 'Reeks', full: yes(e.isFull), on: yes(e.isSelected) };
+      }) })).filter((s) => s.opts.length) };
+    }).filter((x) => x.sets.length) };
+  }).filter((x) => x.parts.length)), all = courses.flatMap((c) => c.parts.flatMap((x) => x.sets)), r0 = regs.find((r) => str(r.reekskeuzeText)) || {};
+  return { raw, data: { open: all.some((s) => s.edit), date: str(r0.reekskeuzeText) === 'open' ? day(r0.reekskeuzeDate) : 0, courses } };
+}
+const toChoose = (regs) => seriesOf(regs).data.courses.flatMap((c) => c.parts.flatMap((p) => p.sets)).filter((x) => x.edit && !x.opts.some((o) => o.on)).length;
+export async function series() {
+  const { raw, data } = seriesOf(rows(await get(ISPS, `RegistrationSet?$filter=${encodeURIComponent("page eq 'reekskeuze'")}&$expand=toRkModules/toRkModuleComponents/toRkEventCollections/toRkEvents`)));
+  RK = raw; return data;
+}
+const mineRk = (l) => JSON.stringify([...new Set(l.map((e) => e.programmeId))].map((programmeId) => ({ programmeId, events: l.filter((e) => e.programmeId === programmeId).map((e) => str(e.eventId)) })));
+/** SAP writes an hour as if it were UTC */
+const wall = (v) => { const m = /\/Date\((-?\d+)/.exec(str(v)); if (!m) return 0; const u = new Date(Number(m[1])); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes()).getTime(); };
+export async function seriesTimes(ids) {
+  if (!ids.every((x) => RK.has(x))) await series();
+  const l = ids.map((x) => RK.get(x)).filter(Boolean); if (!l.length) return [];
+  const y = str(l[0].academicYear), h = { rkevents: mineRk(l) }, months = [[y, '09'], [y, '10'], [y, '11'], [y, '12'], [+y + 1, '01'], [+y + 1, '02'], [+y + 1, '03'], [+y + 1, '04'], [+y + 1, '05']];
+  const got = await Promise.all(months.map(([a, m]) => get(ISPS, `rkMomentSet?$filter=${encodeURIComponent(`referenceDate eq '${a}${m}01' and academicYear eq '${y}'`)}`, h))), seen = new Set(), out = [];
+  got.flatMap(rows).forEach((m) => {
+    const start = wall(m.startDate), end = wall(m.endDate), k = `${str(m.eventId)}-${start}`; if (!start || seen.has(k)) return; seen.add(k);
+    ids.filter((x) => x.startsWith(str(m.eventId) + '.')).forEach((opt) => out.push({ id: k, opt, start, end: end > start ? end : start + 2 * 36e5, room: real(m.resourceDescription), who: str(m.lecturers) }));
+  });
+  return out.sort((a, b) => a.start - b.start);
+}
+/** KU Loket takes the changes together or not at all; afterwards we look whether they are really there */
+export async function saveSeries(l) {
+  await series();
+  const set = (id, on) => { const e = RK.get(id); if (!e) throw new NetError('reeks weg', { at: 'loket', nl: 'Deze reeks staat niet meer in KU Loket. Herlaad de pagina en kies opnieuw.' }); const v = Object.fromEntries(Object.entries(e).filter(([, x]) => x === null || typeof x !== 'object')); return ['PUT', `rkEventSet(eventId='${str(e.eventId)}',moduleId='${str(e.moduleId)}')`, { ...v, isSelected: on ? 'X' : '', __metadata: { uri: str((e.__metadata || {}).uri), type: str((e.__metadata || {}).type) } }]; };
+  const jobs = [...l.flatMap((x) => x.drop.map((id) => set(id, false))), ...l.flatMap((x) => x.add.map((id) => set(id, true)))]; if (!jobs.length) return;
+  const off = l.flatMap((x) => x.drop), on = l.flatMap((x) => x.add), keep = [...RK].filter(([id, e]) => on.includes(id) || (yes(e.isSelected) && !off.includes(id))).map(([, e]) => e);
+  await batch(ISPS, jobs, { rkevents: mineRk(keep) });
+  await series();
+  if (on.some((id) => !yes((RK.get(id) || {}).isSelected)) || off.some((id) => yes((RK.get(id) || {}).isSelected))) throw new NetError('niet overgenomen', { at: 'loket', nl: 'KU Loket heeft je keuze niet overgenomen. Kijk na wat er nu staat en probeer opnieuw.' });
 }
 
 /* ---- results and progress, per study */

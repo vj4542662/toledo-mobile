@@ -111,7 +111,7 @@ const myExams = async () => { const l = await part('ex', 10 * MIN, () => withLok
 export const exams = async () => give(await myExams());
 const span = () => { const y = acYear(); return [new Date(y, 8, 14).getTime(), new Date(y + 1, 8, 20).getTime()]; };
 function compose() {
-  const near = kept('ag-near'), all = kept('ag-all'), ex = whole(kept('ex')), cal = kept('ag-bb') || [], ev = kept('ev') || [], N = nums();
+  const near = kept('ag-near'), all = kept('ag-all'), ex = whole(kept('ex')).filter((x) => !x.gone), cal = kept('ag-bb') || [], ev = kept('ev') || [], N = nums();
   const les = [...((near && near.l) || []), ...((all || []).filter((x) => !near || x.start < near.a || x.start >= near.b))], days = new Set(ex.filter((x) => x.start).map((x) => x.code + new Date(x.start).toDateString()));
   const out = [...give(les.filter((x) => x.kind !== 'examen' || !days.has(x.code + new Date(x.start).toDateString()))), ...give(ex.filter((x) => x.start))];
   const dl = new Map(), key = (pk, t) => pk + Math.round(t / 6e4);
@@ -144,6 +144,12 @@ export async function delItem(id) { await U.delItem(id); disk.set('ag-bb', { v: 
 /** after a visit to a screen of KU Loket itself: what was kept may be out of date */
 export const renewLoket = () => ['ex', 'ex-end', 'ag-near', 'ag-all'].forEach((k) => { const d = disk.get(k); if (d) disk.set(k, { v: d.v, ts: 0 }); });
 export const isp = async () => { const v = await withLoket(K.isp); setTimeout(() => mutate('courses', (l) => (l ? dress(l) : l)), 100); return v; };
+export const series = () => within('loket', true)(K.series);
+export const seriesTimes = (ids) => within('loket', true)(() => K.seriesTimes(ids));
+export const saveSeries = (l) => within('loket', true)(() => K.saveSeries(l));
+export const examDays = (k) => within('loket', true)(() => K.examDays(k));
+export const chooseExam = (k) => within('loket', true)(() => K.chooseExam(k));
+export const leaveExam = (k) => within('loket', true)(() => K.leaveExam(k));
 export const study = () => within('loket', true)(K.study);
 export const room = (id) => part('rm:' + id, 7 * DAY, () => within('loket', true)(() => K.room(id)));
 

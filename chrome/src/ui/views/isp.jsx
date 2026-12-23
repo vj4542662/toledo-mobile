@@ -1,4 +1,4 @@
-/* Mijn ISP: what it is, where you stand, what is left to do and by when. Changing it happens in KU Loket's own screen, inside our frame. */
+/* Mijn ISP: what it is, where you stand, what is left to do and by when. Series and exam moments have a screen of our own; choosing courses and handing in still happen in KU Loket's screen, inside our frame. */
 import { Btn, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page, Source } from '../parts.jsx';
 import { ISP_STATUS, SOURCES, ispState } from '../notices.js';
@@ -7,16 +7,19 @@ import { api, H } from '../store.js';
 import { cvars, cx, dDate, dayDiff, now, plural } from '../util.js';
 import { Ask } from './faq.jsx';
 import { LoketFrame } from './loket.jsx';
+import { Moments } from './moments.jsx';
 import { Series } from './series.jsx';
 
-/** our four steps and the screen of KU Loket behind each: w says what it is about, k what KU Loket calls it */
+/** our four steps. Those without a screen of our own (OWN) name KU Loket's: app and tab, k what it is called there, tip what to do */
 export const ISP_STEPS = [
   { id: 'vakken', app: 'zr_0442', tab: 'boekOpo', t: 'Kies je vakken', w: 'Vink aan wat je dit jaar volgt en bewaar.', k: 'Selecteer je opleidingsonderdelen', tip: ['Een opleidingsonderdeel is gewoon een vak. Verplichte vakken en vakken die je moet hernemen, staan meestal al aangevinkt.', 'Vink aan wat je nog meer volgt, en vink uit wat je niet volgt.', 'Klik op Opslaan en lees de meldingen die je krijgt.'] },
-  { id: 'uurrooster', app: 'zr_0442', tab: 'reekskeuze', t: 'Kies je lesreeksen', w: 'Voor sommige vakken kies je zelf in welke reeks of groep je les volgt.', k: 'Vervolledig je uurrooster', tip: ['Links staan je vakken. Een groen vinkje betekent dat er niets meer te kiezen is.', 'Klap een ander vak open, kies je reeks uit de lijst en klik op Opslaan. Kijk ook na of er geen lessen samenvallen.', 'Kies ook als het niet verplicht is, want anders is je uurrooster onvolledig. Soms legt je faculteit op welke reeks je neemt.'] },
-  { id: 'examens', app: 'zr_0363', tab: '', t: 'Leg je examens vast', w: 'Alleen als je opleiding dat vraagt vóór je indient.', k: 'Vervolledig je IER', tip: ['IER is je individueel examenrooster.', 'Een examen met een potlood erbij kan je zelf kiezen of wijzigen.', '"Kies examen" bewaart je keuze meteen. Momenten kunnen vol geraken.'] },
+  { id: 'uurrooster', t: 'Kies je lesreeksen', w: 'Voor sommige vakken kies je zelf in welke reeks of groep je les volgt.' },
+  { id: 'examens', t: 'Leg je examens vast', w: 'Alleen als je opleiding dat vraagt vóór je indient.' },
   { id: 'indienen', app: 'zr_0442', tab: 'boekOpo', t: 'Dien je ISP in', w: 'Kijk eerst alles na: daarna kan je zelf niets meer wijzigen.', k: 'Dien je ISP in', tip: ['Klik in KU Loket op Volgende tot je bij "Dien je ISP in" bent.', 'Kijk je vakken en studiepunten nog eens na. Een ingediend ISP is definitief: daarna kan je zelf niets meer wijzigen.', 'De status wordt dan Ingediend. Blijft die op "Nog in te dienen" staan, lees dan de meldingen in KU Loket.'] },
 ];
 
+/** the steps that have a screen of our own */
+const OWN = { uurrooster: Series, examens: Moments };
 /** what is done (true), what is left (false) and what only KU Loket can tell (null), per step */
 function progress(isp, exams) {
   const total = isp.sp.s1 + isp.sp.s2 + isp.sp.y, pick = (exams || []).filter((x) => x.choose).length, sent = ['IG', 'IB', 'GG'].includes(isp.status), left = isp.series ? isp.series.left : null;
@@ -48,11 +51,12 @@ export function Isp({ step }) {
   const s = ISP_STEPS.find((x) => x.id === step);
   if (loading) return <div class="in"><Skel n={6} h={80} /></div>;
   // the screen of KU Loket itself still opens when its data does not
-  if (s && !isp) return <LoketFrame app={s.app} tab={s.tab} back={{ t: 'Mijn ISP', p: '/isp' }} title={s.t} />;
+  if (s && !isp && !OWN[s.id]) return <LoketFrame app={s.app} tab={s.tab} back={{ t: 'Mijn ISP', p: '/isp' }} title={s.t} />;
   if (err) return <Oops icon={I.IdCard} title="Je ISP laadt niet" err={err} reload={reload} />;
   if (!isp) return <Empty icon={I.IdCard} title="Je hebt nog geen ISP voor dit jaar" action={<Btn href={H('/loket/zr_1027')}>Mijn inschrijvingen</Btn>}>Je ISP opent zodra je inschrijving actief is, ten vroegste begin september. Je krijgt dan een mail.</Empty>;
   const P = progress(isp, exams), st = ispState(isp);
-  if (s && s.id === 'uurrooster' && api.saveSeries) return <Series steps={{ list: ISP_STEPS, P }} cur={s} />;
+  const Own = s && OWN[s.id];
+  if (Own) return <Own steps={{ list: ISP_STEPS, P }} cur={s} />;
   if (s) return <LoketFrame app={s.app} tab={s.tab} steps={{ list: ISP_STEPS, cur: s, P }} back={{ t: 'Mijn ISP', p: '/isp' }} title={s.t} />;
   const S = ISP_STATUS[isp.status] || {}, total = isp.sp.s1 + isp.sp.s2 + isp.sp.y, cur = ISP_STEPS.find((x) => P[x.id].ok === false) || (P.indienen.ok ? null : ISP_STEPS[3]);
   const col = {}; (courses || []).forEach((c) => { if (c.code) col[c.code] = c; });

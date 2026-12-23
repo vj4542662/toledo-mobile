@@ -1,7 +1,7 @@
 /* The service worker, apart from the updates (up.js). It asks other sites on behalf of our pages, switches the extension
    on and off, saves files, and passes work to the page that writes out weblectures. Apart from opening Toledo right after it
    is installed, it never starts anything on its own. */
-import { allowed, BIZZ, direct, DOOR, KALTURA, KURT, LOKET, MEDIA, PORTAL, PRINT, SEARCH, ULTRA } from '../net.js';
+import { allowed, BIZZ, changes, direct, DOOR, KALTURA, KURT, LOKET, MEDIA, PORTAL, PRINT, SEARCH, ULTRA } from '../net.js';
 import { transcribe } from '../transcribe/desk.js';
 
 const HOSTS = [PORTAL, ULTRA];
@@ -50,7 +50,7 @@ const ready = chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: h
 const SAFE = new Set([ULTRA, MEDIA, KALTURA]);
 const word = (s, n) => String(s || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\\/:*?"<>|~]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, n);
 async function save({ url, name, dir }) {
-  if (!SAFE.has(new URL(url).origin)) throw new Error('onbekende plek');
+  if (!SAFE.has(new URL(url).origin) && !(url.startsWith(LOKET + '/') && allowed('GET', url) && !changes('GET', url))) throw new Error('onbekende plek');
   const ext = (/\.[a-z0-9]{1,5}$/i.exec(name || '') || [''])[0], base = word(ext ? name.slice(0, -ext.length) : name, 140) || 'bestand';
   const id = await chrome.downloads.download({ url, filename: (dir ? word(dir, 80) + '/' : '') + base + ext.toLowerCase(), conflictAction: 'uniquify' });
   return { id };
@@ -66,11 +66,12 @@ async function size({ url }) {
 /* ---- a document for the printer. A message can't hold a big file, so it comes in pieces. */
 const parcels = new Map();
 async function piece({ id, n, data }, s) { if (!s.tab || !ours(s.url)) return {}; if (!n) { parcels.clear(); parcels.set(id, []); } const p = parcels.get(id); if (!p || p.length !== n) throw new Error('stuk kwijt'); p.push(Uint8Array.from(atob(data), (c) => c.charCodeAt(0))); return { n }; }
-async function upload({ id, url, name, type }, s) {
-  const p = parcels.get(id); parcels.delete(id); if (!p || !s.tab || !ours(s.url) || new URL(url).origin !== PRINT) throw new Error('stuk kwijt');
-  await ready; const f = new FormData(); f.append('file', new File(p, name, { type: type || 'application/octet-stream' }), name);
+/** KU Leuven Print takes a form with the file in it, KU Loket the file itself with its name in a header */
+async function upload({ id, url, name, type, headers: h }, s) {
+  const p = parcels.get(id), to = new URL(url).origin; parcels.delete(id); if (!p || !s.tab || !ours(s.url) || ![PRINT, LOKET].includes(to)) throw new Error('stuk kwijt');
+  await ready; const f = new FormData(), file = new File(p, name, { type: type || 'application/octet-stream' }); f.append('file', file, name);
   const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 2e4); // Chrome stops us after half a minute without a call
-  try { return await direct({ url, method: 'POST', body: f, limit: 5 * 6e4 }); } finally { clearInterval(awake); }
+  try { return await direct({ url, method: 'POST', ...(to === LOKET ? { headers: h, body: file } : { body: f }), limit: 5 * 6e4 }); } finally { clearInterval(awake); }
 }
 
 /* ---- KU Loket leaves a cookie behind every time you come in without being signed in. Too many of them and it refuses everything with

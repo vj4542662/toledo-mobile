@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.8.0', '2026-12-23', ['Je lesreeksen kies je nu in een eigen scherm: links wat er te kiezen is, rechts je week. Je ziet meteen welke reeks met een ander vak samenvalt.', 'Ook een examenmoment kies je in een eigen scherm, met je hele examenperiode ernaast en hoeveel dagen je tussen twee examens hebt.', 'Uitschrijven voor een examen kan op de pagina Examens, met eerst een duidelijke waarschuwing.']],
   ['0.7.2', '2026-12-23', ['Nu kijken vindt een nieuwe versie meteen, ook als ze nog maar net uit is.']],
   ['0.7.1', '2026-12-23', ['Alle vragen en antwoorden staan nu samen op één pagina, Vragen, links onderaan. De andere pagina\'s verwijzen naar het juiste onderdeel.']],
   ['0.7.0', '2026-12-23', ['Nieuwe versies kunnen nu vanzelf komen, op Windows en Mac. Zet daarvoor één keer een schakelaar aan: in Instellingen, bij Nieuwe versies, staat hoe.', 'Lange titels lopen door op een tweede lijn in plaats van uit hun kader.', 'De kolomtitels van tabellen hebben geen grijze blokken meer.', 'In een vak zitten de ster, Mail docent en ECTS-fiche nu in het menu met de drie bolletjes.']],

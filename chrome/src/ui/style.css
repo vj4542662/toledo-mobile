@@ -164,7 +164,7 @@ a.rw:hover::before,a.rw:hover+.rw::before,button.rw:hover::before,button.rw:hove
 .note>svg{margin-top:1px;color:var(--accent);flex:none}.note:has(>.btn){align-items:center}.note+.expl{margin-top:14px}
 .note .note-t{flex:1;min-width:0}
 .note b{color:var(--text)}
-.note.warn{background:var(--oranget)}.note.warn>svg{color:var(--orange)}
+.note.bad{background:var(--redt)}.note.bad>svg{color:var(--red)}.note.warn{background:var(--oranget)}.note.warn>svg{color:var(--orange)}
 .expl{border-radius:14px;background:var(--bg);overflow:hidden}
 .expl+.expl{margin-top:8px}
 .expl button{display:flex;align-items:center;gap:11px;width:100%;min-height:46px;padding:8px 14px;font-weight:700;font-size:13.5px}

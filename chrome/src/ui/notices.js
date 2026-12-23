@@ -55,7 +55,7 @@ export function notices({ isp, exams = [] }, at = now()) {
   const pick = exams.filter((x) => x.choose && x.choose.until && dayDiff(x.choose.until, at) >= 0);
   if (!busy && pick.length) { const u = Math.min(...pick.map((x) => x.choose.until)); out.push({ id: `ier-${u}-${pick.length}`, tone: 'warn', icon: I.GraduationCap, title: pick.length === 1 ? `Kies nog een examenmoment voor ${pick[0].title}` : `Kies nog ${pick.length} examenmomenten`, text: `Dat kan tot en met ${dDate(u)}. Momenten kunnen vol geraken.`, act: { t: 'Kies een moment', p: '/examens' }, rank: 1 }); }
   if (!busy && isp && isp.series && isp.series.left > 0 && isp.series.state === 'open') out.push({ id: `reeks-${isp.series.left}`, tone: 'calm', icon: I.CalendarDays, title: `Kies nog ${plural(isp.series.left, 'lesreeks', 'lesreeksen')} voor je uurrooster`, text: 'Voor sommige vakken kies je zelf in welke reeks je les volgt.', act: { t: 'Reeks kiezen', p: '/isp/uurrooster' }, rank: 2 });
-  const next = exams.filter((x) => x.start && x.start > at).sort((a, b) => a.start - b.start)[0];
+  const next = exams.filter((x) => x.start && !x.gone && x.start > at).sort((a, b) => a.start - b.start)[0];
   if (next && dayDiff(next.start, at) <= 1) out.push({ id: 'ex-' + next.id, tone: 'warn', icon: I.GraduationCap, title: `${dayDiff(next.start, at) === 0 ? 'Vandaag' : 'Morgen'} examen: ${next.title}${next.allDay ? '' : ', ' + hm(next.start)}`, text: `${next.room ? [next.room.code, next.room.name].filter(Boolean).join(', ') + '. ' : ''}Uur en lokaal kunnen nog wijzigen: kijk de avond ervoor en 's ochtends nog eens na.`, act: { t: 'Bekijk', p: '/examens' }, rank: -1 });
   return out.sort((a, b) => a.rank - b.rank);
 }

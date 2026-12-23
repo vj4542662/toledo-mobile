@@ -46,10 +46,15 @@ for (let d = fromYmd('2026-09-21'); d < fromYmd('2026-12-19'); d = addDays(d, 1)
 const EX = [['HAW21A', '2027-01-12', '09:00', '12:00', 'Schriftelijk, gesloten boek', 'agora'], ['HAW22B', '2027-01-15', '14:00', '17:00', 'Schriftelijk, met rekenmachine', 'noord'], ['HAW23C', '2027-01-20', '09:00', '12:00', 'Op computer', 'pc'], ['HAW24D', '2027-01-22', '', '', '', ''], ['HAW25E', '2027-01-26', '14:00', '16:00', 'Schriftelijk', 'oost'], ['HAW28H', '2027-01-29', '09:00', '12:00', 'Schriftelijk', 'noord']];
 const exams = EX.map(([code, d, s, e, note, r]) => {
   const c = by(code), day = fromYmd(d);
-  return s ? { id: 'ex-' + code, kind: 'examen', start: at(day, s), end: at(day, e), title: c.title, code, pk: c.pk, color: c.color, form: 'Examen', note, room: room(r), out: { from: addDays(day, -28), until: addDays(day, 6), ok: true }, choose: null }
-    : { id: 'ex-' + code, kind: 'examen', start: 0, title: c.title, code, pk: c.pk, color: c.color, form: 'Examen', note: 'Mondeling', room: null, choose: { until: fromYmd('2026-10-07'), n: 3 } };
+  return s ? { key: { e: code, y: '2026', p: '005', o: '001' }, id: 'ex-' + code, kind: 'examen', start: at(day, s), end: at(day, e), title: c.title, code, pk: c.pk, color: c.color, form: 'Examen', note, room: room(r), out: { from: addDays(day, code === 'HAW28H' ? -130 : -28), until: addDays(day, -10), ok: true }, choose: null }
+    : { key: { e: code, y: '2026', p: '005', o: '' }, id: 'ex-' + code, kind: 'examen', start: 0, title: c.title, code, pk: c.pk, color: c.color, form: 'Examen', note: 'Mondeling', room: null, choose: { until: fromYmd('2026-10-07'), n: 3 } };
 });
 agenda.push(...exams.filter((x) => x.start));
+/** the moments of the oral exam, and what choosing one or signing out does */
+const DAYS = [['2027-01-15', '15:00', '15:30', 'oost'], ['2027-01-20', '14:00', '14:30', 'oost'], ['2027-01-22', '10:00', '10:30', 'oost'], ['2027-01-23', '09:30', '10:00', 'noord']];
+const examDays = (k) => DAYS.map(([d, a, b, r], i) => ({ id: '005-00' + (i + 1), key: { ...k, p: '005', o: '00' + (i + 1) }, start: at(fromYmd(d), a), end: at(fromYmd(d), b), room: room(r), more: [], people: 'An Peeters', group: '', second: false, on: k.o === '00' + (i + 1) }));
+const chooseExam = (k) => { const x = exams.find((y) => y.key.e === k.e), m = examDays(k).find((y) => y.key.o === k.o); if (!x || !m) return; Object.assign(x, { start: m.start, end: m.end, room: m.room, key: k, swap: { until: fromYmd('2026-10-07') }, choose: null }); if (!agenda.includes(x)) agenda.push(x); };
+const leaveExam = (k) => { const x = exams.find((y) => y.key.e === k.e); if (x) { x.gone = true; const i = agenda.indexOf(x); if (i >= 0) agenda.splice(i, 1); } };
 
 const due = (id, code, title, day, hm, done, kind = 'task') => ({ id, kind: 'deadline', what: kind, start: at(fromYmd(day), hm), end: at(fromYmd(day), hm), title, code, pk: by(code).pk, color: by(code).color, cid: id, done });
 const deadlines = [
@@ -194,7 +199,7 @@ export const mock = {
   me: () => wait(ME, 20),
   courses: () => wait(C, 30),
   agenda: () => wait(agenda.slice().sort((a, b) => a.start - b.start), 60),
-  exams: () => wait(exams, 60),
+  exams: () => wait(exams.map((x) => ({ ...x })), 60), examDays: (k) => wait(examDays(k), 200), chooseExam: (k) => { chooseExam(k); return wait(1, 350); }, leaveExam: (k) => { leaveExam(k); return wait(1, 350); },
   updates: () => wait(updates, 60),
   mail: () => wait({ unread: 4 }, 20),
   isp: () => wait({ ...isp }, 60), series: () => wait(series(), 90), seriesTimes: (ids) => wait(seriesTimes(ids), 160), saveSeries: (l) => { saveSeries(l); return wait(1, 350); },

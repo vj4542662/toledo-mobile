@@ -96,7 +96,7 @@ function Beside({ c, list }) {
   const { data: anns } = useData('ann:' + c.pk, () => api.announcements(c.pk), 2 * 6e4);
   const t = now(), mine = (agenda || []).filter((x) => x.pk === c.pk), code = String(c.code || '').toLowerCase();
   const next = mine.find((x) => x.kind === 'les' && x.end > t);
-  const ex = [...(exams || []).filter((x) => (code && String(x.code).toLowerCase() === code) || x.pk === c.pk), ...mine.filter((x) => x.kind === 'examen')].filter((x) => !x.start || (x.end || x.start) > t).sort((a, b) => (a.start || Infinity) - (b.start || Infinity))[0];
+  const ex = [...(exams || []).filter((x) => !x.gone).filter((x) => (code && String(x.code).toLowerCase() === code) || x.pk === c.pk), ...mine.filter((x) => x.kind === 'examen')].filter((x) => !x.start || (x.end || x.start) > t).sort((a, b) => (a.start || Infinity) - (b.start || Infinity))[0];
   const due = mine.filter((x) => x.kind === 'deadline' && x.end > t && !x.done).slice(0, 4);
   const flat = flatten(list), all = flat.map((o) => o.x).filter(isLeaf), was = useS()['at:' + c.pk], last = was && (locate(flat, was.id) || {}).x, stop = last && posOf(last.video || (isFilm(last.file) && filmOf(last.file)), secOf(last.video));
   const fresh = all.filter((x) => x.isNew || (x.date && x.date > t - 8 * DAY && x.date <= t)).sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) || (b.date || 0) - (a.date || 0)).slice(0, 4);
