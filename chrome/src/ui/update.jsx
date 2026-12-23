@@ -24,7 +24,7 @@ export function Versions({ open }) {
     setBusy(true);
     try {
       const s = await api.up.look();
-      if (s.go) toast('De nieuwe versie start nu'); else if (s.err) toast('GitHub antwoordt nu niet. Probeer het straks opnieuw.');
+      if (s.go) toast(s.go === 'now' ? 'De nieuwe versie start nu' : 'De nieuwe versie start zodra je les uitgeschreven is'); else if (s.err) toast('GitHub antwoordt nu niet. Probeer het straks opnieuw.');
       else if (!newer(s.v, api.version)) toast('Je hebt de nieuwste versie'); else if (is) toast(`Versie ${s.v} zit nog niet volledig in de map`);
     } finally { setBusy(false); }
   };

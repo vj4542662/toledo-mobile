@@ -49,12 +49,13 @@ async function waiting() {
     return version;
   } catch { return ''; } // still being copied
 }
-/** starts the version that was put in the folder. mine = the page you asked it on */
+/** starts the version that was put in the folder, or says that it waits for a better moment. mine = the page you asked it on */
 async function restart(mine) {
-  if (!(await waiting())) return false;
+  if (!(await waiting())) return '';
   const tabs = await quiet(mine);
-  if (tabs) { await store.set({ 'up:next': { tabs, ts: Date.now() } }); setTimeout(() => chrome.runtime.reload(), 250); } // the answer goes out first
-  return true;
+  if (!tabs) return 'later';
+  await store.set({ 'up:next': { tabs, ts: Date.now() } }); setTimeout(() => chrome.runtime.reload(), 250); // the answer goes out first
+  return 'now';
 }
 /** the first thing a new version does: load the open pages again */
 async function after() {
