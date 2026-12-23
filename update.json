@@ -1,6 +1,13 @@
 {
- "version": "0.6.3",
+ "version": "0.6.4",
  "news": [
+  [
+   "0.6.4",
+   "2026-12-23",
+   [
+    "Het kijkscherm van een weblecture volgt nu je instelling voor licht of donker."
+   ]
+  ],
   [
    "0.6.3",
    "2026-12-23",
@@ -83,112 +90,112 @@
  ],
  "files": [
   [
-   "0.6.3/LICENTIES.txt",
+   "0.6.4/LICENTIES.txt",
    38047,
    "4db628979dae454941326625773d39bbb72c64bf43e38a08bfc7426bd200a06c"
   ],
   [
-   "0.6.3/boot.js",
-   596402,
-   "40484ea2bc375c80f7189acae8597cbba2c78b624e6a22ea9999587877361ce4"
+   "0.6.4/boot.js",
+   596677,
+   "fffe4c90aa1ea8ffca158b0643aa4b9517350d681c77e15fbdb0c77cfc65b763"
   ],
   [
-   "0.6.3/desk.html",
+   "0.6.4/desk.html",
    158,
    "79ef270d236b41165a1f9bca94d2e2533ba616c8f14008b839c425d53ef963e8"
   ],
   [
-   "0.6.3/desk.js",
+   "0.6.4/desk.js",
    974,
    "e138c269cbcd0cb5153feffba608a18dcc5375354d6e46e1896dc3e4f1cb5150"
   ],
   [
-   "0.6.3/icons/off-128.png",
+   "0.6.4/icons/off-128.png",
    6689,
    "4e3644914727aff1facede6fedf6d95a41941a73a952b4053813af6ad10caca1"
   ],
   [
-   "0.6.3/icons/off-16.png",
+   "0.6.4/icons/off-16.png",
    706,
    "9c6f5ecc6c1f209f281abec394a3c5f80674301fc6cfea6308ab752a75718dea"
   ],
   [
-   "0.6.3/icons/off-32.png",
+   "0.6.4/icons/off-32.png",
    1619,
    "2d3a52733aef068b523f072d76b973644d8b81c53ef6770634ec0e47b71eac71"
   ],
   [
-   "0.6.3/icons/off-48.png",
+   "0.6.4/icons/off-48.png",
    2424,
    "8d447a8442db84b5d1808bfd376dea4b79bd147d7cc6a52861b0180d3ae56275"
   ],
   [
-   "0.6.3/icons/on-128.png",
+   "0.6.4/icons/on-128.png",
    6756,
    "305b45271db7366dbfa7a1f741928d9f4ce8323ababc81578c7a698d7cfb14dd"
   ],
   [
-   "0.6.3/icons/on-16.png",
+   "0.6.4/icons/on-16.png",
    700,
    "5f2fbffc638dcb14b5029ae5a7d53ea05f5dda26be9fbadd817a6fa23ad83263"
   ],
   [
-   "0.6.3/icons/on-32.png",
+   "0.6.4/icons/on-32.png",
    1588,
    "0f71a59d8615c09d15f50e4fb58546a15ce96c6ef925fe56d2fdcc676061b4d2"
   ],
   [
-   "0.6.3/icons/on-48.png",
+   "0.6.4/icons/on-48.png",
    2450,
    "e3707e48d941268db188166f92f862fd2586fb653ddfe43da42a7c6da1a31c10"
   ],
   [
-   "0.6.3/loket.js",
+   "0.6.4/loket.js",
    630,
    "cb871e25eeb1b7217a147c9999132ed296b8bb4193cf74e270fb71c8a09e2fa9"
   ],
   [
-   "0.6.3/main.js",
+   "0.6.4/main.js",
    13073,
    "75cd2a9b50c312a6134d17ecf6a56254476afac7d969494b99b78f1a1565c729"
   ],
   [
-   "0.6.3/manrope.woff2",
+   "0.6.4/manrope.woff2",
    24436,
    "8bd97e6bbbc1f602a8f791530eed1064c9a357d5731bbc76e3fc587fb068728f"
   ],
   [
-   "0.6.3/popup.css",
+   "0.6.4/popup.css",
    2781,
    "c68bcf35ebd6d2a262d83ed9eeb3c2fe350128277a2b067ffb7fcbb0f52c750f"
   ],
   [
-   "0.6.3/popup.html",
+   "0.6.4/popup.html",
    776,
    "0bc9e1cbeca77ea962773731e6302a99b154ee97533ec4ae0f5e0e284ee1d5d1"
   ],
   [
-   "0.6.3/popup.js",
+   "0.6.4/popup.js",
    2436,
    "61fb6f11a6b208e15d6e984d757d5e55f86f50073a48142dc0555a44f3cb0e9a"
   ],
   [
-   "0.6.3/sw.js",
+   "0.6.4/sw.js",
    317,
    "de88a92be34e50074a698e6de1d4820f1695a1cb780ab4b3715ad6ffd53a59ad"
   ],
   [
-   "0.6.3/up.js",
-   3391,
-   "1db56c3266ff74d47cbaa00aa16909eadfe3aac68acea16e0f87144eb2d7bd7c"
+   "0.6.4/up.js",
+   3401,
+   "7285be5023da2a2144993c304cc31229f41980d909053236b5116d634bfa16f1"
   ],
   [
-   "0.6.3/video.js",
+   "0.6.4/video.js",
    1599,
    "f55efdc3218c221494f83059e9a9ce7742ad44af74a184e03a7ffaac678fe8f1"
   ],
   [
-   "0.6.3/work.js",
+   "0.6.4/work.js",
    503157,
    "cf90336ca9d31895b13ea3ef857eb2999ccf73af06c51d0c29908b4f9a480f4b"
   ],
@@ -222,28 +229,28 @@
   "manifest_version": 3,
   "name": "Toledo Desktop (niet officieel)",
   "short_name": "Toledo Desktop",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "minimum_chrome_version": "124",
   "description": "Toledo in een rustige vorm die voor de computer gemaakt is, met weblectures die je kan downloaden en uitschrijven.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApbaPoT0rK1YjDB9iafiSmeIPvK9eFUAOklmdlpbGR6Jx116y8dU49YTdCXmYESf33YzbtELAbMLGRJvAAPS/yt7qiZU119zaIhPv0IiFFt8PDY+Mv3kXaWO6uMpW8sMcN4NzyKTwov5XKF0iApABQ9Tv4bkNQz2D0Kx+HcLzg6oGKIy8FPO53dVLHp6UKAukGRg3ks0TpH98ZuZ+EvVnm8thlqf02XEmt8AXuxK9MXeis2UcVwebojQKpRuZ53LWSXNdLgVMwTOY14TPmmR9B5isHjuXmZoe7I7rjUVBlibW78ykS8BZgYqMYP+AgzKMLI5Eru9OvsmyPj2/tms0WQIDAQAB",
   "icons": {
-   "16": "0.6.3/icons/on-16.png",
-   "32": "0.6.3/icons/on-32.png",
-   "48": "0.6.3/icons/on-48.png",
-   "128": "0.6.3/icons/on-128.png"
+   "16": "0.6.4/icons/on-16.png",
+   "32": "0.6.4/icons/on-32.png",
+   "48": "0.6.4/icons/on-48.png",
+   "128": "0.6.4/icons/on-128.png"
   },
   "action": {
-   "default_popup": "0.6.3/popup.html",
+   "default_popup": "0.6.4/popup.html",
    "default_title": "Toledo Desktop",
    "default_icon": {
-    "16": "0.6.3/icons/on-16.png",
-    "32": "0.6.3/icons/on-32.png",
-    "48": "0.6.3/icons/on-48.png",
-    "128": "0.6.3/icons/on-128.png"
+    "16": "0.6.4/icons/on-16.png",
+    "32": "0.6.4/icons/on-32.png",
+    "48": "0.6.4/icons/on-48.png",
+    "128": "0.6.4/icons/on-128.png"
    }
   },
   "background": {
-   "service_worker": "0.6.3/sw.js"
+   "service_worker": "0.6.4/sw.js"
   },
   "permissions": [
    "storage",
