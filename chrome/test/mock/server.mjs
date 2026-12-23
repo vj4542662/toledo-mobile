@@ -247,8 +247,10 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   if (host.endsWith('.content.blackboardcdn.com')) return send(...part(FILM, 'video/mp4').map((x, i) => { if (i === 3) delete x['access-control-allow-origin']; return x; }));
   // GitHub with a newer version of the extension: state.site is the folder of a build, upMiss, upBad and upCut name a file that is missing, damaged or cut off halfway,
   // drip is how many bytes a second a big file comes in
+  // its other address is always up to date: state.lag is the older build that the first address still gives, state.busy lets the other one refuse
+  if (host === 'api.github.com') { const f = join(state.site || '/nergens', 'update.json'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; return state.busy || !existsSync(f) ? send(state.busy ? 403 : 404, 'application/json', '{}', h) : send(200, 'application/json', readFileSync(f), h); }
   if (host === 'raw.githubusercontent.com') {
-    const p = u.pathname.replace(/^\/vj4542662\/toledo-mobile\/chrome-beta\//, ''), f = join(state.site || '/nergens', p), h = { 'access-control-allow-origin': '*' }, is = (k) => state[k] && p.endsWith(state[k]);
+    const p = u.pathname.replace(/^\/vj4542662\/toledo-mobile\/chrome-beta\//, ''), f = join((p === 'update.json' && state.lag) || state.site || '/nergens', p), h = { 'access-control-allow-origin': '*' }, is = (k) => state[k] && p.endsWith(state[k]);
     if (!existsSync(f) || is('upMiss')) return send(404, 'text/plain', '404: Not Found', h);
     const b = is('upBad') ? Buffer.concat([readFileSync(f), Buffer.from(' ')]) : readFileSync(f);
     if (state.drip && b.length > 1e6) { res.writeHead(200, { ...h, 'content-type': 'text/plain', 'content-length': b.length }); let i = 0; const t = setInterval(() => { if (res.destroyed || i >= b.length) { clearInterval(t); res.end(); } else res.write(b.subarray(i, i += Math.round(state.drip / 4))); }, 250); return undefined; }

@@ -9,6 +9,8 @@ import { newer, read } from './version.js';
 
 const ME = chrome.runtime.getManifest(), DIR = new URL('.', location.href).pathname.slice(1);
 const FROM = `https://raw.githubusercontent.com/vj4542662/toledo-mobile/chrome-${__CHANNEL__}/`;
+// the same file, but never minutes behind. GitHub answers only 60 of these an hour for everyone on one network, so only when you ask yourself.
+const FRESH = `https://api.github.com/repos/vj4542662/toledo-mobile/contents/update.json?ref=chrome-${__CHANNEL__}`;
 const TOLEDO = ['https://toledo.kuleuven.be/*', 'https://ultra.edu.kuleuven.cloud/*'], HOUR = 36e5;
 const store = chrome.storage.local, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /* p:up is what the screens show: {ts: when GitHub last answered, err: 'net' when it did not, auto: new screens come by themselves,
@@ -22,12 +24,15 @@ async function fetchScreens(n) {
   const b = await r.arrayBuffer(); if (b.byteLength !== f[1] || (await sha(b)) !== f[2]) throw new Error('anders dan verwacht: ' + path);
   await take(n.version, new TextDecoder().decode(b)); await self.tm.settle();
 }
-/** is there a newer version? Asked at most once an hour, unless you ask yourself */
+async function latest(ask) {
+  const r = ask && (await fetch(FRESH, { cache: 'no-store', headers: { accept: 'application/vnd.github.raw+json' }, signal: AbortSignal.timeout(8000) }).catch(() => null)); if (r && r.ok) return r.json();
+  const q = await fetch(FROM + 'update.json', { cache: 'no-cache' }); if (!q.ok) throw new Error(String(q.status)); return q.json();
+}
+/** is there a newer version? Asked at most once an hour, unless now is true, or 'ask' when you ask yourself */
 const look = __STORE__ ? state : async (now) => {
   const s = await state(); if (!now && Date.now() - (s.ts || 0) < 0.9 * HOUR) return s;
   try {
-    const r = await fetch(FROM + 'update.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status));
-    const n = read(await r.json(), ME.key), cur = await version(), auto = await able(), core = (n.core || 1) > __CORE__;
+    const n = read(await latest(now === 'ask'), ME.key), cur = await version(), auto = await able(), core = (n.core || 1) > __CORE__;
     let is = newer(n.version, cur) && n.version !== (await bad());
     if (is && auto && !core) { await fetchScreens(n); is = false; }
     return await put({ ts: Date.now(), auto, core: is && core, v: is ? n.version : '', news: is ? n.news.filter((x) => newer(x[0], cur)) : [], err: '' });
@@ -87,7 +92,7 @@ const tick = async (now) => { if (await restart()) return; await switched(); awa
 /** the student switched it on or off: Chrome does not tell, so we look */
 async function switched() {
   const auto = await able(); if (auto === !!(await state()).auto) return;
-  await put({ auto }); await self.tm.settle(); await look(true);
+  await put({ auto }); await self.tm.settle(); await look('ask');
   if (!auto) return;
   const w = (await store.get('up:wait'))['up:wait']; await store.remove('up:wait');
   if (w && Date.now() - w.ts < 9e5) await chrome.tabs.reload(w.tab).catch(() => {});
@@ -110,7 +115,7 @@ function watch() {
 }
 const OPS = {
   /** now: the version of the screens a page gets when it is loaded again */
-  async upLook(tab) { const go = await restart(tab); if (go) return { go }; const { err, ...s } = await look(true); return { ...s, net: !!err, now: await version() }; },
+  async upLook(tab) { const go = await restart(tab); if (go) return { go }; const { err, ...s } = await look('ask'); return { ...s, net: !!err, now: await version() }; },
   /** Chrome's page with the switch for screens from GitHub. When it is on, the page that asked is loaded again. */
   async upOpen(tab) { await store.set({ 'up:wait': { tab, ts: Date.now() } }); await chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id }); watch(); return {}; },
 };
