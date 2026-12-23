@@ -160,7 +160,7 @@ function Others({ c, x }) {
     <div class="scroll cine-l" ref={el}>
       {l.map((o) => (
         <button type="button" key={o.id} class={cx('cine-o', o.id === x.id && 'on')} aria-current={o.id === x.id ? 'true' : undefined} onClick={() => { if (o.id !== x.id) go(`/vak/${c.pk}/inhoud/${o.id}`, true); }}>
-          <span class="th"><Thumb v={o.v} code={o.id + o.t} color={c.color} w={320} /><Seen v={o.v} /></span>
+          <span class="thb"><Thumb v={o.v} code={o.id + o.t} color={c.color} w={320} /><Seen v={o.v} /></span>
           <span class="m"><b>{filmName(o.t, true)}</b><small>{[secOf(o.v) ? durWords(secOf(o.v)) : '', o.p].filter(Boolean).join(' · ')}</small></span>
           {o.done ? <I.CircleCheck size={16} /> : null}
         </button>

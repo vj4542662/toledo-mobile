@@ -1,7 +1,7 @@
 /* A course: its header, the seven tabs of Blackboard, and per tab a screen made for reading and working. */
 import { useEffect } from 'preact/hooks';
 import { Cover } from '../cover.jsx';
-import { Btn, Empty, I, IconBtn, MenuItem, Pop, Skel } from '../kit.jsx';
+import { Btn, Empty, I, MenuItem, Pop, Skel } from '../kit.jsx';
 import { failed, isNew, mailto, Oops, readAll } from '../parts.jsx';
 import { useCourses, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, useData, useKept } from '../store.js';
@@ -27,6 +27,8 @@ export async function setColor(c, color) {
   try { await api.color(c, color); } catch (e) { mutate('courses', (l) => (l || []).map((x) => (x.pk === c.pk ? { ...x, color: c.color } : x))); failed(e, 'De kleur bewaren is niet gelukt.'); }
 }
 export const ColorPick = ({ c }) => <div class="cpick" role="group" aria-label="Kleur van dit vak">{COLORS.map((i) => <button type="button" key={i} style={cvars(i)} class={cx(i === c.color && 'on')} onClick={() => setColor(c, i)} aria-label={'Kleur ' + i}>{i === c.color ? <I.Check size={13} /> : null}</button>)}</div>;
+
+const Gold = (p) => <I.Star {...p} fill="#eab54a" color="#eab54a" />;
 
 export function Course({ pk, tab = 'inhoud', id }) {
   const { data: list, loading, err: e1, reload: r1 } = useCourses();
@@ -58,12 +60,13 @@ export function Course({ pk, tab = 'inhoud', id }) {
           <p>{c.code ? <span>{c.code}</span> : <span>Community</span>}{(c.staff || []).length ? <span>{c.staff.slice(0, 2).map((s) => s.name).join(', ')}{c.staff.length > 2 ? ` en ${c.staff.length - 2} anderen` : ''}</span> : null}{c.sp ? <span>{c.sp} studiepunten</span> : null}</p>
         </div>
         <div class="crs-a">
-          <IconBtn icon={I.Star} label={c.fav ? 'Uit favorieten halen' : 'Bij je favorieten zetten'} on={c.fav} onClick={() => toggleFav(c)} />
-          {(c.staff || []).length ? <Btn kind="card" icon={I.Mail} href={mailto(c.staff, c.title)} newTab>{say(c, 'Mail docent')}</Btn> : null}
-          {c.code ? <Btn kind="card" icon={I.ScrollText} href={H(`/vak/${pk}/inhoud/ects`)}>ECTS-fiche</Btn> : null}
           <Pop width={290} button={({ toggle }) => <Btn kind="card" icon={I.EllipsisVertical} title={say(c, 'Meer over dit vak')} onClick={toggle} />}>
             {(close) => (
               <>
+                <MenuItem icon={c.fav ? Gold : I.Star} onClick={() => { close(); toggleFav(c); }}>{c.fav ? 'Uit favorieten halen' : 'Bij je favorieten zetten'}</MenuItem>
+                {(c.staff || []).length ? <MenuItem icon={I.Mail} href={mailto(c.staff, c.title)} newTab onClick={close}>{say(c, 'Mail docent')}</MenuItem> : null}
+                {c.code ? <MenuItem icon={I.ScrollText} onClick={() => { close(); go(`/vak/${pk}/inhoud/ects`); }}>ECTS-fiche</MenuItem> : null}
+                <hr />
                 <MenuItem icon={I.Video} sub="Online les of vergadering" onClick={() => { close(); go(`/vak/${pk}/inhoud/collaborate`); }}>Class Collaborate</MenuItem>
                 <MenuItem icon={I.ListChecks} onClick={() => { close(); go(`/vak/${pk}/inhoud/aanwezigheid`); }}>Aanwezigheden</MenuItem>
                 <MenuItem icon={I.Puzzle} onClick={() => { close(); go(`/vak/${pk}/inhoud/tools`); }}>Boeken en tools</MenuItem>

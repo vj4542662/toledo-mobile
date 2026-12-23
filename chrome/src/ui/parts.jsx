@@ -61,7 +61,7 @@ export const failed = (e, t) => toast((e && e.nl) || t || 'Dat is niet gelukt. P
 export const isPic = (ext) => /^(png|jpe?g|gif|webp|svg|bmp)$/i.test(ext || '');
 export const Film = ({ src, title }) => <iframe class="emb-v" src={src} title={title || 'Video'} loading="lazy" allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />;
 export const ToolCard = ({ t, s, url, icon: Ic = I.Puzzle, k = '#6a7f35' }) => <a class="fc" href={url} target="_blank" rel="noopener"><span class="fc-m"><span class="ki" style={{ '--k': k, width: 38, height: 38 }}><Ic size={20} /></span><span class="m"><b>{t}</b><small>{s}</small></span></span><I.ExternalLink size={17} class="fc-x" /></a>;
-export const VideoCard = ({ v, href, title }) => <a class="fc fv" href={href}><span class="fc-m"><span class="th"><Thumb v={v} w={320} /><i class="pl"><I.Play size={15} /></i><Seen v={v} /></span><span class="m"><b>{filmName(title)}</b><small>{['Weblecture', (recorded(title) || {}).room, secOf(v) ? durWords(secOf(v)) : ''].filter(Boolean).join(' · ')}</small></span></span><I.ChevronRight size={18} class="fc-x" /></a>;
+export const VideoCard = ({ v, href, title }) => <a class="fc fv" href={href}><span class="fc-m"><span class="thb"><Thumb v={v} w={320} /><i class="pl"><I.Play size={15} /></i><Seen v={v} /></span><span class="m"><b>{filmName(title)}</b><small>{['Weblecture', (recorded(title) || {}).room, secOf(v) ? durWords(secOf(v)) : ''].filter(Boolean).join(' · ')}</small></span></span><I.ChevronRight size={18} class="fc-x" /></a>;
 /** a piece of web page a teacher put in a page. Blackboard serves it from a site of its own, so it can't reach your account, and it says how high it is. */
 function Block({ url }) {
   const el = useRef(null);

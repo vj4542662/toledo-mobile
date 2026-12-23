@@ -138,15 +138,15 @@ section+section{margin-top:34px}
 .prog i{display:block;height:100%;border-radius:4px;background:var(--accent)}
 
 /* ---- rows */
-.rows{display:grid;margin:0 -12px}
+.rows{display:grid;grid-template-columns:minmax(0,1fr);margin:0 -12px}
 .rw{display:flex;align-items:center;gap:13px;min-height:56px;padding:9px 12px;border-radius:14px;min-width:0;position:relative}
 .rw+.rw::before{content:"";position:absolute;top:0;left:12px;right:12px;height:1px;background:var(--sep)}
 a.rw:hover,button.rw:hover,.rw.act:hover{background:var(--hover)}
 a.rw:hover::before,a.rw:hover+.rw::before,button.rw:hover::before,button.rw:hover+.rw::before,.rw.act:hover::before,.rw.act:hover+.rw::before,.rw.on::before,.rw.on+.rw::before{opacity:0}
 .rw.on{background:var(--tint)}
 .rw .m{flex:1;min-width:0}
-.rw .m b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rw .m small{display:block;font-size:12.5px;line-height:18px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw .m b{display:block;font-weight:700;overflow-wrap:anywhere}
+.rw .m small{display:block;font-size:12.5px;line-height:18px;color:var(--sub);overflow-wrap:anywhere}
 .rw .m small .dot{width:8px;height:8px;margin-right:6px;vertical-align:0}
 .rw .e{flex:none;display:flex;align-items:center;gap:8px;color:var(--sub);font-size:12.5px;font-weight:600}
 .new{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent)}
