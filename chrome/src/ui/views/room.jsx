@@ -44,7 +44,7 @@ export function Room({ id }) {
         <aside>
           <section class="box"><h3>Waar is het?</h3>
             <ul class="fl">{r.address ? <li><I.MapPin size={18} /><span>{r.address}<small>{r.building}</small></span></li> : null}{r.floor ? <li><I.Layers size={18} /><span>{r.floor}</span></li> : null}{r.seats ? <li><I.Armchair size={18} /><span>{plural(r.seats, 'plaats', 'plaatsen')}{r.examSeats ? <small>{r.examSeats} tijdens een examen</small> : null}</span></li> : null}{r.access ? <li><I.Accessibility size={18} /><span>{r.access}</span></li> : null}</ul>
-            <div class="chips">{(r.plans || []).map((p, i) => <Btn small icon={I.Map} href={p} newTab key={p}>{r.plans.length > 1 ? `Plattegrond ${i + 1}` : 'Plattegrond'}</Btn>)}{r.map ? <Btn small icon={I.MapPin} href={r.map} newTab>KU Leuven-kaart</Btn> : null}<Btn small icon={I.Search} href={H('/loket/zr_1015')}>Ander lokaal zoeken</Btn></div>
+            <div class="chips">{(r.plans || []).map((p, i) => <Btn small icon={I.Map} href={p} newTab key={p}>{r.plans.length > 1 ? `Plattegrond ${i + 1}` : 'Plattegrond'}</Btn>)}{r.map ? <Btn small icon={I.MapPin} href={r.map} newTab>KU Leuven-kaart</Btn> : null}<Btn small icon={I.Search} href={H('/loket/zr_1015')}>Ander lokaal zoeken</Btn>{r.b ? <Btn small icon={I.Wrench} href={H('/loket/zr_1005/' + id)}>Iets stuk? Meld het</Btn> : null}</div>
           </section>
           {(r.kit || []).length ? <section class="box"><h3>Wat is er?</h3>{r.kit.map((g) => <div class="kitg" key={g.t}><small>{g.t}</small><div class="chips">{g.l.map((k) => <Tag key={k}>{k}</Tag>)}</div></div>)}</section> : null}
         </aside>

@@ -3,6 +3,7 @@
 import { fromYmd } from '../ui/util.js';
 import * as apply from './pretend-apply.js';
 import * as stuvo from './pretend-stuvo.js';
+import * as rest from './pretend-rest.js';
 import * as rooms from './pretend-rooms.js';
 import * as small from './pretend-small.js';
 
@@ -22,7 +23,7 @@ const fresh = () => ({
   fin: { EmailadresRekopvolger: 'an.peeters@voorbeeld.be', Wanbetalerstatus: '0', HoofdingOverzicht: '', ReknrIns: 'BE68539007547034', ToonReknrOnk: true, Id: '00000001', ReknrOnk: '', RelatieRekopvolger: 'Mama', Bijdragecategorie: '' },
 });
 let D = fresh();
-export const reset = () => { D = fresh(); small.reset(); apply.reset(); stuvo.reset(); };
+export const reset = () => { D = fresh(); small.reset(); apply.reset(); stuvo.reset(); rest.reset(); };
 export const now = () => D;
 
 const PRIVACY = { PRIVACYTEKST: 'Je gegevens, foto en studieresultaten komen in het studentenbestand van de universiteit. Je kan ze inkijken en laten verbeteren. Hieronder kies je wat KU Leuven nog meer mag doen.', ALMA: 'Ben je akkoord dat KU Leuven jouw aankoopgegevens in het studentenrestaurant koppelt aan jouw studentengegevens voor het maken van anonieme beleidsrapporten?', SECUNDAIR: 'Ben je akkoord dat KU Leuven jouw studieresultaten doorgeeft aan jouw school secundair onderwijs?', 'STUDENTENKRING ONTHAAL': 'Ben je akkoord dat KU Leuven jouw contactgegevens doorgeeft aan de studentenkring van jouw opleiding met het oog op de organisatie van onthaalactiviteiten?', 'STUDENTENKRING FOTOBOEK': 'Ben je akkoord dat KU Leuven jouw foto samen met je contactgegevens doorgeeft aan de studentenkring van jouw opleiding met het oog op de aanmaak van een fotoboek?', ALUMNI: 'Privacy vraag - alumni' };
@@ -31,7 +32,7 @@ const year = (y, sum, left, cat) => ({ DerdeBetalerTypes: y === '2026', Academie
 const prog = (programId, programDescription, from, to, opts) => ({ programId, programDescription, institutionDescription: 'KU Leuven', combinationDescription: 'TC101 BA HW', dateFrom: sapDay(from), dateTo: sapDay(to), toOptionSet: { results: opts.map((optionText) => ({ optionCategory: 'M', optionText })) } });
 
 const GET = {
-  ZL_RE_LOK_BEZ_SRV: rooms.GET, ...small.GET, ...apply.GET, ...stuvo.GET,
+  ZL_RE_LOK_BEZ_SRV: rooms.GET, ...small.GET, ...apply.GET, ...stuvo.GET, ...rest.GET,
   ZC_MI_LOOPBAAN_SRV: {
     TekstSet: () => many([{ textId: 'INTRO', text: '<br><strong>Hier zie je een overzicht van je huidige en eventuele toekomstige inschrijving(en) aan de Associatie KU Leuven.</strong>' }]),
     AcademicYearSet: () => many([{ academicYear: '2026', description: 'Academiejaar 2026 - 2027', toProgramSet: { results: [prog('51016899', 'Bachelor in de handelswetenschappen (Brussel)', '2026-09-21', '2027-09-19', ['Afstudeerrichting: Marketing'])] } }]),
@@ -70,7 +71,7 @@ const MERGE = {
   ZC_MY_FIN_SRV: { StudentSet: (p, f) => own(D.fin, f) },
   ZC_MI_ADRES_SRV: { PersonalInfoSet: (p, f) => (!f.toepassing || !f.instelling || !f.permanentAddress ? bad(400, 'Onvolledige gegevens') : f.gsm === '000' ? bad(400, 'Het gsm-nummer is niet geldig') : own(D.person, f)) },
 };
-const POST = { ZL_RE_LOK_BEZ_SRV: rooms.POST, ...small.POST, ...apply.POST, ...stuvo.POST };
+const POST = { ZL_RE_LOK_BEZ_SRV: rooms.POST, ...small.POST, ...apply.POST, ...stuvo.POST, ...rest.POST };
 export const SERVICES = new Set(Object.keys(GET));
 /** path = what comes after /sap/opu/odata/sap/, decoded. Answers { status, body or html, token } or null when it does not know the question */
 export function odata(method, path, headers = {}, json = null) {

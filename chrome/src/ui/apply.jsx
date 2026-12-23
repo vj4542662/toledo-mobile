@@ -22,10 +22,10 @@ const OK = /\.(pdf|docx?|xlsx?|jpe?g|png|gif|txt)$/i, MB = 1048576;
 /** KU Loket puts the name of a file in a header and only takes western letters there; a Mac writes é as two signs */
 const named = (f) => { const n = f.name.normalize('NFC').replace(/[^\x20-\x7e\xa0-\xff]|\|/g, '_'); return n === f.name ? f : new File([f], n, { type: f.type }); };
 /** the files with an application (full: no more may be added). list = already there, fresh = [{ file, kind }] still to be sent, kinds = [[code, name]] */
-export function Files({ list = [], fresh, setFresh, kinds, onRemove, href, text = 'Bestand toevoegen', max = 10, types = OK, hint, locked, full }) {
+export function Files({ list = [], fresh, setFresh, kinds, onRemove, href, text = 'Bestand toevoegen', max = 10, types = OK, hint, locked, full, longest }) {
   const el = useRef(null), [busy, setBusy] = useState(''), kindT = (k) => (kinds.find((x) => x[0] === k) || [])[1] || '';
   const add = (l) => {
-    const ok = [], bad = [...l].map((f) => (!types.test(f.name) ? `${f.name}: dit soort bestand neemt KU Loket niet aan.` : f.size > max * MB ? `${f.name} is groter dan ${max} MB.` : [...list, ...fresh.map((x) => x.file)].some((x) => x.name === named(f).name) ? `${f.name} staat er al bij.` : (ok.push(named(f)), ''))).find(Boolean);
+    const ok = [], bad = [...l].map((f) => (!types.test(f.name) ? `${f.name}: dit soort bestand neemt KU Loket niet aan.` : f.size > max * MB ? `${f.name} is groter dan ${max} MB.` : longest && f.name.length > longest ? `De naam van ${f.name} is te lang. KU Loket neemt hoogstens ${longest} tekens.` : [...list, ...fresh.map((x) => x.file)].some((x) => x.name === named(f).name) ? `${f.name} staat er al bij.` : (ok.push(named(f)), ''))).find(Boolean);
     if (bad) toast(bad); if (ok.length) setFresh([...fresh, ...ok.map((file) => ({ file, kind: (kinds[0] || [''])[0] }))]);
   };
   const drop = async (f) => { setBusy(f.id); try { await onRemove(f); } catch (e) { toast(why(e)); } setBusy(''); };

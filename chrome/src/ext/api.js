@@ -15,6 +15,7 @@ import * as FA from '../data/facil.js';
 import * as EX from '../data/exempt.js';
 import * as ST from '../data/statute.js';
 import * as SV from '../data/stuvo.js';
+import * as DE from '../data/defect.js';
 import * as SP from '../data/sport.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
@@ -127,16 +128,16 @@ async function toPrinter(to, file, f) {
 }
 const printer = { ...through('print', { balance: PR.balance, held: PR.held, history: PR.history, payments: PR.payments, drop: PR.drop, give: PR.give, redeem: PR.redeem }), print: async (files, o, step) => { await within('print', true)(PR.balance); return PR.print(files, o, toPrinter, step); } };
 const attest = through('loket', { list: AT.list, send: AT.send });
-/** a file for KU Loket: the file itself, with its name in a header the way that service wants it */
+/** a file for KU Loket: the file itself, with its name in a header the way that service wants it (slug: that header, or headers of its own) */
 async function toLoket(svc, set, file, slug) {
-  const h = await within('loket', true)(() => key(svc)), id = await parcel(file), r = await say({ op: 'upload', id, url: `${LOKET}/sap/opu/odata/sap/${svc}/${set}?sap-client=200`, name: file.name || 'bestand', type: file.type, headers: { ...h, slug, Accept: 'application/json', 'Content-Type': file.type || 'application/octet-stream' } });
+  const h = await within('loket', true)(() => key(svc)), id = await parcel(file), r = await say({ op: 'upload', id, url: `${LOKET}/sap/opu/odata/sap/${svc}/${set}?sap-client=200`, name: file.name || 'bestand', type: file.type, headers: { ...h, ...(typeof slug === 'string' ? { slug } : slug), Accept: 'application/json', 'Content-Type': file.type || 'application/octet-stream' } });
   if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'loket', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : 'KU Loket heeft je bestand niet aanvaard.' });
   return r;
 }
 const mine = { ...through('loket', MI), saveFace: async (at, photo) => { await toLoket('ZC_MI_ADRES_SRV', 'StudentFotoSet', photo, `${at.id}|STU`); await live.newFace().catch(() => {}); } };
 
 /** where a file goes and what its address is are known at once; the rest asks KU Loket and signs in first */
-const own = Object.fromEntries(Object.entries({ rooms: RM, small: SM, tracker: TK, facil: FA, exempt: EX, statute: ST, stuvo: SV }).map(([k, m]) => [k, { ...through('loket', m), slot: m.slot, fileUrl: m.fileUrl }]));
+const own = Object.fromEntries(Object.entries({ rooms: RM, small: SM, tracker: TK, facil: FA, exempt: EX, statute: ST, stuvo: SV, defect: DE }).map(([k, m]) => [k, { ...through('loket', m), slot: m.slot, fileUrl: m.fileUrl }]));
 
 /* ---- back to the original */
 export function leave(p = S.path) {

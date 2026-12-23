@@ -26,7 +26,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 0216 timetable as a list | ZC_EP_SCHEDULE_SRV | yes, the list of our agenda; its pdf not yet |
 | 1014 calendar link | ZC_EP_ICAL_SRV | yes |
 | 1015 rooms | ZL_RE_LOK_BEZ_SRV | yes, looking for a room; not asking for one, which is another screen KU Loket does not give to students |
-| 1005 report a defect | ZL_PM_MELDING_SRV | |
+| 1005 report a defect | ZL_PM_MELDING_SRV | yes |
 | 0275 medical certificate | ZL_VGM_STUDENT_SRV | yes |
 | 0097 dangerous substances | ZL_BIG_ETIKET_SI_SRV | |
 | 0171 student survey | ZC_EO_STUDEVAL_SRV | |
@@ -135,7 +135,6 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   steps, RubriekSet the parts with status 1 nothing, 2 incomplete, 3 complete and `rubrieklink`: persInf is our own page of 1013, stud is another app
   (zc_hi_stud), the rest are zc_oi_appl_<link> (priv, chat, ..). Handing in = PUT of the Application with status 005 made 010, or 030 made 035, only when every part but 007 is
   complete. OverviewSet(..)?$expand is what you sign for. LongTextSet with rubriek OVERZICHT: statusText and statusTextOverzicht.
-  controleBijlagen controleCampus controleRekening controleTelnr versturenMail verwijderAanvraag.
 - 0216: Users AcademicCals Events, and a Pdf.
 - 1015: `RoomSelectionSet?$filter=` with generalSearch, provinceId, city, campusId, subCampusId, street, buildingId, minCapacity, maxCapacity, roomType,
   equipment ("Krijtbord(2)"), switch (true: one of them is enough), available ("dd/mm/yyyy" or "dd/mm/yyyy - dd/mm/yyyy"), from and to (HHMMSS), noWeeks.
@@ -143,7 +142,11 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   names and the letters of a building, not "MTC1 00.03" (rooms.js asks one word and looks for the rest itself). There is no list of taken hours:
   dayOf() asks "free from .. to .." 28 times for a building, with $select=roomId. ReservationSet (POST, RoomSet inside) books nothing, it gives the address
   of a page with what is planned. Asking for a room (RequestSet) belongs to the same app opened with param=AR, which students do not get.
-- 1005: prefBuildings notifs attachments contactPersons funcLocations spaces configs messages.
+- 1005 (`data/defect.js`, `views/defect.jsx`): notifs('0') is an empty report with your name, configs('0') the kinds of files. `funcLocations?$filter=
+  substringof('..',searchString)` takes one piece of text. `funcLocations('831-04')` answers 400 with a sentence for a building that is not looked after
+  this way (all of campus Brussels that we tried), while its `/spaces` do come; $expand=spaces is refused with it. A space has xao `02.0021` for the room 02.21.
+  Sending = POST notifs with type Z2, then each file raw to `attachments` with the headers filename, overwrite X, meldingsnr, serial-number, type.
+  The list notifs itself is not made (501): your reports are in 0424, a page with a sign-in of its own.
 - 1010: `StudentSet('0')` has Status: 0 no bus pass asked for, 1 handed on to De Lijn, 2 your number is missing, 3 not at your school. DossierSet is the list for
   2. RegistreerMobibnummer (a GET that changes) hands your number on. Numbers of De Lijn start with 629852; another card has to be registered in a shop first.
 - 0275: `types?$expand=documents`; "there is none" is a document without a url.
