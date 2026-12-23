@@ -9,7 +9,7 @@ import { dDate, fromYmd, hm, now, relDay } from './util.js';
 export const ZIP = `https://github.com/vj4542662/toledo-mobile/archive/refs/heads/chrome-${__CHANNEL__}.zip`;
 /** why it did not go in, in words */
 export const UP_WHY = {
-  net: 'GitHub antwoordt nu niet. Probeer het straks opnieuw.',
+  net: 'De nieuwe versie kwam niet goed binnen van GitHub. Probeer het over enkele minuten opnieuw.',
   write: 'Chrome liet de bestanden niet vervangen. Je oude versie blijft gewoon werken.',
   chrome: 'De nieuwe versie heeft een nieuwere Chrome nodig. Werk eerst Chrome zelf bij.',
   busy: 'Er wordt nog een les uitgeschreven. Bijwerken kan zodra die klaar is.',
@@ -38,7 +38,7 @@ export function Versions({ open }) {
   const flip = (v) => { if (!v) savePref('upAuto', false); else if (up.can) savePref('upAuto', true); else api.up.page(); };
   return (
     <section ref={el}><div class="sec"><h2>Nieuwe versies</h2></div><div class="opts">
-      <Opt t={is ? `Versie ${up.v} staat klaar` : `Je hebt versie ${api.version}`} s={is ? (up.err && up.err !== 'net' ? UP_WHY[up.err] : lines(up.news || [])) : up.ts ? `Dat is de nieuwste. Nagekeken ${relDay(up.ts)} om ${hm(up.ts)}.` : 'Nog niet nagekeken of er een nieuwere is.'}>
+      <Opt t={is ? `Versie ${up.v} staat klaar` : `Je hebt versie ${api.version}`} s={is ? (up.err && up.err !== 'net' ? <>{UP_WHY[up.err]}{up.cause ? <><br />{up.cause}</> : null}</> : lines(up.news || [])) : up.ts ? `Dat is de nieuwste. Nagekeken ${relDay(up.ts)} om ${hm(up.ts)}.` : 'Nog niet nagekeken of er een nieuwere is.'}>
         {is ? <Btn small kind="pri" icon={I.Download} busy={working(up)} onClick={updateNow}>Nu bijwerken</Btn> : <Btn small icon={I.RefreshCw} busy={busy} onClick={look}>Nu kijken</Btn>}
       </Opt>
       <Opt t="Vanzelf bijwerken" s={on ? 'Nieuwe versies van GitHub komen erin als je Toledo even niet gebruikt' : 'Je wijst hiervoor één keer de map van de extensie aan'}><Switch label="Vanzelf bijwerken" on={on} onChange={flip} /></Opt>

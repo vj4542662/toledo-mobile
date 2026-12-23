@@ -26,6 +26,13 @@ fi
 GIT_DIR=$(git rev-parse --absolute-git-dir) GIT_INDEX_FILE=$(mktemp -u)
 export GIT_DIR GIT_INDEX_FILE
 (cd dist && git --work-tree=. add -A -f .)
+# GitHub hands out update.json up to five minutes late. The files it named then have to be there still, so the last versions stay.
+if [ -n "$PARENT" ]; then
+  B=${PARENT#-p }
+  for D in $(git ls-tree -d --name-only "$B" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -4) $(git ls-tree -d --name-only "$B" lib/); do
+    [ -n "$(git ls-files "$D" | head -1)" ] || git read-tree --prefix="$D/" "$B:$D"
+  done
+fi
 C=$(git commit-tree "$(git write-tree)" $PARENT -m "Toledo Desktop $V${NOTE:+
 
 $NOTE}")

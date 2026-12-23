@@ -14,7 +14,7 @@ const get = async (k) => (await store.get(k))[k];
 /* p:up is what the screens show: {ts: when GitHub last answered, v: the newer version, news, can: the folder may be written, busy, err: net|write|chrome, at: when that was} */
 const state = async () => (await get('p:up')) || {};
 const put = async (x) => { const s = { ...(await state()), ...x }; await store.set({ 'p:up': s }); return s; };
-const fail = (why, cause) => Object.assign(new Error(why, { cause }), { why });
+const fail = (why, cause, at) => Object.assign(new Error(why, { cause }), { why, at });
 
 async function latest() {
   try { const r = await fetch(FROM + 'update.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); return read(await r.json(), ME.key); } catch (e) { throw fail('net', e); }
@@ -46,7 +46,7 @@ let job = null;
 function install(next) {
   if (job) return job;
   const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 2e4); // Chrome stops a service worker that asks nothing for 30 seconds, also in the middle of a big file
-  job = run(next).catch(async (e) => { console.warn('bijwerken', e.why, e.cause || e); await put({ busy: 0, err: e.why || 'write', at: Date.now() }); return { why: e.why || 'write' }; }).finally(() => { clearInterval(awake); job = null; });
+  job = run(next).catch(async (e) => { console.warn('bijwerken', e.why, e.cause || e); await put({ busy: 0, err: e.why || 'write', at: Date.now(), for: next.v, cause: [e.at, e.cause && e.cause.name, e.cause && e.cause.message].filter(Boolean).join(': ').slice(0, 200) }); return { why: e.why || 'write' }; }).finally(() => { clearInterval(awake); job = null; });
   return job;
 }
 async function run(next) {
@@ -55,16 +55,17 @@ async function run(next) {
   await put({ busy: Date.now(), err: '' });
   const n = await latest();
   if (!newer(n.version, ME.version)) { await put({ v: '', busy: 0 }); return {}; }
+  next.v = n.version; await put({ v: n.version, news: n.news.filter((x) => newer(x[0], ME.version)) });
   if (chromeOf(navigator.userAgent) < Number(n.manifest.minimum_chrome_version)) throw fail('chrome');
   for (const f of n.files) {
     if (await has(f)) continue; // big parts that did not change are already there
     let b = null; try { const r = await fetch(FROM + f[0], { cache: 'no-store' }); if (r.ok) b = await r.arrayBuffer(); } catch (e) { throw fail('net', e); }
     if (!b || b.byteLength !== f[1] || (await sha(b)) !== f[2]) throw fail('net', new Error('anders dan verwacht: ' + f[0]));
-    try { await write(dir, f[0], b); } catch (e) { throw fail('write', e); }
-    if (!(await has(f))) throw fail('write', new Error('niet teruggevonden: ' + f[0]));
+    try { await write(dir, f[0], b); } catch (e) { throw fail('write', e, f[0]); }
+    if (!(await has(f))) throw fail('write', new Error('niet teruggevonden'), f[0]);
   }
   await store.set({ 'up:next': { ...next, was: ME.version, libs: __LIBS__, ts: Date.now() } });
-  try { await write(dir, 'manifest.json', JSON.stringify(n.manifest, null, 2)); if ((await onDisk()).version !== n.version) throw new Error('manifest'); } catch (e) { await store.remove('up:next'); throw fail('write', e); }
+  try { await write(dir, 'manifest.json', JSON.stringify(n.manifest, null, 2)); if ((await onDisk()).version !== n.version) throw new Error('manifest'); } catch (e) { await store.remove('up:next'); throw fail('write', e, 'manifest.json'); }
   setTimeout(() => chrome.runtime.reload(), 250); // the answer goes out first
   return { ok: true };
 }
@@ -73,7 +74,7 @@ async function run(next) {
 async function tick(now) {
   if (await replaced()) return;
   const s = await look(now);
-  if (!s.v || !s.can || !(await get('p:upAuto')) || (/write|chrome/.test(s.err) && Date.now() - s.at < 6 * HOUR)) return;
+  if (!s.v || !s.can || !(await get('p:upAuto')) || (/write|chrome/.test(s.err) && s.for === s.v && Date.now() - s.at < 6 * HOUR)) return;
   const tabs = await quiet(); if (tabs) await install({ tabs }); else chrome.alarms.create('again', { delayInMinutes: 5 }); // you are busy: ask again soon
 }
 
@@ -130,7 +131,7 @@ const OPS = {
     const rest = async () => (await chrome.runtime.getContexts({ contextTypes: ['TAB', 'POPUP', 'OFFSCREEN_DOCUMENT'] })).filter((x) => x.tabId !== id);
     await chrome.tabs.remove((await rest()).filter((x) => x.contextType === 'TAB').map((x) => x.tabId)).catch(() => {});
     await chrome.tabs.update(id, { url: 'chrome://newtab/' }); await Promise.race([gone, wait(3000)]);
-    let lasts = next === 'nog' || !(await rest()).length; for (let i = 0; lasts && i < 6; i++) { await wait(250); lasts = await may(await folder()); }
+    let lasts = next === 'nog' || !(await rest()).length; for (let i = 0; lasts && i < 14; i++) { await wait(500); lasts = await may(await folder()); }
     await put({ can: lasts }); if (lasts) await store.set({ 'p:upAuto': true });
     await chrome.tabs.update(id, { url: `${PAGE}#${lasts ? 'klaar' : next}` });
     return {};
