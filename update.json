@@ -1,6 +1,14 @@
 {
- "version": "0.3.1",
+ "version": "0.4.0",
  "news": [
+  [
+   "0.4.0",
+   "2026-12-23",
+   [
+    "Weblectures spelen af in een eigen speler, met snelheid tot 3×, sneltoetsen, een klein venster en ondertitels als de les uitgeschreven is. Hij onthoudt waar je was.",
+    "Elke weblecture heeft nu een echte miniatuur, en je ziet meteen hoelang ze duurt."
+   ]
+  ],
   [
    "0.3.1",
    "2026-12-23",
@@ -33,127 +41,127 @@
  ],
  "files": [
   [
-   "0.3.1/LICENTIES.txt",
+   "0.4.0/LICENTIES.txt",
    38047,
    "4db628979dae454941326625773d39bbb72c64bf43e38a08bfc7426bd200a06c"
   ],
   [
-   "0.3.1/boot.js",
-   432746,
-   "1322d4b054294943c79f30f74500c8615fbf90f6405ae2435d7e569f6df89bb3"
+   "0.4.0/boot.js",
+   551128,
+   "a213c2c71cb555740ae4bcb5cfc965150ab73c147721056ae0bec4fd189a7743"
   ],
   [
-   "0.3.1/desk.html",
+   "0.4.0/desk.html",
    158,
    "79ef270d236b41165a1f9bca94d2e2533ba616c8f14008b839c425d53ef963e8"
   ],
   [
-   "0.3.1/desk.js",
+   "0.4.0/desk.js",
    974,
    "e138c269cbcd0cb5153feffba608a18dcc5375354d6e46e1896dc3e4f1cb5150"
   ],
   [
-   "0.3.1/icons/off-128.png",
-   3478,
-   "8bb00f4258214245e996eeed3d92c0b405891a463263726de52cda6bd0ebfe99"
+   "0.4.0/icons/off-128.png",
+   6689,
+   "4e3644914727aff1facede6fedf6d95a41941a73a952b4053813af6ad10caca1"
   ],
   [
-   "0.3.1/icons/off-16.png",
-   424,
-   "7bed02bb6b59b85202da21c701b20a2df2947c35c0c8efb5af168c746fd732fe"
+   "0.4.0/icons/off-16.png",
+   706,
+   "9c6f5ecc6c1f209f281abec394a3c5f80674301fc6cfea6308ab752a75718dea"
   ],
   [
-   "0.3.1/icons/off-32.png",
-   784,
-   "fb69ce3e146c1dda15b66dfc7f4da0298ece73f205b327f13afa96fe57c15bb1"
+   "0.4.0/icons/off-32.png",
+   1619,
+   "2d3a52733aef068b523f072d76b973644d8b81c53ef6770634ec0e47b71eac71"
   ],
   [
-   "0.3.1/icons/off-48.png",
-   1319,
-   "f5fe895d0cae928d10c2b5fa7e3384c2df145b6cee90b16a878a7c7970083bc9"
+   "0.4.0/icons/off-48.png",
+   2424,
+   "8d447a8442db84b5d1808bfd376dea4b79bd147d7cc6a52861b0180d3ae56275"
   ],
   [
-   "0.3.1/icons/on-128.png",
-   3542,
-   "6a7f362a5ba9dc052fe13df5efb43fa5bc173df2fc00008c47f4484d9f415c34"
+   "0.4.0/icons/on-128.png",
+   6756,
+   "305b45271db7366dbfa7a1f741928d9f4ce8323ababc81578c7a698d7cfb14dd"
   ],
   [
-   "0.3.1/icons/on-16.png",
-   431,
-   "0e6ad0262dfdaf6c989005d8876a5a0f271f4625918bfe4116890a9c03d5cea1"
+   "0.4.0/icons/on-16.png",
+   700,
+   "5f2fbffc638dcb14b5029ae5a7d53ea05f5dda26be9fbadd817a6fa23ad83263"
   ],
   [
-   "0.3.1/icons/on-32.png",
-   798,
-   "c7a9bd14e8e9cb37da2e01d36a9b28d1ecb947d8c1b0f0514e362aa5411721a5"
+   "0.4.0/icons/on-32.png",
+   1588,
+   "0f71a59d8615c09d15f50e4fb58546a15ce96c6ef925fe56d2fdcc676061b4d2"
   ],
   [
-   "0.3.1/icons/on-48.png",
-   1338,
-   "074420ac6716848ab8c13aa700e0e54c68f00862f4b87891a96d8b5c0d5cc5be"
+   "0.4.0/icons/on-48.png",
+   2450,
+   "e3707e48d941268db188166f92f862fd2586fb653ddfe43da42a7c6da1a31c10"
   ],
   [
-   "0.3.1/loket.js",
-   311,
-   "c7339d92325f56cce8deb87bb1d3743fcfc3ff8e377754ca97845383c70a4f69"
+   "0.4.0/loket.js",
+   630,
+   "cb871e25eeb1b7217a147c9999132ed296b8bb4193cf74e270fb71c8a09e2fa9"
   ],
   [
-   "0.3.1/main.js",
-   9301,
-   "545cf37cea524b16696314c13cc78999edf68b6b0d7581d348d85f3882edb432"
+   "0.4.0/main.js",
+   12436,
+   "bf608eb152ec7e692c7711bc8c17671f0e238fbf860e868acb62a64d142a6615"
   ],
   [
-   "0.3.1/manrope.woff2",
+   "0.4.0/manrope.woff2",
    24436,
    "8bd97e6bbbc1f602a8f791530eed1064c9a357d5731bbc76e3fc587fb068728f"
   ],
   [
-   "0.3.1/popup.css",
+   "0.4.0/popup.css",
    2781,
    "c68bcf35ebd6d2a262d83ed9eeb3c2fe350128277a2b067ffb7fcbb0f52c750f"
   ],
   [
-   "0.3.1/popup.html",
+   "0.4.0/popup.html",
    776,
    "0bc9e1cbeca77ea962773731e6302a99b154ee97533ec4ae0f5e0e284ee1d5d1"
   ],
   [
-   "0.3.1/popup.js",
+   "0.4.0/popup.js",
    2711,
    "fb07cc1421f5ca6f0aa7da260853667351133f06091033f4671ec12a07bfaa8e"
   ],
   [
-   "0.3.1/sw.js",
+   "0.4.0/sw.js",
    317,
    "de88a92be34e50074a698e6de1d4820f1695a1cb780ab4b3715ad6ffd53a59ad"
   ],
   [
-   "0.3.1/up-page.js",
-   128936,
-   "fc056c3a24e0d5d3120afd8fcc6f6afe04b3e31b1316f756bcd83e2e2542eb23"
+   "0.4.0/up-page.js",
+   134910,
+   "4f5f0dae0fbcab280d969f06c62d1bf09e69db82f8f7342d1a7707e563ff417d"
   ],
   [
-   "0.3.1/up.css",
+   "0.4.0/up.css",
    2026,
    "8a318ccd72774305aaaa2a7fa434dd405da1182280dc2b615a35c539de6a05cf"
   ],
   [
-   "0.3.1/up.html",
+   "0.4.0/up.html",
    318,
    "021eaf13aa0d078ae1ee08d54d9cef1b0d12dfcddc3683aa677a21679f0ce7d2"
   ],
   [
-   "0.3.1/up.js",
+   "0.4.0/up.js",
    7754,
    "318a683c8235d69999a4308c9483b91f4d135f33798971d7285387d6e6f3ac6a"
   ],
   [
-   "0.3.1/video.js",
-   2229,
-   "d45d036be5129df443cdf831e7284e7360fcd0fefa651eab28b502e4d34fbb50"
+   "0.4.0/video.js",
+   1599,
+   "f55efdc3218c221494f83059e9a9ce7742ad44af74a184e03a7ffaac678fe8f1"
   ],
   [
-   "0.3.1/work.js",
+   "0.4.0/work.js",
    503157,
    "cf90336ca9d31895b13ea3ef857eb2999ccf73af06c51d0c29908b4f9a480f4b"
   ],
@@ -187,28 +195,28 @@
   "manifest_version": 3,
   "name": "Toledo Desktop (niet officieel)",
   "short_name": "Toledo Desktop",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "minimum_chrome_version": "124",
   "description": "Toledo in een rustige vorm die voor de computer gemaakt is, met weblectures die je kan downloaden en uitschrijven.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApbaPoT0rK1YjDB9iafiSmeIPvK9eFUAOklmdlpbGR6Jx116y8dU49YTdCXmYESf33YzbtELAbMLGRJvAAPS/yt7qiZU119zaIhPv0IiFFt8PDY+Mv3kXaWO6uMpW8sMcN4NzyKTwov5XKF0iApABQ9Tv4bkNQz2D0Kx+HcLzg6oGKIy8FPO53dVLHp6UKAukGRg3ks0TpH98ZuZ+EvVnm8thlqf02XEmt8AXuxK9MXeis2UcVwebojQKpRuZ53LWSXNdLgVMwTOY14TPmmR9B5isHjuXmZoe7I7rjUVBlibW78ykS8BZgYqMYP+AgzKMLI5Eru9OvsmyPj2/tms0WQIDAQAB",
   "icons": {
-   "16": "0.3.1/icons/on-16.png",
-   "32": "0.3.1/icons/on-32.png",
-   "48": "0.3.1/icons/on-48.png",
-   "128": "0.3.1/icons/on-128.png"
+   "16": "0.4.0/icons/on-16.png",
+   "32": "0.4.0/icons/on-32.png",
+   "48": "0.4.0/icons/on-48.png",
+   "128": "0.4.0/icons/on-128.png"
   },
   "action": {
-   "default_popup": "0.3.1/popup.html",
+   "default_popup": "0.4.0/popup.html",
    "default_title": "Toledo Desktop",
    "default_icon": {
-    "16": "0.3.1/icons/on-16.png",
-    "32": "0.3.1/icons/on-32.png",
-    "48": "0.3.1/icons/on-48.png",
-    "128": "0.3.1/icons/on-128.png"
+    "16": "0.4.0/icons/on-16.png",
+    "32": "0.4.0/icons/on-32.png",
+    "48": "0.4.0/icons/on-48.png",
+    "128": "0.4.0/icons/on-128.png"
    }
   },
   "background": {
-   "service_worker": "0.3.1/sw.js"
+   "service_worker": "0.4.0/sw.js"
   },
   "permissions": [
    "storage",
@@ -217,19 +225,25 @@
    "downloads",
    "offscreen",
    "alarms",
+   "cookies",
    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
    "https://toledo.kuleuven.be/*",
    "https://ultra.edu.kuleuven.cloud/*",
    "https://webwsp.aps.kuleuven.be/*",
+   "https://onderwijsaanbod.kuleuven.be/*",
    "https://icts-p-toledo-journey.cloud.icts.kuleuven.be/*",
    "https://icts-p-toledo-bizz-ui.cloud.icts.kuleuven.be/*",
    "https://icts-p-toledo-valvas.cloud.icts.kuleuven.be/*",
    "https://icts-p-toledo-bbsearch.cloud.icts.kuleuven.be/*",
    "https://kaltura-kaf.edu.kuleuven.cloud/*",
    "https://cfvod.kaltura.com/*",
-   "https://*.content.blackboardcdn.com/*"
+   "https://*.content.blackboardcdn.com/*",
+   "https://kurt3.ghum.kuleuven.be/*",
+   "https://print.kuleuven.be/*",
+   "https://www.alma.be/*",
+   "https://backbone-web-api.production.leuven.delcom.nl/*"
   ],
   "content_security_policy": {
    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
