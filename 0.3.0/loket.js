@@ -1,0 +1,1 @@
+(()=>{var t=[...location.ancestorOrigins||[]];if(window.top!==window&&t[t.length-1]==="https://toledo.kuleuven.be"){let e=new CSSStyleSheet;e.replaceSync("#systemInfo-shellArea,#header-shellArea,#subHeader-shellArea{display:none!important}"),document.adoptedStyleSheets=[...document.adoptedStyleSheets,e]}})();
