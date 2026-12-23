@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Btn, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Html, Oops, Split, failed, useNarrow } from '../parts.jsx';
-import { plain } from '../clean.js';
+import { plain, toHtml } from '../clean.js';
 import { api, go, H, mutate, toast, useData } from '../store.js';
 import { useMe } from '../shell.jsx';
 import { ago, cap, cx, dLong, hm, now, plural, say } from '../util.js';
@@ -48,7 +48,7 @@ export function Discussions({ c, pk, id }) {
   // the content of a course names a discussion by the number of its forum
   useEffect(() => { if (id && cur && cur.id !== id && cur.fid === id) go(`/vak/${pk}/discussies/${cur.id}`, true); }, [id, cur && cur.id]);
   useEffect(() => { if (!cur || !cur.unread || (nar && !id)) return undefined; const t = setTimeout(() => { const was = cur; put(cur.id, (d) => ({ ...d, unread: 0 })); mutate('n:' + pk, (n) => (n ? { ...n, disc: Math.max(0, n.disc - was.unread) } : n)); if (api.readDiscussion) api.readDiscussion(pk, was.id, was).catch(() => {}); }, 1500); return () => clearTimeout(t); }, [cur && cur.id, id, nar]);
-  const mine = (t, r) => ({ id: r.id || 'x' + now(), name: me ? me.name : '', me: true, date: now(), html: api.toHtml ? api.toHtml(t) : `<p>${t.replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x])}</p>`, read: true, replies: [] });
+  const mine = (t, r) => ({ id: r.id || 'x' + now(), name: me ? me.name : '', me: true, date: now(), html: toHtml(t), read: true, replies: [] });
   const post = async (t) => { const r = await api.post(pk, cur.id, t); put(cur.id, (d) => ({ ...d, n: d.n + 1, last: now(), first: false, msgs: [mine(t, r || {}), ...(msgs || [])] })); toast('Geplaatst'); if (cur.first) reload(); };
   const reply = async (m, t) => { const r = await api.reply(pk, cur.id, m, t); put(cur.id, (d) => ({ ...d, n: d.n + 1, last: now(), msgs: add(msgs || [], m.id, mine(t, r || {})) })); toast('Je antwoord staat erbij'); };
   if (loading) return <div class="tabp"><Skel n={5} h={74} /></div>;

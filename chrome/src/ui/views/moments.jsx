@@ -37,7 +37,8 @@ export function Moments({ steps, cur: step, id }) {
   const [, redraw] = useState(0), [cur, setCur] = useState(id || ''), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false);
   useEffect(() => { if (id) setCur(id); }, [id]);
   const of = (x) => (opt.data || {})[x.id] || [], was = (x) => { const o = of(x); return ((x.start && o.find((m) => m.key.o === x.key.o && m.key.p === x.key.p)) || o.find((m) => m.on) || {}).id || ''; };
-  const val = (x) => draft[x.id] || was(x), chosen = (x) => of(x).find((m) => m.id === val(x)), left = picks.filter((x) => !val(x)), changed = picks.filter((x) => val(x) !== was(x));
+  const val = (x) => (of(x).some((m) => m.id === draft[x.id]) ? draft[x.id] : was(x)), // a moment you chose may be gone since
+    chosen = (x) => of(x).find((m) => m.id === val(x)), left = picks.filter((x) => !val(x)), changed = picks.filter((x) => val(x) !== was(x));
   const x1 = picks.find((x) => x.id === cur) || left[0] || picks[0];
   // your period as it will be: a moment you chose here counts for the other exams too
   const all = useMemo(() => (exams || []).filter((x) => !x.gone).map((x) => { const m = picks.includes(x) ? chosen(x) : null; return m ? { ...x, ...m, id: x.id } : x; }).filter((x) => x.start), [exams, opt.data, draft, cur]);

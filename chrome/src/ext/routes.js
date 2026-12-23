@@ -1,6 +1,7 @@
 /* Our short paths (/vak/_1_1/cijfers) and the real addresses of Toledo and Blackboard. Pure, so it can be tested.
    Every screen of ours sits on the address where the original shows the same thing: turning the extension off keeps you where you are. */
 import { JOURNEY, PORTAL, ULTRA } from '../net.js';
+import { safe } from '../ui/util.js';
 
 const PK = /^_\d+_\d+$/;
 const TAB = { inhoud: 'outline', kalender: 'calendar', aankondigingen: 'announcements', discussies: 'engagement', cijfers: 'grades', berichten: 'messages', groepen: 'groups' };
@@ -33,6 +34,7 @@ export function toPath(url) {
   const h = safe(u.hash.slice(1));
   if (u.origin === PORTAL) {
     if (!/^\/portal\/?$/.test(u.pathname)) return null;
+    if (/^#\/zoek\//.test(u.hash)) return u.hash.slice(1); // what you look for may hold a / ? or %, so the page decodes it itself
     const p = h.replace(/^\/?/, '/').replace(/[?].*$/, ''), a = p.split('/')[1];
     return PORTAL_ROUTES.has(a) ? p : '/';
   }
@@ -57,7 +59,6 @@ export function toPath(url) {
   if (p === '/ultra/calendar') return '/agenda';
   return null;
 }
-const safe = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 /** the site a path of ours lives on */
 export const homeOf = (path) => (/^\/(vak|berichten|cijfers|groepen)(\/|$)/.test(path) ? ULTRA : PORTAL);
 

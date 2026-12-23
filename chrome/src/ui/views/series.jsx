@@ -32,7 +32,7 @@ export function Series({ steps, cur: step }) {
   const ids = sets.flatMap((s) => s.opts.map((o) => o.id)), hrs = useData(ids.length ? 'reeksuren' : null, () => api.seriesTimes(ids), 5 * 6e4);
   const [, redraw] = useState(0), [cur, setCur] = useState(''), [at, setAt] = useState(0), [busy, setBusy] = useState(false);
   const by = useMemo(() => { const m = {}; (hrs.data || []).forEach((x) => { (m[x.opt] = m[x.opt] || []).push(x); }); Object.values(m).forEach((l) => l.sort((a, b) => a.start - b.start)); return m; }, [hrs.data]);
-  const was = (s) => s.opts.filter((o) => o.on).map((o) => o.id), val = (s) => draft[s.id] || was(s);
+  const was = (s) => s.opts.filter((o) => o.on).map((o) => o.id), val = (s) => { const d = draft[s.id]; return d && d.every((k) => s.opts.some((o) => o.id === k)) ? d : was(s); }; // a series you chose may be gone since
   const picks = sets.filter((s) => s.edit && (s.opts.length > 1 || !was(s).length)), left = picks.filter((s) => !val(s).length), changed = picks.filter((s) => !same(val(s), was(s)));
   const now1 = picks.find((s) => s.id === cur) || left[0], fixed = data ? data.courses.filter((c) => !picks.some((s) => s.c.id === c.id)).length : 0;
   const lesson = (s, o, cls) => (by[o.id] || []).map((m) => ({ ...m, id: `${o.id}-${m.id}`, kind: 'les', title: s.c.t, place: s === now1 ? o.t : `${s.p.t}${s.opts.length > 1 ? ', ' + o.t.toLowerCase() : ''}`, room: null, color: color(s.c), set: s, o, cls }));

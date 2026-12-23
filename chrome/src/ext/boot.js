@@ -43,11 +43,13 @@ function takeOver() {
 }
 
 /** who is signed in. In a new tab we wait for the answer, so nobody ever sees a page of the student before them. */
+let shown = false;
 async function who() {
   const k = HERE === 'portal' ? 'pt' : 'bb', p = HERE === 'portal' ? await user() : await me(), id = p && p.id; if (!id) return;
   const w = pref.get('who') || {};
-  if (w[k] && w[k] !== id) await forget();
-  pref.set('who', { ...(w[k] && w[k] !== id ? {} : w), [k]: id }); ss.set('tmx-who', id);
+  const other = !!w[k] && w[k] !== id, late = other && shown && ss.get('tmx-who') !== id; if (other) await forget();
+  pref.set('who', { ...(other ? {} : w), [k]: id }); ss.set('tmx-who', id);
+  if (late) { flushDisk(); location.reload(); } // the page was already there, with what the student before had
 }
 
 async function start(p0) {
@@ -75,9 +77,15 @@ async function start(p0) {
   const seen = ss.get('tmx-who'), first = who();
   if (!seen) await Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, 6e3))]);
   else first.catch(() => {});
-  app.replaceChildren(); mount(app); keepFresh(); alive();
+  app.replaceChildren(); shown = true; mount(app); keepFresh(); alive();
   const old = pref.get('seen'), told = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', told); toast(`Bijgewerkt naar versie ${api.version}`, { t: 'Wat is er nieuw?', run: () => go('/instellingen/nieuw') }); } };
   if (old !== api.version) { pref.set('seen', api.version); if (old && newer(api.version, old)) { document.addEventListener('visibilitychange', told); setTimeout(told, 900); } }
+}
+/** our page does not start at all: rather Toledo's own page than an empty one */
+function stuck() {
+  const b = (t, f) => { const x = el('button', { type: 'button', style: 'font:inherit;margin:16px 8px 0 0;padding:9px 16px;border:1px solid #8aa;border-radius:10px;background:#fff;color:#123;cursor:pointer' }, t); x.addEventListener('click', f); return x; };
+  document.body.replaceChildren(el('div', { style: 'max-width:440px;margin:18vh auto;padding:28px;border-radius:16px;background:#fff;color:#123;font:16px/1.5 system-ui' }, el('b', {}, 'Dit scherm start niet'), el('div', {}, 'Probeer het nog eens, of gebruik even de gewone Toledo.'),
+    b('Opnieuw proberen', () => location.reload()), b('Gewone Toledo', () => { ss.set('tmx-orig', '1'); location.reload(); })));
 }
 /** Can this page be loaded again without anyone noticing? Only when you have been somewhere else for a while, nothing is typed and nothing plays. */
 let away = 0;
@@ -96,5 +104,5 @@ if (window.top === window) {
   // ?tmx=0 shows the original in this tab, until you ask for our screen again
   if (u.searchParams.get('tmx') === '0') { ss.set('tmx-orig', '1'); u.searchParams.delete('tmx'); history.replaceState(history.state, '', u.href); }
   const p = toPath(location.href);
-  if (ss.get('tmx-orig')) { mode = 'orig'; guest('orig', () => { ss.set('tmx-orig', null); location.reload(); }); alive(); } else if (p === null) { mode = 'tool'; guest('tool'); alive(); } else start(p).catch((e) => { console.error('Toledo Desktop', e); });
+  if (ss.get('tmx-orig')) { mode = 'orig'; guest('orig', () => { ss.set('tmx-orig', null); location.reload(); }); alive(); } else if (p === null) { mode = 'tool'; guest('tool'); alive(); } else start(p).catch((e) => { console.error('Toledo Desktop', e); stuck(); });
 }

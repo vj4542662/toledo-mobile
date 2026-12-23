@@ -46,7 +46,6 @@ const nums = () => kept('nums') || {};
 function learnPk(pairs) { const m = nums(), n = {}; let d = 0; for (const [lu, pk] of pairs) if (lu && /^_\d+_\d+$/.test(pk) && m[lu] !== pk) { n[lu] = pk; d++; } if (d) disk.set('nums', { v: { ...m, ...n }, ts: Date.now() }); }
 export const luOf = (pk) => { const m = nums(); for (const lu in m) if (m[lu] === pk) return /^ULTRA-/.test(lu) ? lu : ''; return ''; };
 export const anyLu = () => { const c = (kept('courses') || []).find((x) => x.open && /^ULTRA-/.test(x.lu)); return c ? c.lu : ''; };
-export const pkOf = (lu) => nums()[lu] || '';
 
 const credits = () => { const o = {}; ((kept('study') || [])).forEach((s) => s.years.forEach((y) => y.c.forEach((c) => { o[c.code] = c.sp; }))); const i = kept('isp'); if (i) i.groups.forEach((g) => g.c.forEach((c) => { o[c.code] = c.sp; })); return o; };
 /** the academic year we are in: from the middle of September on it is the new one */
@@ -228,6 +227,5 @@ export const joinUrl = (pk) => o(`courses/${pk}/groups/enrollments`);
 export const startUrl = (pk) => o(`courses/${pk}/engagement?tmx=0`);
 export const toolUrl = (pk, k) => ({ aanwezigheid: o(`courses/${pk}/outline/attendanceGrade?courseId=${pk}`), tools: o(`courses/${pk}/outline/booksAndTools?courseId=${pk}`) })[k] || o(`courses/${pk}/outline?tmx=0`);
 export const originalOf = (pk) => o(`courses/${pk}/outline?tmx=0`);
-export const enrollUrl = JOURNEY + '/learningUnits/enroll';
 export const notifUrl = o('stream/notification/settings'), profileUrl = o('profile');
 export const logoutUrl = () => linkOf('LOGOUT') || PORTAL + '/portal/Shibboleth.sso/Logout';

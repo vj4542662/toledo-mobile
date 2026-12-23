@@ -1,5 +1,6 @@
 /* Dangerous substances: what KU Leuven knows about a product (KU Loket 0097), and what goes on a label for it.
    KU Loket keeps the labels itself and makes a pdf of them. Ours stay on this computer and are printed from here, so nothing has to be saved there. */
+import { LOKET } from '../net.js';
 import { matches, words } from '../ui/util.js';
 import { get, list, rows, str } from './loket.js';
 
@@ -47,7 +48,7 @@ export async function sentences(kind) {
 /** the labels you made at KU Loket itself */
 export async function kept() { const x = rows(await get(S, 'labels'))[0], id = str(x && x.id); if (!id) return { n: 0 }; return { id, n: list((((await get(S, `labels('${q(id)}')?$expand=labelUnits`)) || {}).d || {}).labelUnits).length }; }
 /** a pdf that KU Loket makes: of a product, or of your labels there */
-export const fileUrl = (what, id) => `https://webwsp.aps.kuleuven.be/sap/opu/odata/sap/${S}/${what === 'labels' ? `labels('${q(id)}')/labelPdfs` : `products('${q(id)}')/productPdfs`}/$value`;
+export const fileUrl = (what, id) => `${LOKET}/sap/opu/odata/sap/${S}/${what === 'labels' ? `labels('${q(id)}')/labelPdfs` : `products('${q(id)}')/productPdfs`}/$value`;
 
 /* ---- a label */
 export const MOST = { h: 12, p: 6, ghs: 5 };

@@ -43,7 +43,7 @@ import { Tracker } from './views/tracker.jsx';
 import { Updates } from './views/updates.jsx';
 
 const Miss = () => <Empty icon={I.HelpCircle} title="Deze pagina bestaat niet" action={<Btn href={H('/')}>Naar vandaag</Btn>} />;
-/** screens of KU Loket that we have ourselves; the others still open in a frame */
+/** screens of KU Loket that we have ourselves */
 const OWN = { zr_1001: Stuvo, zr_1005: Defect, zr_0097: Substances, zr_0171: Survey, zr_0292: ThesisPage, zr_0184: Tracker, zr_0187: Statute, zr_0332: Exempt, zr_0358: Facil, zr_0275: Medical, zr_1010: Mobib, zr_0216: () => <Agenda view="lijst" />, zr_1006: Money, zr_1009: Reenrol, zr_1012: Privacy, zr_1013: Details, zr_1014: CalLink, zr_1015: Rooms, zr_1027: Enrolments };
 const ROUTES = {
   '': () => <Home />, agenda: ([v, d]) => <Agenda view={v} day={d} />, updates: ([id]) => <Updates id={id} />, berichten: ([id]) => <AllMessages id={id} />, cijfers: () => <AllGrades />, vakken: () => <Courses />, inschrijven: () => <Enroll />,
@@ -55,7 +55,7 @@ export const TITLES = { '': 'Vandaag', agenda: 'Agenda', updates: 'Updates', ber
 function Route() {
   const { path } = useS();
   const [err, reset] = useErrorBoundary();
-  const [a, ...rest] = path.split('?')[0].split('/').filter(Boolean).map((x) => x);
+  const [a, ...rest] = path.split('?')[0].split('/').filter(Boolean);
   useEffect(() => { if (err) reset(); if (TITLES[a || '']) document.title = TITLES[a || ''] + ' - Toledo'; }, [path]);
   if (err) return <Empty icon={I.Bug} title="Dit scherm liep vast" action={<Btn icon={I.RefreshCw} onClick={reset}>Opnieuw proberen</Btn>}>Je kan de rest gewoon blijven gebruiken. {String((err && err.message) || err).slice(0, 140)}</Empty>;
   return (ROUTES[a || ''] || Miss)(rest);

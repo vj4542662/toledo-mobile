@@ -1,5 +1,5 @@
 /* Handing in a bachelor's or master's thesis (KU Loket 0292): title, summary, who guides you, and the files. */
-import { NetError } from '../net.js';
+import { LOKET, NetError } from '../net.js';
 import { get, list, put, rows, str, yes } from './loket.js';
 
 const S = 'ZC_CI_UPLOAD_SRV', FIND = 'ZA_ALG_PERS_SRCH_SRV', q = (t) => `'${encodeURIComponent(String(t).replace(/'/g, "''"))}'`, KUL = '50000050', MB = 1048576;
@@ -43,7 +43,7 @@ const setOf = (k) => WHO.find((w) => w[0] === k)[2];
 export const add = (id, k, person) => put(S, 'POST', setOf(k), { thesisid: id, id: person });
 export const remove = (id, k, person) => put(S, 'DELETE', `${setOf(k)}(id=${q(person)},thesisid=${q(id)})`);
 
-const fileKey = (id, f) => `(id=${q(f.id)},thesisId=${q(id)})`, SITE = `https://webwsp.aps.kuleuven.be/sap/opu/odata/sap/${S}/`;
+const fileKey = (id, f) => `(id=${q(f.id)},thesisId=${q(id)})`, SITE = `${LOKET}/sap/opu/odata/sap/${S}/`;
 export const slot = (id) => [S, `thesises(${q(id)})/files`];
 export const dropFile = (id, f) => put(S, 'DELETE', 'attachments' + fileKey(id, f));
 /** KU Loket only takes letters, digits, - _ and . in the name of a file */

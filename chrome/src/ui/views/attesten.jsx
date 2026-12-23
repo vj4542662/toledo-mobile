@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { Btn, Empty, I, Modal, Note, Seg, Skel } from '../kit.jsx';
 import { failed, Html, Oops, Page } from '../parts.jsx';
-import { api, H, prefs, savePref, useData, useS } from '../store.js';
+import { api, prefs, savePref, useData, useS } from '../store.js';
 import { cx, now, relDay } from '../util.js';
 import { loketUrl } from './loket.jsx';
 

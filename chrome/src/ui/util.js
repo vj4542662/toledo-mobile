@@ -7,7 +7,6 @@ export const setClock = (f) => { clock = f; };
 const D = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 const M = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 const MS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-export const MONTHS = M;
 export const pad = (n) => String(n).padStart(2, '0');
 export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 /** the same, for a title in the middle of a sentence: "Dien je ISP in" keeps its capitals */
@@ -105,3 +104,5 @@ export function around(text, q, n = 190) {
   const a = i < n / 2 ? 0 : text.lastIndexOf(' ', i - n / 3) + 1, b = text.indexOf(' ', a + n);
   return (a ? '… ' : '') + (b < 0 ? text.slice(a) : text.slice(a, b) + ' …');
 }
+/** decodes a part of an address; text that was not encoded comes back as it is */
+export const safe = (s) => { try { return decodeURIComponent(s); } catch { return s; } };

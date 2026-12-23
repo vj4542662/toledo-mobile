@@ -1,5 +1,5 @@
 /* Exemptions at KU Loket: the courses you do not have to take because you did something like it before. One file per study, with your requests in it. */
-import { NetError } from '../net.js';
+import { LOKET, NetError } from '../net.js';
 import { get, list, put, rows, str, yes } from './loket.js';
 
 export const S = 'ZC_ST_VRIJ_AANVRAAG_SRV';
@@ -52,6 +52,6 @@ export async function save(s, r) {
 }
 /** where a new file goes: [service, set] and the name that KU Loket wants with it */
 export const slot = (s, r) => [S, keyOf(s, r) + '/ToAttachment'];
-export const fileUrl = (s, r, f) => `https://webwsp.aps.kuleuven.be/sap/opu/odata/sap/${S}/${keyOf(s, r)}/ToAttachment(id='${f.id}')/$value`;
+export const fileUrl = (s, r, f) => `${LOKET}/sap/opu/odata/sap/${S}/${keyOf(s, r)}/ToAttachment(id='${f.id}')/$value`;
 export const remove = (s, r) => put(S, 'DELETE', keyOf(s, r));
 export const handIn = (s) => put(S, 'MERGE', `RegistrationSet('${s.id}')`, { fileStatus: 'IG' });

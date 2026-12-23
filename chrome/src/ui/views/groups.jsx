@@ -1,8 +1,8 @@
 /* Tab Groepen, and all groups of all courses on one page. */
-import { useMemo, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { Avatar, Btn, Dot, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Html, Oops, Page, mailto } from '../parts.jsx';
-import { useCourses } from '../shell.jsx';
+import { useAll } from '../shell.jsx';
 import { api, go, H, mutate, set, useData } from '../store.js';
 import { cx, dLong, plural, say } from '../util.js';
 
@@ -43,20 +43,18 @@ export function Groups({ c, pk }) {
 }
 /** the groups of all your open courses: [{pk, l, c}] */
 export function useAllGroups() {
-  const { data: courses } = useCourses();
-  const open = useMemo(() => (courses || []).filter((c) => c.open && c.kind === 'vak'), [courses]);
-  const { data } = useData(open.length ? 'grp' : null, async () => (await Promise.all(open.map((c) => api.groups(c.pk).then((l) => { mutate('grp:' + c.pk, l); return { pk: c.pk, l }; }, () => ({ pk: c.pk, l: [] }))))), 5 * 6e4);
-  return { data: data && data.map((x) => ({ ...x, c: open.find((k) => k.pk === x.pk) })).filter((x) => x.l.length && x.c) };
+  const { data, open, err, reload } = useAll('grp', async (pk) => { const l = await api.groups(pk); mutate('grp:' + pk, l); return [{ pk, l }]; }, 5 * 6e4);
+  return { err, reload, data: data && data.map((x) => ({ ...x, c: open.find((k) => k.pk === x.pk) })).filter((x) => x.l.length && x.c) };
 }
 export function AllGroups() {
-  const { data } = useAllGroups(), list = data || [];
+  const { data, err, reload } = useAllGroups(), list = data || [];
   const mine = list.flatMap((x) => x.l.filter((g) => g.mine).map((g) => ({ g, c: x.c })));
   // a choice that is still open: groups you can join while you have none of them yet
   const todo = list.flatMap((x) => setsOf(x.l).filter((y) => !y.l.some((g) => g.mine) && y.l.some((g) => g.canJoin)).map((y) => ({ s: y.s, c: x.c, until: y.l.find((g) => g.canJoin).until })));
   return (
     <Page title="Groepswerken" sub="Jouw groepen uit al je vakken, met wie erin zit">
       {todo.map((x) => <Note key={x.c.pk + x.s} icon={I.UserPlus} action={<Btn small kind="pri" href={H(`/vak/${x.c.pk}/groepen`)}>Groep kiezen</Btn>}><b>Kies nog een groep voor {x.s || x.c.title}.</b> {x.c.title}{x.until ? `, tot en met ${dLong(x.until)}` : ''}.</Note>)}
-      {!data ? <Skel n={3} h={150} /> : mine.length ? <div class="grps">{mine.map(({ g, c }) => <Card g={g} c={c} pk={c.pk} named key={g.id} />)}</div> : <Empty icon={I.Users} title="Je zit nog in geen enkele groep">Zodra een docent je in een groep zet, of je er zelf een kiest, staat die hier.</Empty>}
+      {err ? <Oops icon={I.Users} title="Je groepen laden niet" err={err} reload={reload} /> : !data ? <Skel n={3} h={150} /> : mine.length ? <div class="grps">{mine.map(({ g, c }) => <Card g={g} c={c} pk={c.pk} named key={g.id} />)}</div> : <Empty icon={I.Users} title="Je zit nog in geen enkele groep">Zodra een docent je in een groep zet, of je er zelf een kiest, staat die hier.</Empty>}
     </Page>
   );
 }

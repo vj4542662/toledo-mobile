@@ -8,7 +8,7 @@ import { failed, Html, Oops } from '../parts.jsx';
 import { api, peek, refresh, toast, useData } from '../store.js';
 import { loketUrl } from './loket.jsx';
 
-const INFO = 'https://www.kuleuven.be/stuvo/studiekosten', yearT = (y) => (y ? `${y}-${+y + 1}` : ''), plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const INFO = 'https://www.kuleuven.be/stuvo/studiekosten', yearT = (y) => (y ? `${y}-${+y + 1}` : '');
 const kindsOf = (aan) => KINDS.filter(([k]) => aan[k]).map((x) => x[1]).join(', ');
 
 /* ---- one question */

@@ -6,10 +6,10 @@ import { CourseTile, failed, Oops, Page } from '../parts.jsx';
 import { AppIcon, Face, useCourses, useMe } from '../shell.jsx';
 import { api, go, H, savePref, toast, useData, useS } from '../store.js';
 import { Versions } from '../update.jsx';
-import { dDate, matches, plural } from '../util.js';
+import { dDate, matches, plural, safe } from '../util.js';
 
 export function Results({ q: q0 }) {
-  const q = decodeURIComponent(q0 || '');
+  const q = safe(q0 || '');
   const [v, setV] = useState(q), [ck, setCk] = useState(''), [kk, setKk] = useState('');
   const { data: courses } = useCourses();
   const { data, loading, err, reload } = useData(q.length > 1 ? 'zoekt:' + q.toLowerCase() : null, () => api.search(q, { size: 60 }), 5 * 6e4);

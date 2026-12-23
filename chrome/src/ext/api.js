@@ -24,7 +24,6 @@ import * as SP from '../data/sport.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
 import { ask, DOOR, KALTURA, LOKET, LOKET_IN, NetError, pool, PORTAL, ULTRA, VALVAS } from '../net.js';
-import { toHtml } from '../ui/clean.js';
 import { go, S, toast } from '../ui/store.js';
 import { data, flushDisk, forget, pref } from './disk.js';
 import { original, toPath, toUrl } from './routes.js';
@@ -99,7 +98,7 @@ const transcript = {
   ready: () => !!pref.get('model'),
   watch(v, f) {
     let on = true, last; const k = tk(v), put = (t) => { last = t; if (on) f(stale(t) || { state: 'none' }); };
-    look().then(() => T.get(k)).then((o) => put(o[k]));
+    look().then(() => T.get(k)).then((o) => put((o || {})[k]));
     const ch = (c, a) => { if (a === 'local' && c[k]) put(c[k].newValue); }; chrome.storage.onChanged.addListener(ch);
     const i = setInterval(() => { if (last && last.state === 'busy') put(last); }, 3e4); // says so when the work stopped without a word
     return () => { on = false; clearInterval(i); chrome.storage.onChanged.removeListener(ch); };
@@ -109,8 +108,8 @@ const transcript = {
   clear: (v) => T.remove(tk(v)),
   drop: () => say({ op: 'trDrop' }).then(() => pref.set('model', null)),
 };
-const transcripts = async () => { const keys = T.getKeys ? (await T.getKeys()).filter((k) => k.startsWith('t:')) : Object.keys(await T.get(null)).filter((k) => k.startsWith('t:')), o = await T.get(keys); return keys.filter((k) => o[k] && o[k].state === 'done').map((k) => k.slice(2)); };
-const said = async (ids) => { const o = await T.get(ids.map((i) => 't:' + i)); return Object.fromEntries(ids.map((i) => [i, (o['t:' + i] || {}).lines || []])); };
+const transcripts = async () => { const keys = T.getKeys ? (await T.getKeys()).filter((k) => k.startsWith('t:')) : Object.keys(await T.get(null)).filter((k) => k.startsWith('t:')), o = await T.get(keys); return keys.filter((k) => o && o[k] && o[k].state === 'done').map((k) => k.slice(2)); };
+const said = async (ids) => { const o = await T.get(ids.map((i) => 't:' + i)); return Object.fromEntries(ids.map((i) => [i, ((o || {})['t:' + i] || {}).lines || []])); };
 // says so when a lecture is ready while you are doing something else
 chrome.storage.onChanged.addListener((c, a) => { if (a !== 'local' || document.hidden) return; for (const k in c) { const was = c[k].oldValue, t = c[k].newValue; if (k.startsWith('t:') && was && t && was.state === 'busy' && t.state === 'done') { if (t.path === S.path) toast('De les is uitgeschreven'); else toast(`Uitgeschreven: ${t.name}`, { t: 'Openen', run: () => go(t.path) }); } } });
 
@@ -119,25 +118,25 @@ const through = (at, m) => Object.fromEntries(Object.entries(m).map(([k, f]) => 
 const { libs, days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck } = KU;
 const kurt = through('kurt', { libs: () => libs((data.get('kurt:libs') || {}).v), days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck });
 const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(b); });
-const PIECE = 3 * 1024 * 1024;
+const PIECE = 3 * 1024 * 1024, turn = pool(1); // the service worker holds one file at a time
 /** hands a file to the service worker, which sends it on; the answer is the name it has there */
 async function parcel(file, f = () => {}) {
   const id = Math.random().toString(36).slice(2), n = Math.max(1, Math.ceil(file.size / PIECE));
   for (let i = 0; i < n; i++) { await say({ op: 'piece', id, n: i, data: await b64(file.slice(i * PIECE, (i + 1) * PIECE)) }); f((i + 1) / (n + 1)); }
   return id;
 }
-async function toPrinter(to, file, f) {
+const toPrinter = (to, file, f) => turn(async () => {
   const id = await parcel(file, f);
   const r = await say({ op: 'upload', id, url: to, name: file.name, type: file.type }); if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'print', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : `${file.name} kon niet opgeladen worden.` }); f(1);
-}
+});
 const printer = { ...through('print', { balance: PR.balance, held: PR.held, history: PR.history, payments: PR.payments, drop: PR.drop, give: PR.give, redeem: PR.redeem }), print: async (files, o, step) => { await within('print', true)(PR.balance); return PR.print(files, o, toPrinter, step); } };
 const attest = through('loket', { list: AT.list, send: AT.send });
 /** a file for KU Loket: the file itself, with its name in a header the way that service wants it (slug: that header, or headers of its own) */
-async function toLoket(svc, set, file, slug) {
+const toLoket = (svc, set, file, slug) => turn(async () => {
   const h = await within('loket', true)(() => key(svc)), id = await parcel(file), r = await say({ op: 'upload', id, url: `${LOKET}/sap/opu/odata/sap/${svc}/${set}?sap-client=200`, name: file.name || 'bestand', type: file.type, headers: { ...h, ...(typeof slug === 'string' ? { slug } : slug), Accept: 'application/json', 'Content-Type': file.type || 'application/octet-stream' } });
   if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'loket', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : 'KU Loket heeft je bestand niet aanvaard.' });
   return r;
-}
+});
 const mine = { ...through('loket', MI), saveFace: async (at, photo) => { await toLoket('ZC_MI_ADRES_SRV', 'StudentFotoSet', photo, `${at.id}|STU`); await live.newFace().catch(() => {}); } };
 
 /** where a file goes and what its address is are known at once; the rest asks KU Loket and signs in first */
@@ -160,7 +159,7 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), open: () => say({ op: 'upOpen' }) };
 
 export const api = {
-  ...live, kurt, printer, alma: AL, sport: SP, attest, mine, ...own, loketFile: toLoket, toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, alma: AL, sport: SP, attest, mine, ...own, loketFile: toLoket, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: async (v, q, name) => say({ op: 'save', url: await signed(q.url), name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),

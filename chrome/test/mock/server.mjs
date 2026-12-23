@@ -184,6 +184,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   const movie = () => send(...part(FILM, 'video/mp4'));
   if (u.pathname === '/__log') return json({ log: state.log, hits: state.hits }); if (u.pathname === '/__set') { Object.assign(state, body); return json(state.out); }
   const out = (s) => state.out.includes(s), wait = state.slow ? new Promise((r) => setTimeout(r, state.slow)) : null; if (wait) await wait;
+  if ((state.fail || []).some((x) => (host + u.pathname).includes(x))) return send(500, 'text/plain', 'stuk'); // fail: pieces of addresses that do not answer
   // signing in: without a session a site sends you to KU Leuven's own page, which sends you straight back as long as you are signed in there
   const at = { 'toledo.kuleuven.be': 'portal', 'webwsp.aps.kuleuven.be': 'loket', 'kurt3.ghum.kuleuven.be': 'kurt', 'print.kuleuven.be': 'print' }[host] || (/^icts-p-toledo-(bbsearch|valvas|bizz-ui)/.exec(host) || [])[1], me = `https://${host}${u.pathname}${u.search}`, login = (to) => go('https://idp.kuleuven.be/login?to=' + encodeURIComponent(to));
   if (host === 'idp.kuleuven.be') {

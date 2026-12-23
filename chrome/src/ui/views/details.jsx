@@ -1,9 +1,9 @@
 /* Persoons- en contactgegevens: everything KU Loket knows about you, and a window per part to change it. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Btn, I, IconBtn, Modal, Note, Skel, Tag } from '../kit.jsx';
+import { Btn, I, Modal, Note, Skel, Tag } from '../kit.jsx';
 import { failed, Html, Oops, Page } from '../parts.jsx';
-import { Card, Combo, Copy, Edit, Facts, must, okMail, okTel, School, ToLoket } from '../form.jsx';
-import { api, refresh, toast, useData, useKept } from '../store.js';
+import { Card, Combo, Edit, Facts, must, okMail, okTel, School, ToLoket } from '../form.jsx';
+import { api, refresh, toast, useData } from '../store.js';
 import { clamp, dDate } from '../util.js';
 import { Face } from '../shell.jsx';
 

@@ -217,6 +217,5 @@ export async function room(id) {
     route: m && fl >= 0 && /^\d{1,4}$/.test(m[3]) && /^\d+-\d+$/.test(str(d.buildingNr)) ? `https://www.kuleuven.be/kulag/nl/lokaal/${str(d.buildingNr)}-${pad(fl)}${m[3].padStart(4, '0')}/onderwijs` : '' };
 }
 export const app = (id, q) => `${LOKET}/sap/bc/ui2/flp?sap-language=NL#${id}-display${q || ''}`;
-export const roomPage = (id) => app('zr_1011', '&/room/' + id);
 /** the photo of your student card, or '' */
 export const photo = async () => { await signedIn(); const r = await chrome.runtime.sendMessage({ op: 'photo' }); return (r && r.img) || ''; };

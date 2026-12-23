@@ -1,6 +1,6 @@
 /* Signing in again without being asked, as long as you are still signed in at KU Leuven itself.
    Every site keeps its own session: the portal, Blackboard and KU Loket. */
-import { ask, BIZZ, DOOR, LOKET_IN, KURT, LOKET, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
+import { ask, BIZZ, DOOR, LOKET_IN, KURT, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
 import { anyLu, luOf } from '../data/live.js';
 import { balance } from '../data/print.js';
 import { flushDisk, pref } from './disk.js';

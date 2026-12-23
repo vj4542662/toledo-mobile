@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { homeOf, original, toPath, toUrl } from '../src/ext/routes.js';
+import { safe } from '../src/ui/util.js';
 
 const U = 'https://ultra.edu.kuleuven.cloud', P = 'https://toledo.kuleuven.be';
 test('every path of ours comes back from its address', () => {
@@ -38,4 +39,12 @@ test('off keeps you on the same page', () => {
   assert.equal(original('/vak/_1_1/cijfers'), U + '/ultra/courses/_1_1/grades');
   assert.equal(original('/isp'), P + '/portal/#/home');
   for (const p of ['/vak/_1_1/discussies/_2_1', '/vak/_1_1/aankondigingen/_9_1', '/vak/_1_1/berichten/_7_1', '/vak/_1_1/kalender']) assert.equal(toPath(original(p)), p);
+});
+test('what you look for may hold any sign', () => {
+  for (const q of ['50%', 'a/b', 'wat?', 'c#', '100% zeker / of niet?']) {
+    const p = '/zoek/' + encodeURIComponent(q), back = toPath(toUrl(p));
+    assert.equal(back, p); assert.equal(safe(back.split('?')[0].split('/')[2]), q);
+    assert.equal(toPath(toUrl(back)), p); // and once more after a reload
+  }
+  assert.equal(safe('50%'), '50%');
 });

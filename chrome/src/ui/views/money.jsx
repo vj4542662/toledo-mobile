@@ -1,7 +1,7 @@
 /* Financiële gegevens: what is still to pay and how, what each year cost, and the account KU Leuven pays you back on. */
 import { useState } from 'preact/hooks';
 import { groups, iban } from '../../data/mine.js';
-import { Btn, I, Note, Skel, Tag } from '../kit.jsx';
+import { I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page } from '../parts.jsx';
 import { Card, Edit, Facts, must, okMail, ToLoket } from '../form.jsx';
 import { api, mutate, useData } from '../store.js';

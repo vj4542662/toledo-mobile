@@ -1,5 +1,6 @@
 /* KU Loket: every student screen in plain words. */
 import { useEffect, useState } from 'preact/hooks';
+import { app } from '../../data/loket.js';
 import { LOKET, loketById, loketTo } from '../apps.js';
 import { Btn, Empty, Find, I } from '../kit.jsx';
 import { Page } from '../parts.jsx';
@@ -7,7 +8,7 @@ import { go, H } from '../store.js';
 import { cx, matches } from '../util.js';
 import { Ask } from './faq.jsx';
 
-export const loketUrl = (app, tab) => `https://webwsp.aps.kuleuven.be/sap/bc/ui2/flp?sap-language=NL#${app}-display${tab ? `&/?tab=${tab}` : ''}`;
+export const loketUrl = (id, tab) => app(id, tab ? `&/?tab=${tab}` : '');
 
 export function Loket() {
   const [q, setQ] = useState('');

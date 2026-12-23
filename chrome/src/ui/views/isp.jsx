@@ -3,7 +3,7 @@ import { Btn, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page, Source } from '../parts.jsx';
 import { ISP_STATUS, SOURCES, ispState } from '../notices.js';
 import { useCourses, useExams, useIsp } from '../shell.jsx';
-import { api, H } from '../store.js';
+import { H } from '../store.js';
 import { cvars, cx, dDate, dayDiff, now, plural } from '../util.js';
 import { Ask } from './faq.jsx';
 import { HandIn } from './handin.jsx';

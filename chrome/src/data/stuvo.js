@@ -1,5 +1,5 @@
 /* Asking Stuvo for money, a loan or a laptop, at KU Loket. The questions are in stuvoform.js; here is how they are read and saved. */
-import { NetError } from '../net.js';
+import { LOKET, NetError } from '../net.js';
 import { get, list, put, rows, str, yes } from './loket.js';
 import { blank, changes, ctx, EMPTY, missing, nameOf, steps } from './stuvoform.js';
 
@@ -79,7 +79,7 @@ export async function save(id, o, base, v) {
 /* ---- the documents */
 export async function docs(o) { return rows(await get(S, `DocumentTypeSet?$filter=formNr ge ${q(o.no)}&$expand=toDocumentSet`)).filter((x) => !str(x.formNr) || str(x.formNr) === o.no).map((x) => ({ id: str(x.documentType), t: str(x.documentTypeDescription), say: str(x.documentTypeExplanation), must: yes(x.obligated), many: yes(x.multiple), files: list(x.toDocumentSet).map((f) => ({ id: str(f.documentId), name: str(f.documentFileName) || 'Document', type: str(f.documentType) || str(x.documentType) })) })); }
 export const slot = () => [S, 'DocumentSet'];
-export const fileUrl = (o, f) => `https://webwsp.aps.kuleuven.be/sap/opu/odata/sap/${S}/DocumentSet(documentId=${q(`${o.no}|${f.type}|${f.id}`)},documentType=${q(f.type)})/$value`;
+export const fileUrl = (o, f) => `${LOKET}/sap/opu/odata/sap/${S}/DocumentSet(documentId=${q(`${o.no}|${f.type}|${f.id}`)},documentType=${q(f.type)})/$value`;
 export const dropFile = (o, f) => put(S, 'DELETE', `DocumentSet(documentId=${q(`${f.type}|${f.id}|${o.no}`)},documentType=${q(f.type)})`);
 
 /** every step with your answers, to read again or to check */

@@ -1,6 +1,6 @@
 /* Attests of KU Loket. KU Loket never hands out the pdf: asking for one makes it mail the pdf to your student address. */
-import { ask, LOKET, NetError } from '../net.js';
-import { signedIn } from './loket.js';
+import { ask, LOKET } from '../net.js';
+import { put, signedIn } from './loket.js';
 
 const SRV = LOKET + '/sap/opu/odata/sap/ZC_ST_ATTESTEN_SRV', str = (v) => String(v == null ? '' : v).trim();
 const KNOWN = {
@@ -21,9 +21,6 @@ export function kinds(rows) {
 export const list = async () => (await signedIn(), kinds((((await ask(`${SRV}/AttestationRequestSet?$format=json&sap-client=200&sap-language=NL`)) || {}).d || {}).results || []));
 /** what KU Loket's own form does when you press Verzenden */
 export async function send(o, en) {
-  await signedIn();
-  const token = await ask(`${SRV}/?sap-client=200`, { method: 'HEAD', as: 'token', headers: { 'X-CSRF-Token': 'Fetch' } });
-  if (!token || /required/i.test(token)) throw new NetError('geen sleutel', { at: 'loket', auth: true, status: 401 });
   const { __metadata, ...body } = o.raw;
-  await ask(`${SRV}/AttestationRequestSet('${encodeURIComponent(o.id)}')?sap-client=200`, { method: 'POST', headers: { 'X-HTTP-Method': 'MERGE', 'X-CSRF-Token': token, 'sap-language': 'NL' }, json: { ...body, translation: !!en } });
+  await put('ZC_ST_ATTESTEN_SRV', 'MERGE', `AttestationRequestSet('${encodeURIComponent(o.id)}')`, { ...body, translation: !!en });
 }

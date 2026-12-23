@@ -7,7 +7,7 @@ import { Card, Combo, Facts, Field } from '../form.jsx';
 import { GHS } from '../ghs.js';
 import { Oops, why } from '../parts.jsx';
 import { api, go, prefs, savePref, toast, useData, useS } from '../store.js';
-import { cx, matches } from '../util.js';
+import { cx, matches, safe } from '../util.js';
 import { Label, printLabels, Sign } from './label.jsx';
 import { loketUrl } from './loket.jsx';
 
@@ -100,7 +100,7 @@ function Labels() {
 
 export function Substances({ tab = '' }) {
   const [t, setT] = useState(''), [q, setQ] = useState(''), [more, setMore] = useState(false), [seen, setSeen] = useState(!!tab), [v] = useLabels(), timer = useRef(0), { data: f, loading, err, reload } = useData(q ? 'stof-zoek:' + q : '', () => api.stof.find(q), DAYS);
-  const type = (x) => { setT(x); setSeen(false); setMore(false); clearTimeout(timer.current); const y = x.trim(); if (y.length < 2) setQ(''); else timer.current = setTimeout(() => setQ(y), 350); }, l = (f || {}).l || [], open = (to) => { setSeen(true); go(`${AT}/${to}`); }, here = decodeURIComponent(tab);
+  const type = (x) => { setT(x); setSeen(false); setMore(false); clearTimeout(timer.current); const y = x.trim(); if (y.length < 2) setQ(''); else timer.current = setTimeout(() => setQ(y), 350); }, l = (f || {}).l || [], open = (to) => { setSeen(true); go(`${AT}/${to}`); }, here = safe(tab);
   useEffect(() => () => clearTimeout(timer.current), []);
   const left = <>
     <Find value={t} onInput={type} placeholder="Naam of CAS-nummer" />

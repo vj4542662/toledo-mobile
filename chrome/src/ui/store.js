@@ -24,7 +24,7 @@ export function savePref(k, v) { prefs.set(k, v); set({ [k]: v }); }
 
 /* ---- data */
 const mem = new Map(); // key -> { v, ts, err, busy, subs, fn, ttl }
-const slot = (k) => { let s = mem.get(k); if (!s) { s = { v: undefined, ts: 0, err: null, busy: null, subs: new Set(), fn: null, ttl: 0 }; mem.set(k, s); } return s; };
+const slot = (k) => { let s = mem.get(k); if (!s) { s = { v: undefined, ts: 0, err: null, busy: null, n: 0, subs: new Set(), fn: null, ttl: 0 }; mem.set(k, s); } return s; };
 let disk = null; // { get(key) -> {v, ts} | undefined, set(key, {v, ts}) }
 export const setDisk = (d) => { disk = d; };
 const kept = (k, s) => { if (s.v === undefined && !s.ts && disk) { const d = disk.get(k); if (d) { s.v = d.v; s.ts = d.ts; } } return s; };
@@ -32,7 +32,9 @@ const tell = (s) => s.subs.forEach((f) => f());
 function load(k, fn) {
   const s = slot(k);
   if (s.busy) return s.busy;
-  s.busy = Promise.resolve().then(fn).then((v) => { s.v = v; s.ts = Date.now(); s.err = null; if (disk && k[0] !== '~') disk.set(k, { v, ts: s.ts }); }, (e) => { s.err = e || new Error('?'); s.no = Date.now(); })
+  // changed by you while the answer was on its way: that answer is from before, so ask again
+  const n = s.n, get = async () => { const v = await fn(); return s.n === n ? v : fn(); };
+  s.busy = get().then((v) => { s.v = v; s.ts = Date.now(); s.err = null; if (disk && k[0] !== '~') disk.set(k, { v, ts: s.ts }); }, (e) => { s.err = e || new Error('?'); s.no = Date.now(); })
     .finally(() => { s.busy = null; tell(s); });
   tell(s);
   return s.busy;
@@ -49,7 +51,7 @@ export function useData(k, fn, ttl = 6e4) {
     return () => { s.subs.delete(tick); };
   }, [k]);
   if (!s) return { data: undefined, loading: false, err: null, reload: () => {} };
-  return { data: s.v, loading: s.v === undefined && !s.err, busy: !!s.busy, err: s.v === undefined && !s.busy ? s.err : null, stale: s.err, ts: s.ts, reload: () => load(k, () => f.current()) };
+  return { data: s.v, loading: s.v === undefined && (!!s.busy || !s.err), busy: !!s.busy, err: s.v === undefined && !s.busy ? s.err : null, stale: s.err, ts: s.ts, reload: () => load(k, () => f.current()) };
 }
 /** the same data when it is already here, without asking for it */
 export function useKept(k) {
@@ -59,8 +61,9 @@ export function useKept(k) {
 }
 export const peek = (k) => { const s = mem.get(k); return s ? s.v : undefined; };
 /** change kept data at once (after an action), and let every screen that shows it follow */
-export function mutate(k, fn) { const s = kept(k, slot(k)); s.v = typeof fn === 'function' ? fn(s.v) : fn; if (disk && k[0] !== '~' && s.v !== undefined) disk.set(k, { v: s.v, ts: s.ts || Date.now() }); tell(s); }
-export const refresh = (k, fn) => load(k, fn);
+export function mutate(k, fn) { const s = kept(k, slot(k)); s.n++; s.v = typeof fn === 'function' ? fn(s.v) : fn; if (disk && k[0] !== '~' && s.v !== undefined) disk.set(k, { v: s.v, ts: s.ts || Date.now() }); tell(s); }
+/** asks again after something was saved: an answer that was already on its way may still be the old one */
+export const refresh = (k, fn) => { const s = mem.get(k); if (s && s.busy) s.n++; return load(k, fn); };
 /** newer data that another tab already fetched */
 export function take(k, d) { const s = mem.get(k); if (s && !s.busy && d && d.ts >= s.ts) { s.v = d.v; s.ts = d.ts; s.err = null; tell(s); } }
 /** what is on the screen stays up to date while you look at it, and right away when you come back to the tab */

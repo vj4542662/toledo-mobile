@@ -6,7 +6,7 @@ import { Combo } from '../form.jsx';
 import { Bar, Pick, Scale } from '../hours.jsx';
 import { failed, Oops, useNarrow } from '../parts.jsx';
 import { api, H, useData } from '../store.js';
-import { addDays, cap, cx, dLong, dMid, fold, fromYmd, now, pad, plural, relDay, words, ymd } from '../util.js';
+import { addDays, cap, cx, dMid, fold, fromYmd, now, pad, plural, relDay, safe, words, ymd } from '../util.js';
 
 const clock = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const blank = () => ({ text: '', places: [], types: [], kit: [], some: false, min: '', max: '', days: [], from: 600, to: 720, weeks: 1 });
@@ -68,7 +68,8 @@ function Results({ q, day, setDay }) {
 const Picked = ({ l, off }) => (l.length ? <div class="lb-p">{l.map((x, i) => <span key={x.key}>{x.t}{x.sub ? <small>{x.sub}</small> : null}{x.more || null}<button type="button" aria-label={`${x.t} weglaten`} title="Weglaten" onClick={() => off(i)}><I.X size={14} /></button></span>)}</div> : null);
 function When({ q, put }) {
   const [a, setA] = useState(''), [b, setB] = useState(''), [span, setSpan] = useState(false), today = ymd(now());
-  const add = (x, y) => { if (!x || (y && y < x)) return; put({ days: [...q.days.filter((d) => d[0] !== x), [x, y || x]].sort((p, r) => p[0].localeCompare(r[0])) }); setA(''); setB(''); };
+  const add = (x, y) => { if (!x || x < '2000' || (y && y < x)) return; // while you type a year it is 0002 for a moment
+    put({ days: [...q.days.filter((d) => d[0] !== x), [x, y || x]].sort((p, r) => p[0].localeCompare(r[0])) }); setA(''); setB(''); };
   const soon = () => { const m = new Date(now()), s = Math.max(420, Math.min(1320, Math.floor((m.getHours() * 60 + m.getMinutes()) / 30) * 30)); put({ days: [[today, today]], from: s, to: Math.min(1380, s + 120) }); };
   return (
     <>
@@ -106,7 +107,7 @@ function Wishes({ q, put, opt }) {
 }
 
 export function Rooms({ tab }) {
-  const [q, setQ] = useState(() => (tab ? { ...blank(), text: decodeURIComponent(tab) } : last || blank())), [live, setLive] = useState(q), [day, setDay] = useState(q.days[0] ? q.days[0][0] : ymd(now()));
+  const [q, setQ] = useState(() => (tab ? { ...blank(), text: safe(tab) } : last || blank())), [live, setLive] = useState(q), [day, setDay] = useState(q.days[0] ? q.days[0][0] : ymd(now()));
   const opt = useData('lokkeuzes', () => api.rooms.options(), 864e5), put = (x) => setQ((o) => ({ ...o, ...x }));
   // asks KU Loket only when you stop typing or choosing for a moment
   useEffect(() => { last = q; const t = setTimeout(() => setLive(q), 450); return () => clearTimeout(t); }, [q]);

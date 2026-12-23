@@ -4,7 +4,7 @@ import { Btn, Empty, I, Modal, Note, Seg, Skel, Tag } from '../kit.jsx';
 import { failed, Html, Oops, Page } from '../parts.jsx';
 import { Copy, Facts, SaveBar, School, ToLoket } from '../form.jsx';
 import { api, H, mutate, refresh, toast, useData } from '../store.js';
-import { cx, dDate, isMac, now, plural } from '../util.js';
+import { dDate, isMac, now, plural } from '../util.js';
 
 const full = (t) => (t ? `${dDate(t)}${/\d{4}$/.test(dDate(t)) ? '' : ' ' + new Date(t).getFullYear()}` : '');
 

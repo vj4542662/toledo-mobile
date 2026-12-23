@@ -1,8 +1,8 @@
 /* Cijfers: Toledo's own results (tests and assignments) of one course or of all courses. Final results live on Studievoortgang. */
-import { useMemo, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { Btn, Dot, Empty, I, KindIcon, Note, Progress, Skel, Tag } from '../kit.jsx';
 import { Html, Oops, Page } from '../parts.jsx';
-import { useCourses } from '../shell.jsx';
+import { useAll } from '../shell.jsx';
 import { api, H, useData } from '../store.js';
 import { DAY, cap, cvars, cx, dDate, dLong, hm, left, nf, now, plural, relDay } from '../util.js';
 
@@ -54,19 +54,17 @@ export function CourseGrades({ pk }) {
   );
 }
 export function AllGrades() {
-  const { data: courses } = useCourses();
-  const open = useMemo(() => (courses || []).filter((c) => c.open && c.kind === 'vak'), [courses]);
-  const { data, loading } = useData(open.length ? 'gr' : null, async () => (await Promise.all(open.map((c) => api.grades(c.pk).then((l) => ({ pk: c.pk, l }), () => ({ pk: c.pk, l: [] }))))), 2 * 6e4);
+  const { data: all, open, loading, err, reload } = useAll('gr', async (pk) => [{ pk, l: await api.grades(pk) }], 2 * 6e4);
   const [o, setO] = useState('');
-  const list = (data || []).filter((x) => x.l.length), none = open.filter((c) => !list.some((x) => x.pk === c.pk));
-  const res = list.flatMap((x) => x.l.filter((g) => g.status === 'graded').map((g) => ({ ...g, c: open.find((c) => c.pk === x.pk) }))).sort((a, b) => (b.on || 0) - (a.on || 0));
+  const data = (all || []).map((x) => ({ ...x, c: open.find((c) => c.pk === x.pk) })).filter((x) => x.c), list = data.filter((x) => x.l.length), none = data.filter((x) => !x.l.length); // a course may be gone since
+  const res = list.flatMap((x) => x.l.filter((g) => g.status === 'graded').map((g) => ({ ...g, c: x.c }))).sort((a, b) => (b.on || 0) - (a.on || 0));
   return (
     <Page title="Cijfers" sub="Punten op tests en opdrachten in je vakken" acts={<Btn icon={I.TrendingUp} href={H('/studie')}>Eindresultaten</Btn>} narrow>
-      {loading || !data ? <Skel n={6} h={60} /> : !list.length ? <Empty icon={I.Award} title="Nog geen cijfers">Zodra een docent punten geeft op Toledo, zie je ze hier.</Empty> : (
+      {loading ? <Skel n={6} h={60} /> : err ? <Oops icon={I.Award} title="De cijfers laden niet" err={err} reload={reload} /> : !list.length ? <Empty icon={I.Award} title="Nog geen cijfers">Zodra een docent punten geeft op Toledo, zie je ze hier.</Empty> : (
         <>
           {res.length ? <div class="big-r">{res.slice(0, 3).map((g) => <a key={g.id} href={H(`/vak/${g.c.pk}/cijfers`)} style={cvars(g.c.color)}><small><Dot c={g.c.color} />{g.c.title}</small><b>{g.title}</b><span class="sco">{g.text || <>{nf(g.score)}<small>/{nf(g.max)}</small></>}</span><em>{g.on ? dDate(g.on) : ''}</em></a>)}</div> : null}
-          {list.map((x) => { const c = open.find((k) => k.pk === x.pk); return <section key={x.pk}><div class="sec"><h2 class="wd"><Dot c={c.color} />{c.title}</h2><a class="more" href={H(`/vak/${c.pk}`)}>Naar het vak</a></div><div class="grl">{x.l.map((g) => <Row g={g} pk={x.pk} key={g.id} open={o === x.pk + g.id} onOpen={() => setO(o === x.pk + g.id ? '' : x.pk + g.id)} />)}</div></section>; })}
-          {none.length ? <p class="src">Nog geen onderdelen met punten in {none.map((c) => c.title).join(', ')}.</p> : null}
+          {list.map((x) => { const c = x.c; return <section key={x.pk}><div class="sec"><h2 class="wd"><Dot c={c.color} />{c.title}</h2><a class="more" href={H(`/vak/${c.pk}`)}>Naar het vak</a></div><div class="grl">{x.l.map((g) => <Row g={g} pk={x.pk} key={g.id} open={o === x.pk + g.id} onOpen={() => setO(o === x.pk + g.id ? '' : x.pk + g.id)} />)}</div></section>; })}
+          {none.length ? <p class="src">Nog geen onderdelen met punten in {none.map((x) => x.c.title).join(', ')}.</p> : null}
         </>
       )}
     </Page>

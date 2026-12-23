@@ -6,8 +6,9 @@ import { failed, Oops } from '../parts.jsx';
 import { useCourses } from '../shell.jsx';
 import { api, H, mutate, refresh, useData } from '../store.js';
 import { addDays, cvars, cx, dMid, fromYmd, monday, now, weekNo, ymd } from '../util.js';
+import { loketUrl } from './loket.jsx';
 
-const HELP = 'https://www.kuleuven.be/onderwijs/onderwijskwaliteit/faq-studytracker', GRAPHS = 'https://webwsp.aps.kuleuven.be/sap/bc/ui2/flp?sap-language=NL#zr_0439-display';
+const HELP = 'https://www.kuleuven.be/onderwijs/onderwijskwaliteit/faq-studytracker', GRAPHS = loketUrl('zr_0439');
 const text = (n) => (n >= 60 ? `${Math.floor(n / 60)} u${n % 60 ? ` ${String(n % 60).padStart(2, '0')}` : ''}` : `${n} min`), sum = (c) => c.kinds.reduce((a, k) => a + k.min, 0), STEPS = [15, 30, 60, 120];
 const read = (mon) => ['~tijd:' + mon, () => api.tracker.week(mon)];
 

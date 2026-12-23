@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.19.1', '2026-12-23', ['Op Opnieuw proberen klikken kon een scherm laten vastlopen. Dat is opgelost, net als zoeken naar iets met een % of een / erin.', 'Laden je berichten, cijfers of groepen niet, dan staat dat er nu bij, in plaats van dat je er geen hebt. Bij Berichten staan ook je gesprekken uit communities.', 'Wat je net verstuurde of bewaarde, verdwijnt niet meer even van je scherm.']],
   ['0.19.0', '2026-12-23', ['Je opnieuw inschrijven heeft een eigen scherm: je gegevens nakijken, je opleiding met fase en opties kiezen, de privacyvragen beantwoorden en indienen. Zolang KU Loket dicht is, lees je er hoe het gaat.', 'Geen enkel scherm van KU Loket opent nog als een kleine kopie van de oude site. Wat bij KU Leuven op een andere site staat, opent in een nieuw tabblad.']],
   ['0.18.0', '2026-12-23', ['Je bachelorproef of masterproef indienen heeft een eigen scherm. Links zie je wat er nog ontbreekt, rechts vul je je titel en samenvatting in, kies je je promotor en laad je bestanden op.']],
   ['0.17.0', '2026-12-23', ['De bevraging over je vakken heeft een eigen scherm: links je vragenlijsten per vak, rechts de vragen. Wat je invult blijft staan als je even naar een andere vragenlijst gaat.']],

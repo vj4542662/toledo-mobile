@@ -1,4 +1,5 @@
 /* Special statutes at KU Loket: working student, disability, top sport and the like, and the facilities that go with them. */
+import { LOKET } from '../net.js';
 import { day, get, put, rows, str, yes } from './loket.js';
 
 export const S = 'ZC_STATUUT_SRV';
@@ -26,7 +27,7 @@ export async function form(a0) {
   ]);
   const show = Object.fromEntries(rows(see).map((x) => [str(x.veldomschrijving), yes(x.show)])), pick = Object.fromEntries(lists.map(([k], i) => [k, got[i]])), studies = rows(reg).map((x) => ({ id: str(x.Programme), t: str(x.Description) })).filter((x) => x.id);
   if (str(raw.Programme) && !studies.some((x) => x.id === str(raw.Programme))) studies.push({ id: str(raw.Programme), t: str(raw.ProgrammeDescription) });
-  const files = a.id ? rows(await soft(get(S, at(a.id) + '/ToAttachmentSet'))).filter((x) => str(x.Id)).map((x) => ({ id: str(x.Id), name: str(x.FileName), kind: str(x.AttachmentType) || str(x.Description), url: `https://webwsp.aps.kuleuven.be/sap/opu/odata/sap/${S}/${at(a.id)}/ToAttachmentSet(Id='${str(x.Id)}')/$value` })) : [];
+  const files = a.id ? rows(await soft(get(S, at(a.id) + '/ToAttachmentSet'))).filter((x) => str(x.Id)).map((x) => ({ id: str(x.Id), name: str(x.FileName), kind: str(x.AttachmentType) || str(x.Description), url: `${LOKET}/sap/opu/odata/sap/${S}/${at(a.id)}/ToAttachmentSet(Id='${str(x.Id)}')/$value` })) : [];
   const talk = a.id && show.showCommunication ? { text: await text('communicatie'), list: rows(await soft(get(S, at(a.id) + '/ToChatlineSet'))).map((x) => ({ who: str(x.senderName), at: stamp(x.timeStamp), text: str(x.chatLine) })).filter((x) => x.text).sort((p, r) => r.at - p.at) } : null;
   return { ...a, edit: show.VO !== false && (!a.st || a.st === 'VO'), send: show.BTN_INDIENEN !== false && a.st !== 'AN', show, pick, studies, files, talk, hours: rows(hours).map((x) => [str(x.Code), str(x.Description)]).filter((x) => x[0]), text: { general, intro, facilities: facT, files: up }, facilities: rows(fac).filter((x) => str(x.Value)).map((x) => ({ id: str(x.Key), t: str(x.Value), on: yes(x.Selected), may: yes(x.ApplyAllowed), say: str(x.Opmerking), when: str(x.PeriodegroepTekst), st: str(x.Status), raw: x })) };
 }

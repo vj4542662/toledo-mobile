@@ -161,7 +161,6 @@ export function Split({ list, children, id = 'split', width = 348, hide, sel, ba
 }
 
 /* ---- rows and tiles */
-export const upIcon = (u) => u.kind;
 const UP = { announcement: 'Aankondiging', content: 'Nieuwe inhoud', gradebook: 'Resultaat', due: 'Deadline', advalvas: 'Ad Valvas', course: 'Vak', other: 'Melding' };
 export const upKind = (k) => UP[k] || UP.other;
 export const upHref = (u) => u.url || (u.kind === 'advalvas' ? H('/updates/' + u.id) : u.pk ? H(`/vak/${u.pk}/${u.kind === 'announcement' ? 'aankondigingen' + (u.aid ? '/' + u.aid : '') : u.kind === 'gradebook' ? 'cijfers' : 'inhoud' + (u.cid ? '/' + u.cid : '')}`) : H('/updates/' + u.id));

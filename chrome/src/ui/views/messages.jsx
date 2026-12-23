@@ -1,9 +1,9 @@
 /* Berichten: the conversations of one course, or of all courses together. */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Btn, Dot, Empty, Find, I, Modal, Note, Skel } from '../kit.jsx';
 import { Html, Oops, Split, useNarrow } from '../parts.jsx';
-import { plain } from '../clean.js';
-import { useCourses, useMe } from '../shell.jsx';
+import { plain, toHtml } from '../clean.js';
+import { useAll, useCourses, useMe } from '../shell.jsx';
 import { api, go, H, mutate, toast, useData } from '../store.js';
 import { ago, cap, cx, dLong, dayDiff, hm, matches, now, plural, say } from '../util.js';
 import { Compose } from './discussions.jsx';
@@ -12,7 +12,6 @@ const names = (v) => { const n = v.who.length + (v.more || 0); return n > 3 ? `$
 const lastOf = (v) => v.last || (v.msgs && v.msgs[v.msgs.length - 1]);
 /** may you write to someone in this course, or only answer? The teacher decides. */
 const useRules = (pk) => useData(pk && api.mailRules ? 'mr:' + pk : null, () => api.mailRules(pk), 36e5).data;
-const bubble = (t) => (api.toHtml ? api.toHtml(t) : `<p>${t.replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x])}</p>`);
 
 export function NewMessage({ pk, onClose }) {
   const { data: courses } = useCourses();
@@ -24,7 +23,7 @@ export function NewMessage({ pk, onClose }) {
   const left = (ppl || []).filter((p) => !p.me && !(rules && rules.staffOnly && !p.staff) && !to.some((x) => key(x) === key(p)) && matches(p.name, q)).slice(0, 7);
   const send = async (t) => {
     const r = await api.send(cid, to, t);
-    const v = { id: (r && r.id) || 'n' + now(), who: to.map((p) => p.name), unread: 0, date: now(), pk: cid, n: 1, last: { id: 'm' + now(), name: me ? me.name : '', me: true, date: now(), html: bubble(t), read: true, replies: [] } };
+    const v = { id: (r && r.id) || 'n' + now(), who: to.map((p) => p.name), unread: 0, date: now(), pk: cid, n: 1, last: { id: 'm' + now(), name: me ? me.name : '', me: true, date: now(), html: toHtml(t), read: true, replies: [] } };
     mutate('conv:' + cid, (l) => [v, ...(l || [])]); mutate('conv', (l) => (l ? [v, ...l] : l));
     toast('Verstuurd'); onClose(); go(`${pk ? `/vak/${cid}` : ''}/berichten/${v.id}`);
   };
@@ -52,7 +51,7 @@ function Thread({ v, pk, c }) {
   useEffect(() => { if (end.current) end.current.scrollTop = 1e6; }, [v.id, msgs && msgs.length]);
   const send = async (t) => {
     const r = await api.send(pk, null, t, v.id);
-    const m = { id: (r && r.id) || 'm' + now(), name: me ? me.name : '', me: true, date: now(), html: bubble(t), read: true, replies: [] };
+    const m = { id: (r && r.id) || 'm' + now(), name: me ? me.name : '', me: true, date: now(), html: toHtml(t), read: true, replies: [] };
     if (v.msgs) mutate('conv:' + pk, (l) => (l || []).map((x) => (x.id === v.id ? { ...x, date: m.date, msgs: [...x.msgs, m] } : x))); else { mutate('cmsg:' + v.id, (l) => [...(l || []), m]); const f = (l) => (l ? l.map((x) => (x.id === v.id ? { ...x, date: m.date, last: m } : x)) : l); mutate('conv:' + pk, f); mutate('conv', f); }
   };
   return (
@@ -101,13 +100,8 @@ export function Messages({ c, pk, id }) {
 }
 /** all courses together */
 export function AllMessages({ id }) {
-  const { data: courses } = useCourses();
-  const open = useMemo(() => (courses || []).filter((c) => c.open && c.kind === 'vak'), [courses]);
-  const { data, loading } = useData(open.length ? 'conv' : null, async () => {
-    const l = await Promise.all(open.map((c) => api.conversations(c.pk).then((v) => { mutate('conv:' + c.pk, v); return v.map((x) => ({ ...x, pk: c.pk })); }, () => [])));
-    return l.flat();
-  }, 6e4);
+  const { data, courses, err, reload } = useAll('conv', async (pk) => { const l = await api.conversations(pk); mutate('conv:' + pk, l); return l.map((x) => ({ ...x, pk })); }, 6e4, ['vak', 'community']);
   // the courses keep their own list up to date after sending or reading
-  const list = (data || []).map((v) => v).sort((a, b) => b.date - a.date);
-  return <div class="crs solo"><header class="hd"><h1>Berichten</h1><p>{data ? `${plural(list.length, 'gesprek', 'gesprekken')} uit al je vakken` : ' '}</p></header><div class="crs-b">{loading || !data ? <div class="tabp"><Skel n={5} h={66} /></div> : <Inbox list={list} base="/berichten" id={id} courses={courses} />}</div></div>;
+  const list = (data || []).slice().sort((a, b) => b.date - a.date);
+  return <div class="crs solo"><header class="hd"><h1>Berichten</h1><p>{data ? `${plural(list.length, 'gesprek', 'gesprekken')} uit al je vakken` : ' '}</p></header><div class="crs-b">{err ? <Oops title="De berichten laden niet" err={err} reload={reload} /> : !data ? <div class="tabp"><Skel n={5} h={66} /></div> : <Inbox list={list} base="/berichten" id={id} courses={courses} />}</div></div>;
 }

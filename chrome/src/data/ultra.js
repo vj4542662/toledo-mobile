@@ -46,7 +46,7 @@ export const people = async (pk) => (await all(`${V1}courses/${pk}/memberships?l
 export const staff = async (pk) => (await get(`${V1}courses/${pk}/memberships?limit=20&expand=user,courseRole&membershipAvailable=true&roleBucket=TEACHING`)).results.filter((m) => m.user).map(person);
 const known = new Map();
 /** a name by its id; one that Blackboard doesn't give stays empty */
-export async function userOf(id) { if (!id) return { id, name: '' }; if (!known.has(id)) known.set(id, soft(get(V1 + 'users/' + id), {}).then((u) => ({ id, name: full(u), email: (u && u.emailAddress) || '' }))); return known.get(id); }
+export async function userOf(id) { if (!id) return { id, name: '' }; if (!known.has(id)) { const p = soft(get(V1 + 'users/' + id), {}).then((u) => ({ id, name: full(u), email: (u && u.emailAddress) || '' })); known.set(id, p); p.catch(() => known.delete(id)); } return known.get(id); }
 export const learn = (l) => { for (const p of l || []) if (p.id && p.name) known.set(p.id, Promise.resolve(p)); };
 
 /* ---- what sits inside a text: files, weblectures, tools */
@@ -142,7 +142,7 @@ export async function tree(pk, old) {
   const grow = (l) => Promise.all(l.filter((x) => x.visibility !== 'HIDDEN').map(async (x) => {
     let it = norm(x, pk); const o = was.get(it.id);
     if (fresh.has(it.id)) it.isNew = true;
-    if (it.kind === 'folder' || it.kind === 'module') it.kids = await grow(await soft(kidsOf(pk, it.id), []));
+    if (it.kind === 'folder' || it.kind === 'module') { const l = await soft(kidsOf(pk, it.id)); it.kids = l ? await grow(l) : (o && o.kids) || []; } // a folder that does not answer keeps what it had
     else if (it.lazy && o && o.parts && o.date === it.date) it = settle(it, o.parts, pk);
     return it;
   }));

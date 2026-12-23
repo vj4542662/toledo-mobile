@@ -1,6 +1,6 @@
 /* Enrolling again for the next academic year (KU Loket 1009): where you stand, the parts to go through, which studies you take, and handing it in.
    Nothing is made at KU Loket before you begin: its own screen starts an application as soon as you open it, ours asks first. */
-import { NetError } from '../net.js';
+import { LOKET, NetError } from '../net.js';
 import { day, get, list, put, rows, str, yes } from './loket.js';
 import { bare, soft, where } from './mine.js';
 
@@ -91,4 +91,4 @@ export async function handIn(s) {
   const then = str(one(await get(S, app(s))).status); if (NEXT[then]) throw new NetError('niet overgenomen', { at: 'loket', nl: 'KU Loket heeft je herinschrijving niet aangenomen. Kijk na wat er nog ontbreekt en probeer opnieuw.' });
 }
 /** the page of KU Loket itself, for what has no screen here. what: stud, chat, or another part */
-export const page = (s, what) => `https://webwsp.aps.kuleuven.be/sap/bc/ui5_ui5/sap/${what === 'stud' ? 'zc_hi_stud' : 'zc_oi_appl_' + what.replace(/\W/g, '')}/index.html?sap-client=200&sap-language=NL&institution=${s.id}&academicyear=${s.y}&${what === 'chat' ? 'toepassing' : 'toepid'}=hin`;
+export const page = (s, what) => `${LOKET}/sap/bc/ui5_ui5/sap/${what === 'stud' ? 'zc_hi_stud' : 'zc_oi_appl_' + what.replace(/\W/g, '')}/index.html?sap-client=200&sap-language=NL&institution=${s.id}&academicyear=${s.y}&${what === 'chat' ? 'toepassing' : 'toepid'}=hin`;

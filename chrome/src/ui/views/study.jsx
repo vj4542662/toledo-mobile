@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { Btn, Chip, Empty, I, Modal, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page } from '../parts.jsx';
-import { api, H, useData } from '../store.js';
+import { api, useData } from '../store.js';
 import { clamp, cx, nf, plural } from '../util.js';
 import { loketUrl } from './loket.jsx';
 

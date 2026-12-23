@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Avatar, Btn, Chip, Empty, Find, I, IconBtn, KindIcon, Mark, Note, Seg, Skel, Tag, extKind } from '../kit.jsx';
 import { Seen, Thumb } from '../thumb.jsx';
-import { DueRow, FileCard, Html, Oops, Room, ToolCard, dueHref, VideoCard, dueWhat, filmOf, isFilm, isPic, isSound, itemMeta, jump, kindOf, mailto, partHref, posOf, save, secOf, learnSecs } from '../parts.jsx';
+import { FileCard, Html, Oops, Room, ToolCard, dueHref, VideoCard, filmOf, isFilm, isPic, isSound, itemMeta, jump, kindOf, mailto, partHref, posOf, save, secOf, learnSecs } from '../parts.jsx';
 import { useAgenda, useExams, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, S, savePref, toast, useData, useS } from '../store.js';
 import { DAY, agoIn, around, cap, cvars, cx, dayDiff, dDate, dLong, dur, durWords, filmName, fold, fsize, hm, left, matches, now, plural, recorded, relDay, say } from '../util.js';
@@ -226,7 +226,7 @@ function Sheet({ c, list, id, close }) {
   const x = o && o.x;
   const f = x && x.kind === 'file' ? x.file : null, film = x && (x.kind === 'video' || (f && (isFilm(f) || isSound(f)))), full = f && (String(f.ext).toLowerCase() === 'pdf' || (f.view && !isPic(f.ext))) && !api.nofull;
   useEffect(() => { const f = (e) => { if (e.key === 'Escape' && !film && !e.defaultPrevented && !document.fullscreenElement && !S.pal) { e.preventDefault(); close(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [close]);
-  const leaf = all.filter((y) => isLeaf(y.x)), li = o ? leaf.findIndex((y) => y.x.id === all[o.i].x.id) : -1;
+  const leaf = all.filter((y) => isLeaf(y.x));
   // a page with several files: the arrows go through those first
   const row = leaf.flatMap(({ x: y }) => [y.id, ...inside(y)[1].map((v, i) => `${y.id}~v${i}`), ...inside(y)[0].map((f, i) => (isPic(f.file.ext) ? '' : `${y.id}~f${i}`))]).filter(Boolean), at = row.indexOf(String(id)), prev = at > 0 ? row[at - 1] : '', next = at >= 0 && row[at + 1] ? row[at + 1] : '';
   const where = o ? o.up.map((u) => u.title).join(' / ') : '', arrow = (to, Ic, label) => (to ? <a class="ib" href={H(`/vak/${c.pk}/inhoud/${to}`)} title={`${label}: ${nameOf(locate(all, to).x, true)}`} aria-label={label}><Ic size={18} /></a> : <span class="ib off"><Ic size={18} /></span>);
@@ -258,7 +258,7 @@ const group = (e) => ({ pdf: 'PDF', ppt: 'Slides', pptx: 'Slides', doc: 'Word', 
 function Files({ c, list }) {
   const [q, setQ] = useState(''), [sel, setSel] = useState(new Set()), [k, setK] = useState(''), [by, setBy] = useState(['date', -1]);
   const all = useMemo(() => {
-    const o = [], seen = new Set(), put = (y) => { if (y.f.url !== '#' && seen.has(y.f.url)) return; seen.add(y.f.url); o.push(y); };
+    const o = [], seen = new Set(), put = (y) => { if (y.f.url !== '#' && seen.has(y.f.url)) return; seen.add(y.f.url); o.push({ ...y, k: `${y.id} ${o.length}` }); }; // a task may have several files
     walk(list, (x, up) => {
       const p = up.map((u) => u.title).join(' / ');
       if (x.kind === 'file') put({ id: x.id, t: x.title, f: x.file, d: x.date || 0, p });
@@ -269,7 +269,7 @@ function Files({ c, list }) {
   const kinds = [...new Set(all.map((x) => group(x.f.ext)))], lazy = flatten(list).filter((o) => o.x.lazy).length;
   const show = all.filter((x) => (!k || group(x.f.ext) === k) && matches(x.t + ' ' + x.p, q)).sort((a, b) => { const v = { t: [a.t.toLowerCase(), b.t.toLowerCase()], date: [a.d, b.d], size: [a.f.size || 0, b.f.size || 0] }[by[0]]; return (v[0] > v[1] ? 1 : v[0] < v[1] ? -1 : 0) * by[1]; });
   const tog = (id) => { const s = new Set(sel); if (s.has(id)) s.delete(id); else s.add(id); setSel(s); };
-  const pick = show.filter((x) => sel.has(x.id)), size = pick.reduce((s, x) => s + (x.f.size || 0), 0);
+  const pick = show.filter((x) => sel.has(x.k)), size = pick.reduce((s, x) => s + (x.f.size || 0), 0);
   const many = async (l) => { setSel(new Set()); toast(`${plural(l.length, 'bestand wordt', 'bestanden worden')} gedownload, in een map "${c.title}" bij je downloads`); for (const x of l) if (!(await save(x.f, c.title))) break; };
   const Th = ({ id, children }) => <button type="button" class={cx('th', by[0] === id && 'on')} onClick={() => setBy([id, by[0] === id ? -by[1] : id === 't' ? 1 : -1])}>{children}{by[0] === id ? (by[1] > 0 ? <I.ChevronUp size={14} /> : <I.ChevronDown size={14} />) : null}</button>;
   if (!all.length) return lazy ? <div class="tabp"><Reading n={lazy} /><Skel n={6} h={46} /></div> : <Empty icon={I.FolderOpen} title={say(c, 'Nog geen bestanden in dit vak')} />;
@@ -279,10 +279,10 @@ function Files({ c, list }) {
         {pick.length ? <><span class="sub">{plural(pick.length, 'bestand', 'bestanden')}, {fsize(size)}</span><Btn kind="pri" icon={I.Download} onClick={() => many(pick)}>Downloaden</Btn></> : <Btn icon={I.Download} disabled={!show.length} onClick={() => many(show)}>Alles downloaden</Btn>}
       </div>
       <div class="tb files" role="table">
-        <div class="tb-h"><label class="cb"><input type="checkbox" checked={pick.length > 0 && pick.length === show.length} onChange={(e) => setSel(e.currentTarget.checked ? new Set(show.map((x) => x.id)) : new Set())} aria-label="Alles kiezen" /><i><I.Check size={13} /></i></label><Th id="t">Naam</Th><span class="th">Waar in het vak</span><Th id="date">Gewijzigd</Th><Th id="size">Grootte</Th><span /></div>
+        <div class="tb-h"><label class="cb"><input type="checkbox" checked={pick.length > 0 && pick.length === show.length} onChange={(e) => setSel(e.currentTarget.checked ? new Set(show.map((x) => x.k)) : new Set())} aria-label="Alles kiezen" /><i><I.Check size={13} /></i></label><Th id="t">Naam</Th><span class="th">Waar in het vak</span><Th id="date">Gewijzigd</Th><Th id="size">Grootte</Th><span /></div>
         {show.map((x) => (
-          <div class={cx('tb-r', sel.has(x.id) && 'on')} key={x.id}>
-            <label class="cb"><input type="checkbox" checked={sel.has(x.id)} onChange={() => tog(x.id)} aria-label={'Kies ' + x.t} /><i><I.Check size={13} /></i></label>
+          <div class={cx('tb-r', sel.has(x.k) && 'on')} key={x.k}>
+            <label class="cb"><input type="checkbox" checked={sel.has(x.k)} onChange={() => tog(x.k)} aria-label={'Kies ' + x.t} /><i><I.Check size={13} /></i></label>
             <a class="tb-n" href={H(`/vak/${c.pk}/inhoud/${x.id}`)}><KindIcon kind={extKind(x.f.ext)} size={32} /><b>{x.t}</b></a>
             <span class="sub ell" title={x.p}>{x.p || 'Bovenaan'}</span><span class="sub">{x.d ? dDate(x.d) : ''}</span><span class="sub num">{fsize(x.f.size)}</span>
             <IconBtn icon={I.Download} size={17} label="Downloaden" onClick={() => save(x.f)} />

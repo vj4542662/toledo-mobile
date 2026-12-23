@@ -1,4 +1,5 @@
 /* Small screens of KU Loket: your bus pass on a MOBIB card, and what the medical examination of students gave. */
+import { LOKET } from '../net.js';
 import { get, list, rows, str } from './loket.js';
 
 const M = 'ZC_MOBIB_SRV', PATH = { '05': 'Diepenbeek - Hasselt', '06': 'Diepenbeek - Genk', 13: 'Leuven', 14: 'Kortrijk' };
@@ -13,5 +14,5 @@ export async function setMobib(no) { await get(M, `RegistreerMobibnummer?Mobibnu
 
 /** the documents of the occupational health service, by kind. KU Loket also writes "there is none" as a document without an address */
 export async function medical() {
-  return rows(await get('ZL_VGM_STUDENT_SRV', 'types?$expand=documents')).filter((x) => str(x.id)).map((x) => ({ id: str(x.id), t: str(x.description), list: list(x.documents).filter((d) => /^(https:|\/)/.test(str(d.url))).map((d) => ({ t: str(d.text), url: new URL(str(d.url), 'https://webwsp.aps.kuleuven.be').href })) }));
+  return rows(await get('ZL_VGM_STUDENT_SRV', 'types?$expand=documents')).filter((x) => str(x.id)).map((x) => ({ id: str(x.id), t: str(x.description), list: list(x.documents).filter((d) => /^(https:|\/)/.test(str(d.url))).map((d) => ({ t: str(d.text), url: new URL(str(d.url), LOKET).href })) }));
 }

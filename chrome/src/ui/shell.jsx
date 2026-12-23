@@ -4,12 +4,25 @@ import { APPS, FAVS, LOKET, appById, loketTo } from './apps.js';
 import { Avatar, IconBtn, I, KindIcon, Logo, Mark, MenuItem, Pop, Tag, extKind } from './kit.jsx';
 import { ispState } from './notices.js';
 import { isNew, mailLink } from './parts.jsx';
-import { api, go, H, S, savePref, set, toast, useData, useS } from './store.js';
+import { api, go, H, peek, S, savePref, set, toast, useData, useS } from './store.js';
 import { newer } from '../ext/version.js';
 import { QUESTIONS } from './views/faq.jsx';
 import { cvars, cx, fold, matches, modKey, words } from './util.js';
 
 export const useCourses = () => useData('courses', () => api.courses(), 5 * 6e4);
+/** one question to all your open courses together: ask(pk) gives rows with their pk. A course that does not answer keeps what it had;
+    it is only an error when you are signed out or when none of them answers. */
+export function useAll(k, ask, ttl, kinds = ['vak']) {
+  const { data: courses, err: no, reload: again } = useCourses(), open = useMemo(() => (courses || []).filter((c) => c.open && kinds.includes(c.kind)), [courses]);
+  const { data, err, reload } = useData(open.length ? k : null, async () => {
+    let bad = null, n = 0;
+    const l = await Promise.all(open.map((c) => ask(c.pk).then((r) => { n++; return r; }, (e) => { if (!bad || e.auth) bad = e; return (peek(k) || []).filter((x) => x.pk === c.pk); })));
+    if (bad && (bad.auth || !n)) throw bad;
+    return l.flat();
+  }, ttl);
+  const got = data || (courses && !open.length ? [] : undefined);
+  return { data: got, open, courses, loading: !got && !err && !no, err: got ? null : err || no, reload: err ? reload : again };
+}
 export const useMe = () => useData('me', () => api.me(), 36e5);
 export const useUpdates = () => useData('updates', () => api.updates(), 6e4);
 export const useIsp = () => useData('isp', () => api.isp(), 15 * 6e4);
