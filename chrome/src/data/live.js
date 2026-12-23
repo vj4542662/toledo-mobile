@@ -34,6 +34,8 @@ const meId = async () => (await bbMe()).id;
 /** the photo of your student card, looked up now and then without anything waiting for it */
 let faced = false;
 function face() { if (faced) return; faced = true; const was = kept('photo'); part('photo', 30 * DAY, () => withLoket(K.photo)).then((img) => { if (img && img !== was) mutate('me', (m) => (m ? { ...m, img } : m)); }, () => { faced = false; }); }
+/** right after you put another one there */
+export async function newFace() { const img = await withLoket(K.photo); disk.set('photo', { v: img, ts: Date.now() }); mutate('me', (m) => (m ? { ...m, img } : m)); }
 export async function me() {
   const [p, u] = await some(part('pt-me', 10 * MIN, P.user), bbMe()), a = u || {}, b = p || {};
   face();

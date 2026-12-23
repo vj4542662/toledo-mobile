@@ -1,6 +1,7 @@
 /* Invented answers of KURT and KU Leuven Print, in the shapes the real ones use: for the demo and for the pretend Toledo of the tests. */
 import { ALMA, KURT, LOKET, PRINT, SPORT } from '../net.js';
 import { addDays, fromYmd, now, pad, ymd } from '../ui/util.js';
+import { odata } from './pretend-loket.js';
 
 const rnd = (s) => { const x = Math.sin(s * 9301 + 49297) * 233280; return x - Math.floor(x); };
 const pic = (c, d) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" fill="${c}"/><rect x="18" y="26" width="84" height="64" fill="${d}"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${25 + (i % 6) * 12.5}" y="${34 + Math.floor(i / 6) * 20}" width="8" height="12" fill="#fff" opacity=".75"/>`).join('')}</svg>`);
@@ -111,8 +112,8 @@ const AT = [['Insch_bewijs', 'Inschrijvingsbewijs', 1, 1, 2], ['Insch_bewijs_stp
 export const attest = (method) => (method === 'HEAD' ? { status: 200, token: 'pretend', html: '' } : method === 'POST' ? { status: 204, html: '' } : { status: 200, body: { d: { results: AT.flatMap(([k, n, t, en, years], i) => Array.from({ length: years || 1 }, (_, y) => ({ attestRequestId: `A${i}${y}`, attestationKind: k, attestationDescription: n, attestationType: String(t), academicYear: years ? String(2026 - y) : '0000', programme: '5100', programmeDescription: 'Bachelor handelswetenschappen (Leuven)', translationVisible: !!en, attestationLongText: k === 'Insch_bewijs' ? 'Dit attest bewijst dat je dit academiejaar aan KU Leuven bent ingeschreven.' : '' }))) } } });
 
 /** for the demo: what the service worker would answer */
-export function pretend({ op, url, method = 'GET', body, name }) {
-  if (op === 'piece') return {}; if (op === 'upload') { paper().next = name; print('POST', url); return { status: 200 }; }
-  const at = url && new URL(url).origin, r = at === KURT ? kurt(method, url, body && JSON.parse(body)) : at === PRINT ? print(method, url, body) : at === ALMA ? alma(url) : at === SPORT ? sport(url) : at === LOKET ? (/ZC_ST_ATTESTEN_SRV/.test(url) ? attest(method) : { status: 200, body: {} }) : null;
+export function pretend({ op, url, method = 'GET', body, name, headers }) {
+  if (op === 'piece') return {}; if (op === 'upload' && url.startsWith(LOKET)) return { status: 201, text: '{}' }; if (op === 'upload') { paper().next = name; print('POST', url); return { status: 200 }; }
+  const at = url && new URL(url).origin, r = at === KURT ? kurt(method, url, body && JSON.parse(body)) : at === PRINT ? print(method, url, body) : at === ALMA ? alma(url) : at === SPORT ? sport(url) : at === LOKET ? (/ZC_ST_ATTESTEN_SRV/.test(url) ? attest(method) : odata(method, decodeURIComponent(url.split('/sap/opu/odata/sap/')[1] || ''), headers, body && /^\{/.test(body) ? JSON.parse(body) : null) || { status: 200, body: {} }) : null;
   return r ? { status: r.status, url, token: r.token, type: r.html === undefined ? 'application/json' : 'text/html', text: r.html === undefined ? JSON.stringify(r.body) : r.html } : { status: 0, err: 'demo' };
 }

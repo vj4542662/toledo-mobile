@@ -6,10 +6,12 @@ import * as X from '../data/services.js';
 import * as F from '../data/films.js';
 import * as AL from '../data/alma.js';
 import * as AT from '../data/attest.js';
+import { key } from '../data/loket.js';
+import * as MI from '../data/mine.js';
 import * as SP from '../data/sport.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
-import { ask, DOOR, KALTURA, LOKET_IN, NetError, pool, PORTAL, ULTRA, VALVAS } from '../net.js';
+import { ask, DOOR, KALTURA, LOKET, LOKET_IN, NetError, pool, PORTAL, ULTRA, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
 import { go, S, toast } from '../ui/store.js';
 import { data, flushDisk, forget, pref } from './disk.js';
@@ -106,13 +108,25 @@ const { libs, days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, perso
 const kurt = through('kurt', { libs: () => libs((data.get('kurt:libs') || {}).v), days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck });
 const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 const PIECE = 3 * 1024 * 1024;
-async function toPrinter(to, file, f) {
+/** hands a file to the service worker, which sends it on; the answer is the name it has there */
+async function parcel(file, f = () => {}) {
   const id = Math.random().toString(36).slice(2), n = Math.max(1, Math.ceil(file.size / PIECE));
   for (let i = 0; i < n; i++) { await say({ op: 'piece', id, n: i, data: await b64(file.slice(i * PIECE, (i + 1) * PIECE)) }); f((i + 1) / (n + 1)); }
+  return id;
+}
+async function toPrinter(to, file, f) {
+  const id = await parcel(file, f);
   const r = await say({ op: 'upload', id, url: to, name: file.name, type: file.type }); if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'print', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : `${file.name} kon niet opgeladen worden.` }); f(1);
 }
 const printer = { ...through('print', { balance: PR.balance, held: PR.held, history: PR.history, payments: PR.payments, drop: PR.drop, give: PR.give, redeem: PR.redeem }), print: async (files, o, step) => { await within('print', true)(PR.balance); return PR.print(files, o, toPrinter, step); } };
 const attest = through('loket', { list: AT.list, send: AT.send });
+/** a file for KU Loket: the file itself, with its name in a header the way that service wants it */
+async function toLoket(svc, set, file, slug) {
+  const h = await within('loket', true)(() => key(svc)), id = await parcel(file), r = await say({ op: 'upload', id, url: `${LOKET}/sap/opu/odata/sap/${svc}/${set}?sap-client=200`, name: file.name || 'bestand', type: file.type, headers: { ...h, slug, Accept: 'application/json', 'Content-Type': file.type || 'application/octet-stream' } });
+  if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'loket', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : 'KU Loket heeft je bestand niet aanvaard.' });
+  return r;
+}
+const mine = { ...through('loket', MI), saveFace: async (at, photo) => { await toLoket('ZC_MI_ADRES_SRV', 'StudentFotoSet', photo, `${at.id}|STU`); await live.newFace().catch(() => {}); } };
 
 /* ---- back to the original */
 export function leave(p = S.path) {
@@ -131,7 +145,7 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), open: () => say({ op: 'upOpen' }) };
 
 export const api = {
-  ...live, kurt, printer, alma: AL, sport: SP, attest, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, alma: AL, sport: SP, attest, mine, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: async (v, q, name) => say({ op: 'save', url: await signed(q.url), name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),

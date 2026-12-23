@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { Btn, Empty, I, Note, Skel } from '../kit.jsx';
 import { failed, Oops, Page } from '../parts.jsx';
 import { api, H, refresh, toast, useData } from '../store.js';
-import { dLong, hm } from '../util.js';
+import { dDate, dow, hm } from '../util.js';
 import { Which, whichOf } from './pick.jsx';
 
 const kept = {}; // what you were writing, per ISP
@@ -23,7 +23,7 @@ export function IspTalk() {
     <Page title="Vraag over je ISP" sub={x.reg.name} acts={back} narrow>
       <Which list={data} cur={x} onPick={redraw} />
       {x.open ? <>
-        {x.list.length ? <ol class="itk">{x.list.map((m) => <li key={m.id}><div><b>{m.who || 'Bericht'}</b><time>{m.at ? `${dLong(m.at)}, ${hm(m.at)}` : ''}</time></div><p>{m.text}</p></li>)}</ol> : <Note icon={I.MessageCircle}>Je schreef hier nog niets. Alles wat je hier vraagt, ziet je ISP-verantwoordelijke bij je ISP staan.</Note>}
+        {x.list.length ? <ol class="itk">{x.list.map((m) => <li key={m.id}><div><b>{m.who || 'Bericht'}</b><time>{m.at ? `${dow(m.at)} ${dDate(m.at)}, ${hm(m.at)}` : ''}</time></div><p>{m.text}</p></li>)}</ol> : <Note icon={I.MessageCircle}>Je schreef hier nog niets. Alles wat je hier vraagt, ziet je ISP-verantwoordelijke bij je ISP staan.</Note>}
         <form class="form itk-f" onSubmit={send}><label><span>Je bericht</span><textarea rows={5} value={kept[k] || ''} placeholder="Wat wil je vragen of uitleggen over je ISP?" onInput={(e) => { kept[k] = e.currentTarget.value; redraw(); }} /></label><div><Btn kind="pri" type="submit" busy={busy} disabled={!(kept[k] || '').trim()}>Versturen</Btn></div></form>
       </> : null}
       {mails.length || x.url ? <section class="itk-o"><h3>{x.open ? 'Liever op een andere manier?' : 'Zo bereik je je ISP-verantwoordelijke'}</h3>

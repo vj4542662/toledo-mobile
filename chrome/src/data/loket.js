@@ -12,7 +12,7 @@ export async function get(svc, path, headers, as) {
   try { const r = await ask(ROOT + svc + '/' + at200(path + (path.includes('?') ? '&' : '?') + '$format=json'), { headers, as: as || 'json', ...(as ? { headers: { Accept: 'application/json', ...headers } } : {}) }); inAt = Date.now(); return r; } catch (e) { if (e.auth) inAt = 0; throw e; }
 }
 /** every change needs a key that belongs to your session at KU Loket */
-async function key(svc) {
+export async function key(svc) {
   await signedIn();
   const t = await ask(ROOT + svc + '/' + at200(''), { method: 'HEAD', as: 'token', headers: { 'X-CSRF-Token': 'Fetch' } });
   if (!t || /required/i.test(t)) throw new NetError('geen sleutel', { at: 'loket', auth: true, status: 401 });

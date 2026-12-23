@@ -69,7 +69,7 @@ export async function handIn() {
     if (r.off) return { reg: r, can: false, list: [], remarks: [], ask: {} };
     const a = await get(S, key('indienen', r) + '/toOposBooked', undefined, 'all'), h = a.said || {}; let s = String(h.sequentiality_header || ''); try { s = decodeURIComponent(s); } catch { /* not encoded */ } const [seq = '', req = ''] = s.split('|');
     const first = l.slice(0, i).some((x) => x.status === 'NI' && x.open && !x.off), said = [...remarks(h.validation_messages_submit), ...(first && r.prio > 1 ? remarks('1 SUBMIT_NotSubmitAble E') : [])];
-    return { reg: r, can: mayChange(r) && !said.some((x) => x.sev === 'E'), list: rows(JSON.parse(a.text || '{}')).map((x) => ({ code: str(x.ectsCode), t: plain(x.description), sp: num(x.credits), sem: PER(x.offerPeriod), note: plain(x.extraInfo) })), remarks: said, ask: { first: r.first, seq: /X/.test(seq), req: /X/.test(req) } };
+    return { reg: r, can: mayChange(r) && !said.some((x) => x.sev === 'E'), list: rows(JSON.parse(a.text || '{}')).map((x) => ({ code: str(x.ectsCode), t: plain(x.description), sp: num(x.credits), sem: PER(x.offerPeriod), note: plain(x.extraInfo).replace(/^\d+$/, '') })), remarks: said, ask: { first: r.first, seq: /X/.test(seq), req: /X/.test(req) } };
   }));
 }
 /** hands your ISP in, for good. Asked once and never again by itself; afterwards KU Loket has to say that it is in */
