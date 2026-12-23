@@ -43,7 +43,8 @@ export function Mini({ value, onPick, items, range }) {
   );
 }
 
-function Grid({ days, items, onOpen, onNew, one }) {
+/** still: only to look at, as in the choice of lesson series; an item can bring its own class along (cls) */
+export function Grid({ days, items, onOpen, onNew, one, still }) {
   useTick(6e4);
   const el = useRef(null), t = now();
   const [room, setRoom] = useState(0);
@@ -58,7 +59,7 @@ function Grid({ days, items, onOpen, onNew, one }) {
   const dues = days.map((d) => items.filter((x) => isTop(x) && (x.full ? x.start < addDays(d, 1) && x.end > d : dayDiff(x.start, d) === 0)));
   return (
     <div class="wk" style={{ '--n': days.length }}>
-      <div class="wk-h"><span class="wk-w">W{weekNo(days[0])}</span>{days.map((d) => <button type="button" key={d} class={cx('wk-d', dayDiff(d, t) === 0 && 'now')} onClick={() => go('/agenda/dag/' + ymd(d))}><small>{days.length > 1 ? dowS(d) : dow(d)}</small><b>{dayNum(d)}</b></button>)}</div>
+      <div class="wk-h"><span class="wk-w">W{weekNo(days[0])}</span>{days.map((d) => <button type="button" key={d} class={cx('wk-d', dayDiff(d, t) === 0 && 'now', still && 'still')} tabIndex={still ? -1 : undefined} onClick={still ? undefined : () => go('/agenda/dag/' + ymd(d))}><small>{days.length > 1 ? dowS(d) : dow(d)}</small><b>{dayNum(d)}</b></button>)}</div>
       {dues.some((l) => l.length) ? <div class="wk-a"><span class="wk-w" title="Deadlines"><I.Clock size={14} /></span>{dues.map((l, i) => <div key={i}>{l.map((x) => <button type="button" key={x.id} class={cx('due', x.done && 'done')} style={cvars(colorOf(x))} onClick={(e) => onOpen(x, e)} title={x.title}>{x.done ? <I.Check size={12} /> : null}<span>{x.title}</span></button>)}</div>)}</div> : null}
       <div class="wk-s scroll" ref={el}>
         <div class="wk-b" style={{ height: hrs.length * hourH }}>
@@ -69,7 +70,7 @@ function Grid({ days, items, onOpen, onNew, one }) {
               {lanes(timed.filter((x) => x.start < addDays(d, 1) && x.end > d)).map(({ x, col, n }) => {
                 const hgt = Math.max(24, y(x.end, d) - y(x.start, d) - 3);
                 return (
-                  <button type="button" key={x.id} class={cx('ev', x.kind, x.end < t && 'past', hgt < 40 ? 'flat' : hgt < 86 && 'mid', hgt < 64 && 'two')} title={[x.title, hours(x), x.room ? [x.room.code, x.room.name].filter(Boolean).join(', ') : x.place].filter(Boolean).join('\n')} onClick={(e) => onOpen(x, e)} style={{ ...cvars(colorOf(x)), top: y(x.start, d) + 1, height: hgt, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}>
+                  <button type="button" key={x.id} class={cx('ev', x.kind, x.cls, x.end < t && !still && 'past', hgt < 40 ? 'flat' : hgt < 86 && 'mid', hgt < 64 && 'two')} title={[x.title, hours(x), x.room ? [x.room.code, x.room.name].filter(Boolean).join(', ') : x.place].filter(Boolean).join('\n')} onClick={(e) => onOpen(x, e)} style={{ ...cvars(colorOf(x)), top: y(x.start, d) + 1, height: hgt, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}>
                     <b><Name x={x} one={one} /></b><span>{n > 1 && days.length > 1 ? hm(x.start) : hours(x)}</span>{x.room || x.place ? <span class="r">{x.room ? x.room.name || x.room.code : x.place}</span> : null}
                   </button>
                 );

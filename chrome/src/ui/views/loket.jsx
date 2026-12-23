@@ -5,6 +5,7 @@ import { Btn, Empty, Find, I, IconBtn, Note } from '../kit.jsx';
 import { Page } from '../parts.jsx';
 import { api, H, refresh } from '../store.js';
 import { cx, matches } from '../util.js';
+import { Ask } from './faq.jsx';
 
 export const loketUrl = (app, tab) => `https://webwsp.aps.kuleuven.be/sap/bc/ui2/flp?sap-language=NL#${app}-display${tab ? `&/?tab=${tab}` : ''}`;
 
@@ -24,6 +25,10 @@ function DemoLoket({ cur }) {
   return <div class="dml"><Note icon={I.Eye}>In dit voorbeeld zie je een tekening. In de extensie staat hier het scherm van KU Loket zelf{cur ? `, meteen op "${cur.t}"` : ''}.</Note>{L.map(([t, l]) => <div key={t}><h4>{t}</h4>{l.map(([n, sp, on]) => <div class={cx('dml-r', on && 'on')} key={n}><i>{on ? <I.Check size={14} /> : null}</i><b>{n}</b><span>{sp} sp</span></div>)}</div>)}</div>;
 }
 
+const Wiz = ({ steps, cur }) => <ol class="wiz">{steps.list.map((s, n) => <li key={s.id} class={cx(s === cur && 'on', steps.P[s.id].ok && 'ok')}><a href={H('/isp/' + s.id)}><i>{steps.P[s.id].ok ? <I.Check size={14} /> : n + 1}</i>{s.t}</a></li>)}</ol>;
+/** the four steps of the ISP above a step that has a screen of its own */
+export const StepBar = ({ steps, cur }) => <header class="lf-h"><a class="ib" href={H('/isp')} title="Terug naar Mijn ISP" aria-label="Terug"><I.ArrowLeft size={20} /></a><Wiz steps={steps} cur={cur} /><Ask to="isp">Vragen over je ISP</Ask></header>;
+
 export function LoketFrame({ app, tab, steps, back, title, sub }) {
   const x = loketById(app), el = useRef(null);
   const [wait, setWait] = useState(true), [help, setHelp] = useState(true), [src, setSrc] = useState('');
@@ -37,7 +42,7 @@ export function LoketFrame({ app, tab, steps, back, title, sub }) {
     <div class="lf">
       <header class="lf-h">
         <a class="ib" href={H(back ? back.p : '/loket')} title={'Terug naar ' + (back ? back.t : 'KU Loket')} aria-label="Terug"><I.ArrowLeft size={20} /></a>
-        {steps ? <ol class="wiz">{steps.list.map((s, n) => <li key={s.id} class={cx(s === cur && 'on', steps.P[s.id].ok && 'ok')}><a href={H('/isp/' + s.id)}><i>{steps.P[s.id].ok ? <I.Check size={14} /> : n + 1}</i>{s.t}</a></li>)}</ol> : <div class="m"><h1>{title || (x && x.n) || 'KU Loket'}</h1><small>{sub || (x && x.d)}</small></div>}
+        {steps ? <Wiz steps={steps} cur={cur} /> : <div class="m"><h1>{title || (x && x.n) || 'KU Loket'}</h1><small>{sub || (x && x.d)}</small></div>}
         <IconBtn icon={I.HelpCircle} label="Uitleg bij dit scherm" on={help && !!cur} onClick={() => setHelp(!help)} style={cur ? null : { display: 'none' }} />
         <Btn kind="line" small icon={I.ExternalLink} href={loketUrl(app, tab)} newTab>Nieuw tabblad</Btn>
       </header>

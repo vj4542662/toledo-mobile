@@ -162,6 +162,17 @@ const isp = {
   ].map((g) => ({ t: g.t, c: g.c.map(([code, t, sp, sem]) => ({ code, t, sp, sem, st: 'now' })) })),
 };
 isp.sp = { s1: 38, s2: 18, y: 4 };
+/* ---- lesson series: [course, part, chosen, [name, day of the week, from, to, room, full]] */
+const SER = [
+  ['HAW21A', 'Hoorcollege', 0, [['Reeks 1', 1, '08:30', '10:30', 'agora']]], ['HAW21A', 'Oefenzitting', 1, [['Reeks 1', 1, '11:00', '12:30', 'oef'], ['Reeks 2', 3, '11:00', '12:30', 'oef']]],
+  ['HAW22B', 'Hoorcollege', 0, [['Reeks 1', 2, '08:30', '10:30', 'noord']]], ['HAW22B', 'Oefenzitting', 0, [['Reeks 1', 5, '11:15', '12:45', 'oef'], ['Reeks 2', 4, '08:30', '10:00', 'oef', true]]],
+  ['HAW23C', 'Hoorcollege', 0, [['Reeks 1', 5, '09:00', '11:00', 'noord']]], ['HAW23C', 'Oefenzitting', -1, [['Reeks 1', 2, '14:00', '16:00', 'pc'], ['Reeks 2', 3, '11:30', '13:30', 'pc'], ['Reeks 3', 5, '14:00', '16:00', 'pc', true]]],
+  ['HAW24D', 'Hoorcollege', 0, [['Reeks 1', 3, '08:30', '10:30', 'agora']]], ['HAW28H', 'Hoorcollege', 0, [['Reeks 1', 1, '13:30', '15:30', 'zuid']]], ['HAW25E', 'Hoorcollege', 0, [['Reeks 1', 4, '10:30', '12:30', 'oost']]],
+  ['HAW26F', 'Practicum', 0, [['Reeks 1', 4, '13:30', '15:30', 'pc'], ['Reeks 2', 2, '16:15', '18:15', 'pc']]], ['HAW27G', 'Werkcollege', 0, [['Reeks 1', 2, '10:45', '12:15', 'lng']]],
+].map(([code, part, on, opts], i) => ({ code, part, id: 'set' + i, on, opts }));
+const series = () => ({ open: true, date: isp.series.date, courses: [...new Set(SER.map((s) => s.code))].map((code) => ({ id: code, code, t: by(code).title, parts: SER.filter((s) => s.code === code).map((s) => ({ id: s.id, t: s.part, sets: [{ id: s.id, must: true, edit: true, opts: s.opts.map(([t, , , , , full], n) => ({ id: `${s.id}-${n}`, t, full: !!full, on: n === s.on })) }] })) })) });
+const seriesTimes = (ids) => SER.flatMap((s) => s.opts.flatMap(([, d, a, b, r], n) => (ids.includes(`${s.id}-${n}`) ? Array.from({ length: 13 }, (_, w) => addDays(fromYmd('2026-09-20'), w * 7 + d)).map((x) => ({ id: ymd(x), opt: `${s.id}-${n}`, start: at(x, a), end: at(x, b), room: R[r][0] })) : [])));
+const saveSeries = (l) => { l.forEach((x) => { const s = SER.find((y) => y.id === x.set); if (s && x.add[0]) s.on = Number(x.add[0].split('-')[1]); }); isp.series = { ...isp.series, left: SER.filter((s) => s.on < 0).length }; };
 const RK = [['A', 16, 20, 31, 11], ['B', 14, 15.9, 72, 26], ['C', 12, 13.9, 88, 32], ['D', 11, 11.9, 52, 19], ['E', 10, 10.9, 33, 12]];
 const res = (code, t, sp, r, rank) => ({ code, t, sp, n: r, r: r === null ? 'Vrijgesteld' : '', st: r === null ? 'Vrijgesteld' : 'Geslaagd', ok: r === null || r >= 10, tries: 1, rk: rank ? RK.map(([g, lo, hi, n, pct]) => ({ g, lo, hi, n: n + ((code.charCodeAt(4) * 7 + n) % 19), pct, me: g === rank })) : [] });
 const study = [{ id: 's1', name: 'Bachelor in de handelswetenschappen', active: true, pct: 71.36, total: 180, got: 120, now: 60, years: [
@@ -186,7 +197,7 @@ export const mock = {
   exams: () => wait(exams, 60),
   updates: () => wait(updates, 60),
   mail: () => wait({ unread: 4 }, 20),
-  isp: () => wait(isp, 60),
+  isp: () => wait({ ...isp }, 60), series: () => wait(series(), 90), seriesTimes: (ids) => wait(seriesTimes(ids), 160), saveSeries: (l) => { saveSeries(l); return wait(1, 350); },
   study: () => wait(study, 60),
   course: (pk) => wait(C.find((c) => c.pk === pk), 20),
   contents: (pk) => wait(contents(pk), 90),

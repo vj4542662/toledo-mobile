@@ -3,10 +3,11 @@ import { Btn, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page, Source } from '../parts.jsx';
 import { ISP_STATUS, SOURCES, ispState } from '../notices.js';
 import { useCourses, useExams, useIsp } from '../shell.jsx';
-import { H } from '../store.js';
+import { api, H } from '../store.js';
 import { cvars, cx, dDate, dayDiff, now, plural } from '../util.js';
 import { Ask } from './faq.jsx';
 import { LoketFrame } from './loket.jsx';
+import { Series } from './series.jsx';
 
 /** our four steps and the screen of KU Loket behind each: w says what it is about, k what KU Loket calls it */
 export const ISP_STEPS = [
@@ -51,6 +52,7 @@ export function Isp({ step }) {
   if (err) return <Oops icon={I.IdCard} title="Je ISP laadt niet" err={err} reload={reload} />;
   if (!isp) return <Empty icon={I.IdCard} title="Je hebt nog geen ISP voor dit jaar" action={<Btn href={H('/loket/zr_1027')}>Mijn inschrijvingen</Btn>}>Je ISP opent zodra je inschrijving actief is, ten vroegste begin september. Je krijgt dan een mail.</Empty>;
   const P = progress(isp, exams), st = ispState(isp);
+  if (s && s.id === 'uurrooster' && api.saveSeries) return <Series steps={{ list: ISP_STEPS, P }} cur={s} />;
   if (s) return <LoketFrame app={s.app} tab={s.tab} steps={{ list: ISP_STEPS, cur: s, P }} back={{ t: 'Mijn ISP', p: '/isp' }} title={s.t} />;
   const S = ISP_STATUS[isp.status] || {}, total = isp.sp.s1 + isp.sp.s2 + isp.sp.y, cur = ISP_STEPS.find((x) => P[x.id].ok === false) || (P.indienen.ok ? null : ISP_STEPS[3]);
   const col = {}; (courses || []).forEach((c) => { if (c.code) col[c.code] = c; });
