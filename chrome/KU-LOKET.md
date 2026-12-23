@@ -5,13 +5,14 @@ is a service under `/sap/opu/odata/sap/<service>/`; `$metadata` there says which
 service is `SAP` in `src/net.js`. That list is part of the core: it already holds every service below, so a new screen needs no new core.
 
 **Nothing below was ever sent to the real KU Loket when it changes something.** The changes are known from the code of its screens and are
-tested against `test/mock/loket.mjs`.
+tested against `test/mock/loket.mjs` (ISP and exams) and `src/data/pretend-loket.js` (the rest). That last one holds raw answers in the shapes of
+the real ones and also feeds the demo, so a new screen runs its real code there: add its service to `GET`, `MERGE` or `POST`.
 
 | Screen | Service | Ours |
 | --- | --- | --- |
 | 0442 ISP | ZC_ISP_ST_OPO_SRV | yes |
 | 0363 exam timetable | ZC_IER_SRV | yes |
-| 1027 enrolments | ZC_MI_LOOPBAAN_SRV | |
+| 1027 enrolments | ZC_MI_LOOPBAAN_SRV | yes |
 | 1009 re-enrolment | ZC_HERINSCHRIJVING_SRV | |
 | 0332 exemptions | ZC_ST_VRIJ_AANVRAAG_SRV | |
 | 0292 thesis upload | ZA_ALG_PERS_SRCH_SRV, ZC_CI_UPLOAD_SRV | |
@@ -19,11 +20,11 @@ tested against `test/mock/loket.mjs`.
 | 0187 statutes | ZC_STATUUT_SRV | |
 | 0358 using facilities | ZC_FAC_INZ_SRV | |
 | 1010 MOBIB | ZC_MOBIB_SRV | |
-| 1013 personal data | ZC_MI_ADRES_SRV, ZA_ADDRESS_SRV | |
-| 1006 finances | ZC_MY_FIN_SRV | |
-| 1012 privacy | ZC_INSCH_STUDENT_SRV | |
+| 1013 personal data | ZC_MI_ADRES_SRV, ZA_ADDRESS_SRV | yes |
+| 1006 finances | ZC_MY_FIN_SRV | yes |
+| 1012 privacy | ZC_INSCH_STUDENT_SRV | yes |
 | 0216 timetable as a list | ZC_EP_SCHEDULE_SRV | |
-| 1014 calendar link | ZC_EP_ICAL_SRV | |
+| 1014 calendar link | ZC_EP_ICAL_SRV | yes |
 | 1015 rooms | ZL_RE_LOK_BEZ_SRV | |
 | 1005 report a defect | ZL_PM_MELDING_SRV | |
 | 0275 medical certificate | ZL_VGM_STUDENT_SRV | |
@@ -97,9 +98,30 @@ tested against `test/mock/loket.mjs`.
   of your moment with `{deregistered: true}`; it costs the exam chance for good.
 - The exam card is a pdf that KU Loket makes in its own screen, so that button opens KU Loket.
 
+## Your own data (`data/mine.js`, `views/mine.jsx`, `money.jsx`, `details.jsx`; windows and fields in `ui/form.jsx`)
+
+- 1027: `AcademicYearSet?$expand=toProgramSet/toOptionSet`, `TekstSet` (INTRO). Only the years KU Loket calls current or future.
+- 1012: per row of `InstitutionSet`: `BlockSet` (acjaar, instelling, applicationCode '0', toepassing 'STU') says which questions are asked: blok
+  062 with subblok 621 … 629, see `ASK`. `LongTextSet` (rubriek PRIVACY) holds the texts; one that starts with "Privacy vraag" is only a
+  placeholder. `PrivacySet(username='0',institution,toepassing)`: X yes, - no, empty = not answered. KU Loket saves only when every question
+  it asks has an answer, and wants the whole thing back.
+- 1014: `StudentSet` → `Schedulelink`. A MERGE of `StudentSet('<Studentid>')` with only `{Studentid}` makes a new link; it may take a while.
+- 1006: `StudentSet('0')?$expand=toSaldo/toJaarSaldo,toSaldo/toVerrichtingen`, one saldo per institution. More than 0 = to pay, less = you get it
+  back. `Wanbetalerstatus` 01 reminder, 02 last reminder, 03 blocked, 04 blocked from a date. A year:
+  `JaarSaldoSet(InstellingId,StudentId,Academiejaar)?$expand=toKostengroepen/toKosten,toModules,toProgrammas,toDerdeBetalerRegs`; `UitstelTot` is the
+  day a cost has to be paid by, `toKosten` is empty when nothing is open. Changing: MERGE `StudentSet('<Id>')` with ReknrIns (study fee paid
+  back), ReknrOnk (expenses, only when `ToonReknrOnk`), EmailadresRekopvolger, RelatieRekopvolger.
+  Someone else pays (derde betaler, only when `DerdeBetalerTypes`): `RegistreerDerdeBetaler`, a form with an invoice address. Ours links to KU Loket.
+- 1013: `PersonalInfoSet(toepassing='STU',instelling)`, `CorrEmailAddressSet`, `BlockSet` (blok 004/001 call name, 004/002 private mail, 005 home,
+  006 where you stay, 007 emergency, 009 work, 010 abroad, 014 photo), `LongTextSet` by `longTextId`. `corrAddress` A001 home, A002 where you stay,
+  A003 work, A004 abroad. The home address can't be changed here. Saving: MERGE of the whole object plus toepassing and instelling.
+  KU Loket's own rules: gsm and private mail are needed, all fields of the emergency contact, a call name starts with a capital.
+  Photo: POST `StudentFotoSet`, the file itself, header `slug: <instelling>|STU`, cut to 3 by 4.
+- `ZA_ADDRESS_SRV`: `CountrySet`, `StateSet` (countryCode), `CitySet` (country and search; only Belgium has towns, `region` is the province that goes
+  in `state`), `StreetSet` (countryCode, postalCode, name).
+
 ## The other screens: what they call
 
-- 1027: TekstSet, AcademicYearSet, ProgramSet, OptionSet; reads only.
 - 0332: reads RegistrationSet ModuleRequestSet TeachingActivityRequestSet NameValueSet AttachmentSet AcquiredCreditSet ModuleComponentSet
   PriorCourseOfStudySet ModuleSet LongTextSet; creates ModuleRequestSet, attachments.
 - 0292: zipSet ThesisSupervisorLinkSet thesises attachments supervisors coSupervisors evaluators files voorzitterSet verslaggeverSet assessorSet
@@ -107,12 +129,7 @@ tested against `test/mock/loket.mjs`.
 - 1009: StudentSet(0) InstitutionSet ApplicationSet ApplicationStatusSet RubriekSet LongTextSet CommunicationSet; creates and changes ApplicationSet.
 - 1001: creates mijnFormulierenSet gezinSet studiesSet, removes DocumentSet, many changesets; checkToelageStudent checkTussenkomsten
   controleBijlagen controleCampus controleRekening controleTelnr versturenMail verwijderAanvraag.
-- 1006: SaldoSet JaarSaldoSet(StudentId,InstellingId,Academiejaar) DerdeBetalerSet DerdeBetalerRegSet StudentSet(0); changes the last three;
-  RegistreerDerdeBetaler (POST).
-- 1012: InstitutionSet LongTextSet BlockSet, PrivacySet(username,institution,toepassing); changes PrivacySet.
-- 1013: PersonalInfoSet(toepassing,instelling) CorrEmailAddressSet BlockSet LongTextSet StateForCitySet InstitutionSet StudentFotoSet, and from
-  ZA_ADDRESS_SRV StateSet NationalitySet LanguageSet CitySet StreetSet CountrySet with validate… functions; changes PersonalInfoSet.
-- 1014: StudentSet, changed to switch the calendar link on. 0216: Users AcademicCals Events, and a Pdf.
+- 0216: Users AcademicCals Events, and a Pdf.
 - 1015: TimeSlotSet RoomSet EquipmGroupSet FileTypeSet UserSet CustomerSet TextSet; creates ReservationSet and RequestSet, removes RoomRequestedSet.
 - 1005: prefBuildings notifs attachments contactPersons funcLocations spaces configs messages.
 - 1010: StudentSet(0) DossierSet TrajectSet, RegistreerMobibnummer?Mobibnummer=… 0275: types diplomas documents pdfs. 0184: PeriodeSet BoekingSet
