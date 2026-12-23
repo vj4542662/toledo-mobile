@@ -467,3 +467,7 @@ div.pp:hover{background:none}
 
 /* ---- what it is made with */
 .cred{display:grid;gap:9px;margin:0 0 12px;padding:0;list-style:none}.cred a{font-weight:700}.cred small{color:var(--ter);margin-left:4px}
+
+/* ---- what is new */
+.news{display:grid;gap:12px;margin:0!important}.news li{padding:0!important}.news li::before{display:none}.news b{font-weight:800}.news small{margin-left:8px;color:var(--ter);font-size:12.5px}.news p{margin-top:1px!important}
+section>.opts+.expl{margin-top:10px}

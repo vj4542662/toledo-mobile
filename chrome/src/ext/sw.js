@@ -1,14 +1,15 @@
-/* The service worker. It asks other sites on behalf of our pages, switches the extension on and off, saves files,
-   and passes work to the page that writes out weblectures. Apart from opening Toledo right after it is installed, it never
-   starts anything on its own. */
+/* The service worker, apart from the updates (up.js). It asks other sites on behalf of our pages, switches the extension
+   on and off, saves files, and passes work to the page that writes out weblectures. Apart from opening Toledo right after it
+   is installed, it never starts anything on its own. */
 import { allowed, BIZZ, direct, DOOR, KALTURA, LOKET, MEDIA, PORTAL, SEARCH, ULTRA } from '../net.js';
 import { transcribe } from '../transcribe/desk.js';
 
 const HOSTS = [PORTAL, ULTRA];
+const DIR = new URL('.', location.href).pathname.slice(1); // the folder of this version, such as 0.3.0/
 const SCRIPTS = [
-  { id: 'tmx-app', matches: [PORTAL + '/portal*', ULTRA + '/ultra*'], js: ['boot.js'], runAt: 'document_start' },
-  { id: 'tmx-loket', matches: [LOKET + '/sap/bc/ui2/*'], js: ['loket.js'], runAt: 'document_start', allFrames: true },
-  { id: 'tmx-video', matches: [KALTURA + '/*'], js: ['video.js'], runAt: 'document_start', allFrames: true, world: 'MAIN' },
+  { id: 'tmx-app', matches: [PORTAL + '/portal*', ULTRA + '/ultra*'], js: [DIR + 'boot.js'], runAt: 'document_start' },
+  { id: 'tmx-loket', matches: [LOKET + '/sap/bc/ui2/*'], js: [DIR + 'loket.js'], runAt: 'document_start', allFrames: true },
+  { id: 'tmx-video', matches: [KALTURA + '/*'], js: [DIR + 'video.js'], runAt: 'document_start', allFrames: true, world: 'MAIN' },
 ];
 
 /* ---- on and off. Off means off: no script of ours runs on Toledo any more. */
@@ -18,7 +19,7 @@ const settle = () => (turn = turn.then(async () => {
   const on = await isOn(), have = await chrome.scripting.getRegisteredContentScripts();
   if (have.length) await chrome.scripting.unregisterContentScripts({ ids: have.map((s) => s.id) });
   if (on) await chrome.scripting.registerContentScripts(SCRIPTS);
-  const f = (n) => `icons/${on ? 'on' : 'off'}-${n}.png`;
+  const f = (n) => `/${DIR}icons/${on ? 'on' : 'off'}-${n}.png`;
   await chrome.action.setIcon({ path: { 16: f(16), 32: f(32), 48: f(48) } });
   await chrome.action.setTitle({ title: on ? 'Toledo Desktop staat aan' : 'Toledo Desktop staat uit' });
   return on;

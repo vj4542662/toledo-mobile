@@ -5,6 +5,7 @@ import { notices } from '../notices.js';
 import { sideCourses, useAgenda, useCourses, useExams, useIsp, useUpdates } from '../shell.jsx';
 import { plain } from '../clean.js';
 import { api, H, savePref, useData, useKept, useS } from '../store.js';
+import { upNotices } from '../update.jsx';
 import { addDays, cap, cvars, cx, dLong, dayDiff, durWords, hm, now, plural, sod } from '../util.js';
 
 /** one or two sentences about the day, the way you would say it */
@@ -27,11 +28,11 @@ export function Notices({ limit = 3 }) {
   const { data: isp } = useIsp();
   const { data: exams } = useExams();
   const { data: info } = useData(api.info ? 'info' : null, () => api.info(), 30 * 6e4);
-  const { gone } = useS();
+  const st = useS(), { gone } = st;
   // what Toledo itself has to say, such as planned maintenance, comes first
   const own = (info || []).map((x) => ({ id: 'info-' + x.id, tone: 'calm', icon: I.Info, title: x.title || 'Bericht van Toledo', text: plain(x.text).slice(0, 280), act: x.url ? { t: 'Meer lezen', url: x.url } : null }));
   const hello = { id: 'welkom', tone: 'calm', icon: I.BookOpen, title: 'Dit is Toledo Desktop', text: 'Wil je even de gewone Toledo terug? Klik dan rechtsboven in Chrome op het icoon van de extensie. Zie je het niet? Klik op het puzzelstukje en daarna op de speld naast Toledo Desktop.' };
-  const list = [...own, ...notices({ isp, exams: exams || [] }), ...(api.demo ? [] : [hello])].filter((n) => !(gone || []).includes(n.id));
+  const list = [...own, ...notices({ isp, exams: exams || [] }), ...upNotices(st), ...(api.demo ? [] : [hello])].filter((n) => !(gone || []).includes(n.id));
   if (!list.length) return null;
   return (
     <div class="nots">
@@ -39,7 +40,7 @@ export function Notices({ limit = 3 }) {
         <div class={cx('nt', n.tone, i && 'slim')} key={n.id}>
           <span class="nt-i"><n.icon size={i ? 18 : 22} /></span>
           <div class="m"><b>{n.title}</b><p>{n.text}</p></div>
-          {n.act ? <Btn kind={i ? 'line' : 'pri'} small={!!i} href={n.act.url || H(n.act.p)} newTab={!!n.act.url}>{n.act.t}</Btn> : null}
+          {n.act ? <Btn kind={i ? 'line' : 'pri'} small={!!i} {...(n.act.run ? { onClick: n.act.run, busy: n.act.busy } : { href: n.act.url || H(n.act.p), newTab: !!n.act.url })}>{n.act.t}</Btn> : null}
           {n.tone === 'calm' ? <IconBtn icon={I.X} size={16} label="Verbergen" onClick={() => savePref('gone', [...(gone || []).slice(-30), n.id])} /> : null}
         </div>
       ))}

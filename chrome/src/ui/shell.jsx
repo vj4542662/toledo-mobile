@@ -5,6 +5,7 @@ import { Avatar, IconBtn, I, KindIcon, Mark, MenuItem, Pop, Tag, extKind } from 
 import { ispState } from './notices.js';
 import { isNew } from './parts.jsx';
 import { api, go, H, S, savePref, set, toast, useData, useS } from './store.js';
+import { newer } from '../ext/version.js';
 import { cvars, cx, fold, matches, modKey, words } from './util.js';
 
 export const useCourses = () => useData('courses', () => api.courses(), 5 * 6e4);
@@ -49,7 +50,7 @@ export function Side() {
         <Item p="/studie" icon={I.TrendingUp}>Studievoortgang</Item>
         <Item p="/loket" icon={I.LayoutGrid}>KU Loket</Item>
       </nav>
-      <div class="side-foot"><Item p="/instellingen" icon={I.Settings}>Instellingen</Item>{api.demo ? <p class="side-d">Niet-officieel voorbeeld. Alle gegevens zijn verzonnen.</p> : null}</div>
+      <div class="side-foot"><Item p="/instellingen" icon={I.Settings} n={api.up && newer((S.up || {}).v, api.version) ? 'nieuw' : 0}>Instellingen</Item>{api.demo ? <p class="side-d">Niet-officieel voorbeeld. Alle gegevens zijn verzonnen.</p> : null}</div>
     </aside>
   );
 }
@@ -133,7 +134,7 @@ export function Top() {
 /* ---- search: screens and courses at once, files and pages from Toledo's own search while you type */
 const SCREENS = [
   ['Vandaag', '/', I.House, 'start home'], ['Agenda', '/agenda', I.CalendarDays, 'rooster uurrooster lessen kalender'], ['Updates', '/updates', I.Bell, 'meldingen aankondigingen nieuw'], ['Berichten', '/berichten', I.MessageCircle, 'messages chat'], ['Cijfers', '/cijfers', I.Award, 'punten resultaten gradebook'],
-  ['Alle vakken', '/vakken', I.Layers, 'cursussen communities'], ['Inschrijven voor een cursus of community', '/inschrijven', I.UserPlus, 'enroll toevoegen'], ['Mijn ISP', '/isp', I.IdCard, 'studieprogramma vakkenpakket deadline'], ['Examens', '/examens', I.GraduationCap, 'ier examenrooster'], ['Studievoortgang', '/studie', I.TrendingUp, 'punten studiepunten resultaten'], ['Groepswerken', '/groepen', I.Users, 'groep'], ['Instellingen', '/instellingen', I.Settings, 'donker thema uitzetten'],
+  ['Alle vakken', '/vakken', I.Layers, 'cursussen communities'], ['Inschrijven voor een cursus of community', '/inschrijven', I.UserPlus, 'enroll toevoegen'], ['Mijn ISP', '/isp', I.IdCard, 'studieprogramma vakkenpakket deadline'], ['Examens', '/examens', I.GraduationCap, 'ier examenrooster'], ['Studievoortgang', '/studie', I.TrendingUp, 'punten studiepunten resultaten'], ['Groepswerken', '/groepen', I.Users, 'groep'], ['Instellingen', '/instellingen', I.Settings, 'donker thema uitzetten versie bijwerken update'],
 ];
 export function Palette() {
   const [q, setQ] = useState('');

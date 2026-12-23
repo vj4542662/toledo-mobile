@@ -11,7 +11,7 @@ import { ahead, openSound, pieces, RATE } from './sound.js';
 const here = (f) => new URL(f, location.href).href, up = (m) => postMessage(m);
 const HOME = ['nl', 'en']; // languages you may expect in any lecture; another one has to be the main language of the recording
 const MODE = 'clean'; // without "euh" and false starts
-ort.env.wasm.wasmPaths = here('ort/');
+ort.env.wasm.wasmPaths = here(__ORT__);
 ort.env.logLevel = 'error';
 
 /* ---- what the page gets to see */
@@ -23,7 +23,7 @@ let ears = null, kind = '';
 async function listen(j) {
   if (ears) return ears;
   const gpu = navigator.gpu ? await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null) : null, f16 = !!gpu && gpu.features.has('shader-f16');
-  const small = async (f) => (await fetch(here('speech/' + f))).arrayBuffer(), json = async (f) => JSON.parse(new TextDecoder().decode(await small(f)));
+  const small = async (f) => (await fetch(here(__SPEECH__ + f))).arrayBuffer(), json = async (f) => JSON.parse(new TextDecoder().decode(await small(f)));
   if (gpu) ort.env.webgpu.powerPreference = 'high-performance';
   ort.env.wasm.numThreads = gpu || !self.crossOriginIsolated ? 1 : Math.max(1, Math.min(8, Math.ceil((navigator.hardwareConcurrency || 2) * 0.6)));
   // the fastest way this computer should be able to do it; if that fails after all, the next one

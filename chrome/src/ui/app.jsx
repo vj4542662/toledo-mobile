@@ -24,7 +24,7 @@ const Miss = () => <Empty icon={I.HelpCircle} title="Deze pagina bestaat niet" a
 const ROUTES = {
   '': () => <Home />, agenda: ([v, d]) => <Agenda view={v} day={d} />, updates: ([id]) => <Updates id={id} />, berichten: ([id]) => <AllMessages id={id} />, cijfers: () => <AllGrades />, vakken: () => <Courses />, inschrijven: () => <Enroll />,
   vak: ([pk, tab, id]) => <Course pk={pk} tab={tab || 'inhoud'} id={id} key={pk} />, isp: ([s]) => <Isp step={s} />, examens: () => <Exams />, studie: () => <Study />, groepen: () => <AllGroups />, loket: ([a, t]) => (a ? <LoketFrame app={a} tab={t} /> : <Loket />), lokaal: ([id]) => <Room id={id} key={id} />,
-  zoek: ([q]) => <Results q={q} key={q} />, instellingen: () => <Settings />, meldingen: () => <Notif />, profiel: () => <Profile />,
+  zoek: ([q]) => <Results q={q} key={q} />, instellingen: ([x]) => <Settings part={x} />, meldingen: () => <Notif />, profiel: () => <Profile />,
 };
 export const TITLES = { '': 'Vandaag', agenda: 'Agenda', updates: 'Updates', berichten: 'Berichten', cijfers: 'Cijfers', vakken: 'Alle vakken', inschrijven: 'Inschrijven', isp: 'Mijn ISP', examens: 'Examens', studie: 'Studievoortgang', groepen: 'Groepswerken', loket: 'KU Loket', zoek: 'Zoeken', instellingen: 'Instellingen', meldingen: 'Meldingen', profiel: 'Mijn profiel', lokaal: 'Lokaal' };
 

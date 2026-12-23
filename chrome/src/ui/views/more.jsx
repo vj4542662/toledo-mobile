@@ -1,10 +1,11 @@
 /* Zoekresultaten, instellingen, meldingen, profiel. */
 import { useState } from 'preact/hooks';
 import { APPS, LOKET } from '../apps.js';
-import { Avatar, Btn, Chip, Empty, Explain, I, KindIcon, Mark, Note, Seg, Skel, extKind } from '../kit.jsx';
+import { Avatar, Btn, Chip, Empty, Explain, I, KindIcon, Mark, Note, Opt, Seg, Skel, Switch, extKind } from '../kit.jsx';
 import { CourseTile, failed, Oops, Page } from '../parts.jsx';
 import { AppIcon, useCourses, useMe } from '../shell.jsx';
 import { api, go, H, savePref, toast, useData, useS } from '../store.js';
+import { Versions } from '../update.jsx';
 import { dDate, matches, plural } from '../util.js';
 
 export function Results({ q: q0 }) {
@@ -29,8 +30,6 @@ export function Results({ q: q0 }) {
   );
 }
 
-const Opt = ({ t, s, children }) => <div class="opt"><span class="m"><b>{t}</b>{s ? <small>{s}</small> : null}</span>{children}</div>;
-export const Switch = ({ on, onChange, label }) => <button type="button" class={'sw' + (on ? ' on' : '')} role="switch" aria-checked={!!on} aria-label={label} onClick={() => onChange(!on)}><i /></button>;
 /** which services of KU Leuven answer; something to send along when a page does not work */
 function Check() {
   const [r, setR] = useState(null), [busy, setBusy] = useState(false);
@@ -51,7 +50,7 @@ const MADE = [
   ['Lucide', 'https://lucide.dev', 'ISC', 'De icoontjes'],
   ['Manrope', 'https://github.com/googlefonts/manrope', 'OFL 1.1', 'Het lettertype'],
 ];
-export function Settings() {
+export function Settings({ part }) {
   const st = useS();
   return (
     <Page title="Instellingen" narrow>
@@ -66,6 +65,7 @@ export function Settings() {
       {api.transcript ? <section><div class="sec"><h2>Weblectures uitschrijven</h2></div><div class="opts">
         <Opt t="Spraakherkenning" s="Staat op je eigen computer en stuurt niets door">{api.transcript.ready && api.transcript.ready() ? <Btn small kind="danger" icon={I.Trash2} onClick={() => api.transcript.drop().then(() => toast('Verwijderd. Wat al uitgeschreven is, blijft staan.'), failed)}>Verwijderen</Btn> : <span class="sub">Nog niet opgehaald</span>}</Opt>
       </div></section> : null}
+      {api.up ? <Versions open={part === 'nieuw'} /> : null}
       {api.check ? <Check /> : null}
       <section><div class="sec"><h2>Over</h2></div>
         <Note><b>Dit is geen officiële app van KU Leuven of Toledo.</b> De extensie toont je eigen Toledo in een andere vorm. Je blijft aangemeld bij KU Leuven zelf, en je wachtwoord komt nooit bij de extensie.</Note>

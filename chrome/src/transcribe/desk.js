@@ -6,7 +6,7 @@ const store = chrome.storage.local, key = (id) => 't:' + id, FROM = [ULTRA, MEDI
 let making = null;
 async function desk() {
   if (await chrome.offscreen.hasDocument()) return;
-  making = making || chrome.offscreen.createDocument({ url: 'desk.html', reasons: ['WORKERS'], justification: 'Schrijft een weblecture uit op je eigen computer.' }).finally(() => { making = null; });
+  making = making || chrome.offscreen.createDocument({ url: new URL('desk.html', location.href).pathname.slice(1), reasons: ['WORKERS'], justification: 'Schrijft een weblecture uit op je eigen computer.' }).finally(() => { making = null; });
   await making;
 }
 const tell = (m) => chrome.runtime.sendMessage({ to: 'desk', ...m });

@@ -84,8 +84,11 @@ const TRY = [
 ];
 const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, ms: Date.now() - t, s: e.auth ? 'niet aangemeld' : e.status ? 'fout ' + e.status : String(e.message || e).slice(0, 60) }; } }));
 
+/* ---- new versions; what is known about them is in the settings "up" and "upAuto" (up.js keeps the first one) */
+const up = { look: () => say({ op: 'upLook' }), now: () => say({ op: 'upNow' }), page: () => say({ op: 'upPage' }) };
+
 export const api = {
-  ...live, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said,
+  ...live, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: (v, q, name) => say({ op: 'save', url: q.url, name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),

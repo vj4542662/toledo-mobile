@@ -55,6 +55,10 @@ export function Explain({ title, children, open: o0 = false }) {
 }
 export const Note = ({ icon: Ic = L.Info, tone, children, action }) => <div class={cx('note', tone)}><Ic size={18} /><div class="note-t">{children}</div>{action}</div>;
 
+/** a setting: what it is, a few words about it, and the thing to press */
+export const Opt = ({ t, s, children }) => <div class="opt"><span class="m"><b>{t}</b>{s ? <small>{s}</small> : null}</span>{children}</div>;
+export const Switch = ({ on, onChange, label }) => <button type="button" class={'sw' + (on ? ' on' : '')} role="switch" aria-checked={!!on} aria-label={label} onClick={() => onChange(!on)}><i /></button>;
+
 /** floating menu under a button; closes on a click outside or Escape */
 export function Pop({ button, children, align = 'right', class: c, width }) {
   const [open, set] = useState(false);

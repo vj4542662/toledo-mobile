@@ -7,10 +7,11 @@ import icon from '../assets/icon.svg';
 import { user } from '../data/portal.js';
 import { me } from '../data/ultra.js';
 import { mount } from '../ui/app.jsx';
-import { keepFresh, S, set, setApi, setDisk, setNav, setPrefs, take } from '../ui/store.js';
+import { go, keepFresh, S, set, setApi, setDisk, setNav, setPrefs, take, toast } from '../ui/store.js';
 import { api, leave, url } from './api.js';
 import { data, flushDisk, forget, onOthers, openDisk, pref, prefs } from './disk.js';
 import { guest } from './guest.js';
+import { newer } from './version.js';
 import { homeOf, toPath, toUrl } from './routes.js';
 import { HERE, watch } from './session.js';
 
@@ -50,6 +51,7 @@ async function who() {
 
 async function start(p0) {
   const app = takeOver();
+  gone(); document.addEventListener('visibilitychange', gone); // not earlier: document.open() throws every listener away
   await openDisk();
   let p = p0;
   // the way through the sign-in page forgets where you were going
@@ -73,11 +75,17 @@ async function start(p0) {
   if (!seen) await Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, 6e3))]);
   else first.catch(() => {});
   app.replaceChildren(); mount(app); keepFresh();
+  const old = pref.get('seen'), told = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', told); toast(`Bijgewerkt naar versie ${api.version}`, { t: 'Wat is er nieuw?', run: () => go('/instellingen/nieuw') }); } };
+  if (old !== api.version) { pref.set('seen', api.version); if (old && newer(api.version, old)) { document.addEventListener('visibilitychange', told); setTimeout(told, 900); } }
 }
+/** Can this page be loaded again without anyone noticing? Only when you have been somewhere else for a while, nothing is typed and nothing plays. */
+let away = 0;
+const gone = () => { away = document.hidden ? Date.now() : 0; };
+const calm = () => !!away && Date.now() - away > 5 * 6e4 && !document.querySelector('iframe,.modal') && ![...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]')].some((e) => (e.value || e.textContent || '').trim());
 
 chrome.runtime.onMessage.addListener((m, s, answer) => {
   if (s.id !== chrome.runtime.id || !m) return undefined;
-  if (m.op === 'where') answer({ mode }); else if (m.op === 'leave') { answer({ ok: 1 }); if (mode === 'app') leave(); else location.reload(); } else if (m.op === 'enter') { answer({ ok: 1 }); ss.set('tmx-orig', null); location.reload(); }
+  if (m.op === 'where') answer({ mode, calm: mode === 'app' && calm() }); else if (m.op === 'leave') { answer({ ok: 1 }); if (mode === 'app') leave(); else location.reload(); } else if (m.op === 'enter') { answer({ ok: 1 }); ss.set('tmx-orig', null); location.reload(); }
   return undefined;
 });
 let mode = 'app';

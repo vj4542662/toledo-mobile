@@ -1,0 +1,6 @@
+/* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
+export const NEWS = [
+  ['0.3.0', '2026-12-23', ['De extensie kan zichzelf bijwerken. Je wijst één keer haar map aan, daarna komen nieuwe versies er vanzelf in.']],
+  ['0.2.0', '2026-12-22', ['Weblectures uitschrijven op je eigen computer: de tekst komt naast de video en je kan ze bewaren als tekst of ondertitels.', 'Zoeken in wat er gezegd is, in één les of in alle lessen van een vak.']],
+  ['0.1.0', '2026-12-22', ['De eerste versie.']],
+];

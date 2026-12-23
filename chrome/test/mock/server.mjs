@@ -211,6 +211,18 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   if (host === 'kaltura-kaf.edu.kuleuven.cloud') return html(film(u.pathname.split('/').pop()));
   if (host === 'cfvod.kaltura.com') return state.nofilm ? send(403, 'text/plain', 'expired', { 'access-control-allow-origin': '*' }) : movie();
   if (host.endsWith('.content.blackboardcdn.com')) return send(...part(FILM, 'video/mp4').map((x, i) => { if (i === 3) delete x['access-control-allow-origin']; return x; }));
+  // GitHub with a newer version of the extension: state.site is the folder of a build, upMiss, upBad and upCut name a file that is missing, damaged or cut off halfway,
+  // drip is how many bytes a second a big file comes in
+  if (host === 'raw.githubusercontent.com') {
+    const p = u.pathname.replace(/^\/vj4542662\/toledo-mobile\/chrome-beta\//, ''), f = join(state.site || '/nergens', p), h = { 'access-control-allow-origin': '*' }, is = (k) => state[k] && p.endsWith(state[k]);
+    if (!existsSync(f) || is('upMiss')) return send(404, 'text/plain', '404: Not Found', h);
+    const b = is('upBad') ? Buffer.concat([readFileSync(f), Buffer.from(' ')]) : readFileSync(f);
+    if (state.drip && b.length > 1e6) { res.writeHead(200, { ...h, 'content-type': 'text/plain', 'content-length': b.length }); let i = 0; const t = setInterval(() => { if (res.destroyed || i >= b.length) { clearInterval(t); res.end(); } else res.write(b.subarray(i, i += Math.round(state.drip / 4))); }, 250); return undefined; }
+    if (is('upCut')) { res.writeHead(200, { ...h, 'content-type': 'text/plain', 'content-length': b.length }); return res.write(b.subarray(0, b.length / 2), () => setTimeout(() => res.destroy(), 100)); }
+    return send(200, 'text/plain; charset=utf-8', b, h);
+  }
+  // what Chrome asks about a script that was saved: state.verdict 1 = dangerous, 2 = not often seen
+  if (host === 'sb-ssl.google.com') return send(200, 'application/octet-stream', Buffer.from([8, state.verdict || 0]));
   // the speech model: huggingface.co sends you on to where the files are; state.cut drops the line after that many bytes
   if (host === 'huggingface.co' && state.nomodel) return send(404, 'text/plain', '', { 'access-control-allow-origin': '*' });
   if (host === 'huggingface.co') return send(302, 'text/plain', '', { location: 'https://cas-bridge.xethub.hf.co/' + u.pathname.split('/').pop(), 'access-control-allow-origin': '*' });
