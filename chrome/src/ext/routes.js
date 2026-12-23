@@ -5,7 +5,7 @@ import { JOURNEY, PORTAL, ULTRA } from '../net.js';
 const PK = /^_\d+_\d+$/;
 const TAB = { inhoud: 'outline', kalender: 'calendar', aankondigingen: 'announcements', discussies: 'engagement', cijfers: 'grades', berichten: 'messages', groepen: 'groups' };
 const BACK = Object.fromEntries(Object.entries(TAB).map(([a, b]) => [b, a]));
-const PORTAL_ROUTES = new Set(['agenda', 'updates', 'vakken', 'inschrijven', 'isp', 'examens', 'studie', 'loket', 'zoek', 'instellingen', 'meldingen', 'profiel', 'lokaal']);
+const PORTAL_ROUTES = new Set(['agenda', 'updates', 'vakken', 'inschrijven', 'isp', 'examens', 'studie', 'loket', 'zoek', 'instellingen', 'meldingen', 'profiel', 'lokaal', 'studieplek', 'printen']);
 export const ultraLink = (lu) => `${JOURNEY}/learningUnits/ultraLink?batchUid=${encodeURIComponent(lu)}`;
 /** where a wanted page travels along through a sign-in: everything after # survives it */
 export const WANT = '#tmx=';

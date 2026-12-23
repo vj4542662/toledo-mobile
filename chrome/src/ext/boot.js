@@ -2,6 +2,7 @@
    with a small way back (see guest.js). */
 import css1 from '../ui/style.css';
 import css2 from '../ui/views.css';
+import css3 from '../ui/services.css';
 import font from '../assets/manrope.woff2';
 import icon from '../assets/icon.svg';
 import { user } from '../data/portal.js';
@@ -32,7 +33,7 @@ function takeOver() {
     el('head', {}, el('meta', { charset: 'utf-8' }), el('meta', { name: 'viewport', content: 'width=device-width,initial-scale=1' }), el('title', {}, 'Toledo'), el('link', { rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,' + encodeURIComponent(icon) })),
     el('body', { style: 'margin:0;height:100%' }, app),
   );
-  const sheet = new CSSStyleSheet(); sheet.replaceSync(css1 + css2); document.adoptedStyleSheets = [sheet];
+  const sheet = new CSSStyleSheet(); sheet.replaceSync(css1 + css2 + css3); document.adoptedStyleSheets = [sheet];
   try { document.fonts.add(new FontFace('TM Manrope', font.buffer.slice(font.byteOffset, font.byteOffset + font.byteLength), { weight: '200 800' })); } catch { /* the system font is fine too */ }
   // scripts of the page that were already on their way must not start any more
   new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeName === 'SCRIPT') n.remove(); }))).observe(root, { childList: true, subtree: true });

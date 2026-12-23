@@ -3,7 +3,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { Avatar, Btn, Dot, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Html, Oops, Page, mailto } from '../parts.jsx';
 import { useCourses } from '../shell.jsx';
-import { api, go, H, mutate, useData } from '../store.js';
+import { api, go, H, mutate, set, useData } from '../store.js';
 import { cx, dLong, plural, say } from '../util.js';
 
 function Card({ g, c, pk, named }) {
@@ -15,7 +15,7 @@ function Card({ g, c, pk, named }) {
       {g.text ? <Html html={g.text} class="sm" /> : null}
       {g.members.length ? <ul class="mem">{g.members.slice(0, 8).map((m) => <li key={m.name}><Avatar name={m.name} size={30} me={m.me} color={m.me ? 0 : c.color} /><span>{m.me ? 'Jij' : m.name}</span></li>)}{g.members.length > 8 ? <li class="sub">en {g.members.length - 8} anderen</li> : null}</ul> : <p class="sub small">{g.n ? 'Wie erin zit, zie je pas als je lid bent.' : 'Nog niemand zit in deze groep.'}</p>}
       <div class="grp-f">
-        {g.mine ? <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => go(`/vak/${pk}/berichten`)}>Bericht</Btn><Btn small icon={I.Armchair} href="https://kurt3.ghum.kuleuven.be/" newTab>Groepslokaal</Btn>{g.canLeave ? <Btn small kind="ghost" href={to} newTab>Wisselen of verlaten</Btn> : null}</>
+        {g.mine ? <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => go(`/vak/${pk}/berichten`)}>Bericht</Btn><Btn small icon={I.Armchair} href={H('/studieplek/groep')} onClick={() => set({ kmates: others.map((m) => ({ name: m.name, email: m.email })) })}>Groepslokaal</Btn>{g.canLeave ? <Btn small kind="ghost" href={to} newTab>Wisselen of verlaten</Btn> : null}</>
           : g.canJoin && !full ? <Btn small kind="pri" icon={I.UserPlus} href={to} newTab>Kiezen op Toledo</Btn> : null}
       </div>
     </div>
@@ -41,11 +41,15 @@ export function Groups({ c, pk }) {
   if (!(data || []).length) return <Empty icon={I.Users} title={say(c, 'Nog geen groepen in dit vak')}>{say(c, 'Als de docent groepen maakt, zie je hier de jouwe, of kies je er zelf een.')}</Empty>;
   return <div class="scroll tabp"><div class="in flat">{setsOf(data).map((x) => <GroupSet {...x} c={c} pk={pk} key={x.s} />)}</div></div>;
 }
-export function AllGroups() {
+/** the groups of all your open courses: [{pk, l, c}] */
+export function useAllGroups() {
   const { data: courses } = useCourses();
   const open = useMemo(() => (courses || []).filter((c) => c.open && c.kind === 'vak'), [courses]);
   const { data } = useData(open.length ? 'grp' : null, async () => (await Promise.all(open.map((c) => api.groups(c.pk).then((l) => { mutate('grp:' + c.pk, l); return { pk: c.pk, l }; }, () => ({ pk: c.pk, l: [] }))))), 5 * 6e4);
-  const list = (data || []).map((x) => ({ ...x, c: open.find((k) => k.pk === x.pk) })).filter((x) => x.l.length && x.c);
+  return { data: data && data.map((x) => ({ ...x, c: open.find((k) => k.pk === x.pk) })).filter((x) => x.l.length && x.c) };
+}
+export function AllGroups() {
+  const { data } = useAllGroups(), list = data || [];
   const mine = list.flatMap((x) => x.l.filter((g) => g.mine).map((g) => ({ g, c: x.c })));
   // a choice that is still open: groups you can join while you have none of them yet
   const todo = list.flatMap((x) => setsOf(x.l).filter((y) => !y.l.some((g) => g.mine) && y.l.some((g) => g.canJoin)).map((y) => ({ s: y.s, c: x.c, until: y.l.find((g) => g.canJoin).until })));

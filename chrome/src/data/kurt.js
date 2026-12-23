@@ -29,7 +29,7 @@ export function openAt(l, t = now()) {
   const m = /(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/.exec(str(l.hours));
   if (l.shut || /closed/i.test(str(l.hours))) return { open: false, t: 'Vandaag gesloten' };
   if (!m) return { open: true, t: '' };
-  const a = +m[1] * 60 + +m[2], e = +m[3] * 60 + +m[4], b = e <= a ? e + 1440 : e, d = new Date(t), n = d.getHours() * 60 + d.getMinutes(), end = clock(e);
+  const a = +m[1] * 60 + +m[2], e = +m[3] * 60 + +m[4], b = e <= a ? e + 1440 : e, d = new Date(t), n = d.getHours() * 60 + d.getMinutes(), end = b === 1440 ? '24:00' : clock(e);
   if (n < a) return { open: false, soon: true, t: `Opent om ${clock(a)}` };
   if (n >= b) return { open: false, t: 'Nu gesloten' };
   return { open: true, t: b - n <= 60 ? `Sluit om ${end}` : `Open tot ${end}` };

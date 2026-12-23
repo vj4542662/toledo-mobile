@@ -1,18 +1,26 @@
 /* The interface on invented data, as one page that needs nothing else. */
 import css1 from './ui/style.css';
 import css2 from './ui/views.css';
+import css3 from './ui/services.css';
 import font from './assets/manrope.woff2';
 import { mock } from './data/mock.js';
 import { demoTranscript } from './data/mock-transcript.js';
+import * as KU from './data/kurt.js';
+import { pretend } from './data/pretend.js';
+import * as PR from './data/print.js';
 import { mount } from './ui/app.jsx';
 import { set, setApi, setNav, setPrefs } from './ui/store.js';
 
-setApi({ ...mock, transcript: demoTranscript });
+// KURT and Print run their real code here, on invented answers
+globalThis.chrome = { ...globalThis.chrome, runtime: { sendMessage: async (m) => pretend(m) } };
+const { balance, held, history: printed, payments, drop, give, redeem } = PR;
+const send = async (to, file, f) => { f(0.4); await pretend({ op: 'upload', url: to, name: file.name }); f(1); };
+setApi({ ...mock, transcript: demoTranscript, kurt: KU, printer: { balance, held, history: printed, payments, drop, give, redeem, print: (files, o, step) => PR.print(files, o, send, step) } });
 const store = {};
 setPrefs({ get: (k) => store[k], set: (k, v) => { store[k] = v; } });
 const f = new FontFace('TM Manrope', `url(${font})`, { weight: '200 800' });
 f.load().then((x) => document.fonts.add(x), () => {});
-const st = document.createElement('style'); st.textContent = css1 + css2; document.head.appendChild(st);
+const st = document.createElement('style'); st.textContent = css1 + css2 + css3; document.head.appendChild(st);
 const q = new URLSearchParams(location.search);
 set({ theme: q.get('theme') || 'auto' });
 // the path is kept here and not only in the address, because a page inside another page may not always change it
