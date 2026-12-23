@@ -77,7 +77,7 @@ async function restart(mine) {
 /** the first thing a new version does: load the open pages again */
 async function after() {
   const n = (await store.get('up:next'))['up:next'] || {};
-  await store.remove(['up:next', 'up:ready', 'p:upAuto']); await store.set({ 'p:up': {} });
+  await store.remove(['up:next', 'up:ready', 'p:upAuto']); await store.set({ 'p:up': { auto: await able() } });
   if (Date.now() - (n.ts || 0) > 12e4 || !(n.tabs || []).length) return;
   for (let i = 0; i < 80 && !(await chrome.scripting.getRegisteredContentScripts()).some((s) => s.js[0] === DIR + 'boot.js'); i++) await wait(100);
   for (const id of n.tabs) await chrome.tabs.reload(id).catch(() => {});

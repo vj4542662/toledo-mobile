@@ -37,7 +37,7 @@ export function Versions({ open }) {
         <Btn small icon={I.RefreshCw} busy={busy} onClick={look}>Nu kijken</Btn>
       </Opt>
       {up.auto ? <Opt t="Nieuwe versies komen er vanzelf in" s="Ze komen van GitHub. Je ziet ze zodra je een pagina van Toledo opent." />
-        : <Opt t="Nieuwe versies komen er nog niet vanzelf in" s={'Klik op Zet aan. Chrome opent dan de pagina van deze extensie. Zet daar "Allow User Scripts" aan. In het Nederlands heet dat "Gebruikersscripts toestaan".'}><Btn small kind="pri" onClick={() => api.up.open()}>Zet aan</Btn></Opt>}
+        : !up.ts ? null : <Opt t="Nieuwe versies komen er nog niet vanzelf in" s={'Klik op Zet aan. Chrome opent dan de pagina van deze extensie. Zet daar "Allow User Scripts" aan. In het Nederlands heet dat "Gebruikersscripts toestaan".'}><Btn small kind="pri" onClick={() => api.up.open()}>Zet aan</Btn></Opt>}
     </div>
       {is && up.core ? <Explain title="Zo zet je ze erin" open><p>Deze versie verandert ook de kern van de extensie. Dat is zelden nodig en gaat niet vanzelf.</p><p><a class="lk" href={ZIP}>Haal de nieuwe versie op</a>, pak ze uit en zet alles wat erin zit in de map van de extensie. Klik daarna op Nu kijken.</p><p>Welke map dat is, staat op chrome://extensions, bij Details van Toledo Desktop, naast "Loaded from" of "Geladen via".</p></Explain> : null}
       <Explain title="Wat is er nieuw?" open={open && !is && !!up.auto}><News /></Explain>
