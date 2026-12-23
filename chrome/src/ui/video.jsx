@@ -106,9 +106,9 @@ export function VideoPlayer({ id, files, poster, strip, shot, sec: s0, lines, fr
   useEffect(() => {
     const on = (e) => {
       const what = keyOf(e), t = e.composedPath()[0], mine = box.current && e.composedPath().includes(box.current);
-      if (e.key === 'Escape' && !document.fullscreenElement) { setOpen(''); setKeys(false); return; }
+      if (e.key === 'Escape') { setOpen(''); setKeys(false); return; }
       if (!what || e.defaultPrevented || typing(e) || document.querySelector('.modal')) return;
-      if (!mine && t && t !== document.body && t.closest && t.closest('a,button,[role=menu],[role=dialog]') && (e.key === ' ' || e.key.startsWith('Arrow'))) return;
+      if (!mine && e.key === ' ' && t.closest && t.closest('a,button') && t.matches(':focus-visible')) return;
       if (mine && e.key === ' ' && t.tagName === 'BUTTON' && t.matches(':focus-visible') && !t.classList.contains('vp-hit')) return;
       e.preventDefault(); act.current(what);
     };
@@ -129,7 +129,7 @@ export function VideoPlayer({ id, files, poster, strip, shot, sec: s0, lines, fr
   useEffect(() => { if (!stand) return undefined; el.current = stand.media; const E = ['timeupdate', 'play', 'pause'], f = (e) => EV[e.type](); E.forEach((n) => stand.media.addEventListener(n, f)); if (from) stand.media.currentTime = from; return () => { E.forEach((n) => stand.media.removeEventListener(n, f)); stand.media.pause(); }; }, []);
 
   const EV = {
-    timeupdate: () => { const t = el.current.currentTime; if (drag.current || (!t && want.current.t > 1)) return; if (Math.abs(t - last.current) >= 0.2) { last.current = t; setTime(t); onTime && onTime(t); } if (t > want.current.t + 5) want.current.t = t; },
+    timeupdate: () => { if (!el.current) return; const t = el.current.currentTime; if (drag.current || (!t && want.current.t > 1)) return; if (Math.abs(t - last.current) >= 0.2) { last.current = t; setTime(t); onTime && onTime(t); } if (t > want.current.t + 5) want.current.t = t; },
     play: () => { want.current.play = true; setStarted(true); setPlaying(true); wake(); onPlaying && onPlaying(true); },
     pause: () => { setPlaying(false); if (el.current && !el.current.ended && el.current.readyState > 2) want.current.play = false; onPlaying && onPlaying(false); },
   };

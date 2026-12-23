@@ -1,11 +1,14 @@
 /* A weblecture: watch, download in the quality you want, and let your own computer write out what is said. */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Empty, Explain, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
 import { Film, failed, isSound, jump, learnPos, learnSec, posOf, save, secOf, why } from '../parts.jsx';
-import { api, toast, useData } from '../store.js';
+import { api, go, prefs, toast, useData } from '../store.js';
+import { Seen, Thumb } from '../thumb.jsx';
 import { OldPlayer, VideoPlayer } from '../video.jsx';
 import { cx, dDate, dur, durWords, filmName, fold, fsize, recorded } from '../util.js';
 import { saveText } from './agenda.jsx';
+import { lectures, setDone, useContents } from './content.jsx';
 
 const stamp = (s, ms) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return [h, m].map((n) => String(n).padStart(2, '0')).join(':') + ':' + (ms ? x.toFixed(3).padStart(6, '0').replace('.', ms) : String(Math.floor(x)).padStart(2, '0')); };
 export const FORMATS = {
@@ -56,14 +59,14 @@ const Own = () => <p class="pop-n">Voor eigen gebruik bij het studeren. Wat je w
 /** the file itself, in every quality KU Leuven keeps of it */
 function DownloadBtn({ v, name }) {
   // a recording that is a file on Toledo comes in one quality
-  if (v.file) return <Btn kind="pri" icon={I.Download} onClick={() => save({ ...v.file, name: name + '.' + v.file.ext }).then((ok) => { if (ok && !api.demo) toast('De download is gestart. Je vindt de opname bij je downloads in Chrome.'); })}>{isSound(v.file) ? 'Geluid' : 'Video'} downloaden</Btn>;
+  if (v.file) return <Btn icon={I.Download} onClick={() => save({ ...v.file, name: name + '.' + v.file.ext }).then((ok) => { if (ok && !api.demo) toast('De download is gestart. Je vindt de opname bij je downloads in Chrome.'); })}>{isSound(v.file) ? 'Geluid' : 'Video'} downloaden</Btn>;
   return <Qualities v={v} name={name} />;
 }
 function Qualities({ v, name }) {
   const { data, err, reload } = useData('~vq:' + v.id, () => api.videoFiles(v), 30 * 6e4);
   const get = async (q, close) => { close(); if (api.demo) return toast('In dit voorbeeld wordt niets echt gedownload'); try { await api.downloadVideo(v, q, name); toast('De download is gestart. Je vindt de video bij je downloads in Chrome.'); } catch (e) { failed(e, 'Downloaden is niet gelukt. Probeer het nog eens.'); } return undefined; };
   return (
-    <Pop width={330} align="left" button={({ toggle }) => <Btn kind="pri" icon={I.Download} onClick={toggle}>Video downloaden</Btn>}>
+    <Pop width={330} button={({ toggle }) => <Btn kind="soft" icon={I.Download} onClick={toggle}>Video downloaden</Btn>}>
       {(close) => (
         <>
           {data && data.length ? data.map((q) => <MenuItem key={q.h} icon={I.Video} sub={[fsize(q.size), q.note].filter(Boolean).join(' · ')} onClick={() => get(q, close)}>{q.label}</MenuItem>)
@@ -116,7 +119,25 @@ function Transcript({ sec, name, time, seek, tr, start, stop }) {
   );
 }
 
-export function Player({ c, x, widen }) {
+/** the other recordings of the course, to go on without leaving */
+function Others({ c, x }) {
+  const { data } = useContents(c.pk), l = useMemo(() => lectures(data || []).sort((a, b) => b.d - a.d), [data]), el = useRef(null);
+  useEffect(() => { const e = el.current && el.current.querySelector('.on'); if (e) el.current.scrollTop = e.offsetTop - el.current.offsetTop - 90; }, [l.length > 0]);
+  return (
+    <div class="scroll cine-l" ref={el}>
+      {l.map((o) => (
+        <button type="button" key={o.id} class={cx('cine-o', o.id === x.id && 'on')} aria-current={o.id === x.id ? 'true' : undefined} onClick={() => { if (o.id !== x.id) go(`/vak/${c.pk}/inhoud/${o.id}`, true); }}>
+          <span class="th"><Thumb v={o.v} code={o.id + o.t} color={c.color} w={320} /><Seen v={o.v} /></span>
+          <span class="m"><b>{filmName(o.t, true)}</b><small>{[secOf(o.v) ? durWords(secOf(o.v)) : '', o.p].filter(Boolean).join(' · ')}</small></span>
+          {o.done ? <I.CircleCheck size={16} /> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** a video has a dark screen of its own over the whole page, with the text and the other recordings next to it */
+export function Player({ c, x, close }) {
   const v = x.video, T = api.transcript, rec = recorded(x.title);
   const [time, setTime] = useState(0), [ask, setAsk] = useState(false), [sec, setSec] = useState(secOf(v));
   const name = `${c.title} - ${x.title}`.replace(/(\d\d):(\d\d)/g, '$1.$2').replace(/[\\/:*?"<>|]+/g, ' ').replace(/ +/g, ' ').trim();
@@ -128,7 +149,6 @@ export function Player({ c, x, widen }) {
   const told = useRef(from.t), ctl = useRef(null), frame = useRef(null);
   const see = (t) => { setTime(t); if (t > 5 && Math.abs(t - told.current) >= 10) { told.current = t; learnPos(v, t); } };
   const known = (s) => { if (Number.isFinite(s) && s > 0) { setSec(Math.round(s)); learnSec(v, s); } };
-  useEffect(() => { if (from.asked && widen && narrow()) widen(); }, []);
   // where the files are: known at once for a file on Toledo, asked at the video service for the rest
   const [files, setFiles] = useState(() => (v.file ? [{ h: 0, url: v.file.url }] : null)), [old, setOld] = useState(null), [round, setRound] = useState(0);
   const find = (again) => api.video.sources(v, again).then((l) => { setFiles(l); }, (e) => { setOld(e); throw e; });
@@ -137,29 +157,56 @@ export function Player({ c, x, widen }) {
   // Kaltura's own player, when ours could not play it
   useEffect(() => (old && !v.file && api.player ? api.player.listen(frame.current, (s) => { if (s.time != null) see(s.time); if (s.sec) known(s.sec); }, v.id) : undefined), [old]);
   const seek = (s) => { setBack(false); if (old) { setTime(s); if (api.player) api.player.seek(frame.current, s); } else if (ctl.current) ctl.current.seek(s); };
-  const all = useRef(null), narrow = () => { const b = all.current && all.current.closest('.sp-r'); return !!b && b.clientWidth < 900; };
-  const go = () => { if (widen && narrow()) widen(); return T.start({ ...v, sec }, name).catch((e) => failed(e)); };
-  const start = () => { if (T.ready && !T.ready()) setAsk(true); else go(); };
-  const none = !T || !tr || tr.state === 'none';
-  if (v.yt) return <><Film src={v.src} title={x.title} /><div class="pl-b"><Btn icon={I.ExternalLink} href={'https://www.youtube.com/watch?v=' + v.yt} newTab>Openen op YouTube</Btn></div>{x.note ? <p class="txt">{x.note}</p> : null}</>;
-  return (
-    <div class={cx('pl-g', none && 'none', !T && 'one')} ref={all}>
-      <div class="pl-v">
+  const run = () => T.start({ ...v, sec }, name).catch((e) => failed(e));
+  const start = () => { if (T.ready && !T.ready()) setAsk(true); else run(); };
+  const text = !!T && !v.yt;
+  const [tab, setTab] = useState(text ? prefs.get('v:tab') || 'tekst' : 'andere'), [side, setSide] = useState(prefs.get('v:side') !== false);
+  const pick = (t) => { setTab(t); prefs.set('v:tab', t); }, flip = () => { setSide(!side); prefs.set('v:side', !side); };
+  const el = useRef(null), out = useRef(null); out.current = close;
+  // a place of its own at the end of the app: inside the page a part with its own scrollbar would hold it in
+  const [host] = useState(() => document.createElement('div'));
+  useLayoutEffect(() => { document.querySelector('.tmx').append(host); return () => host.remove(); }, []);
+  useEffect(() => {
+    el.current.focus({ preventScroll: true });
+    // Escape goes one step back at a time: this looks first (capture), because a menu that closes itself is gone right after
+    const f = (e) => {
+      if (e.key !== 'Escape' || document.fullscreenElement || document.querySelector('.modal,.pal,.cine .pop,.cine .vp-pop,.cine .vp-keys')) return;
+      const t = e.composedPath()[0]; e.preventDefault();
+      if (/^(INPUT|TEXTAREA)$/.test(t.tagName) && t.type !== 'range') t.blur(); else out.current();
+    };
+    window.addEventListener('keydown', f, true); return () => window.removeEventListener('keydown', f, true);
+  }, []);
+  // after a click on a button the space bar is for the video again
+  const free = (e) => { const a = document.activeElement; if (e.detail && a && a.tagName === 'BUTTON' && el.current.contains(a) && !a.closest('.modal')) el.current.focus({ preventScroll: true }); };
+  const facts = [c.title, rec ? rec.room : '', sec ? durWords(sec) : '', !rec && x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ');
+  return createPortal(
+    <div class={cx('tmx dark cine', !side && 'wide')} ref={el} onClick={free} tabIndex={-1} role="dialog" aria-label={filmName(x.title)}>
+      <header class="cine-h">
+        <IconBtn icon={I.X} label="Sluiten (Esc)" onClick={close} />
+        <span class="m"><b>{filmName(x.title)}</b><small>{facts}</small></span>
+        {x.mark && !x.part ? <button type="button" class={cx('done-b', x.state === 'done' && 'on')} onClick={() => setDone(c.pk, x, x.state !== 'done')} title="Zet er een vinkje bij, ook op Toledo zelf"><I.CircleCheck size={17} />{x.state === 'done' ? 'Afgewerkt' : 'Afgewerkt?'}</button> : null}
+        {v.yt ? <Btn icon={I.ExternalLink} href={'https://www.youtube.com/watch?v=' + v.yt} newTab>Openen op YouTube</Btn> : <DownloadBtn v={{ ...v, sec }} name={name} />}
+        <IconBtn icon={I.PanelRight} label={side ? 'Paneel verbergen' : 'Paneel tonen'} on={side} onClick={flip} />
+      </header>
+      <div class="cine-v"><div class="cine-f">
+        {v.yt ? <Film src={v.src} title={x.title} /> : <>
         {old && v.file ? <div class="scr bad"><Empty icon={I.TriangleAlert} title="Deze opname speelt niet af in Chrome" action={<Btn icon={I.RefreshCw} onClick={() => { setOld(null); setRound(round + 1); }}>Opnieuw proberen</Btn>}>Download ze en open ze met een andere speler, zoals VLC.</Empty></div>
           : old ? <><OldPlayer src={v.src} title={x.title} frame={frame} /><Note icon={I.Info} action={<Btn small icon={I.RefreshCw} onClick={() => setRound(round + 1)}>Opnieuw</Btn>}>Onze speler kreeg deze opname niet geladen, dus je ziet nu die van KU Leuven zelf.</Note></>
           : <VideoPlayer key={v.id + ':' + round} id={v.id} files={files} stand={stand} poster={api.video ? api.video.shot(v, 1280) : ''} strip={api.video ? api.video.strip(v) : ''} shot={api.video && api.video.shot(v, 160) ? (t) => api.video.shot(v, 160, t) : null} sec={sec} from={from.t} lines={tr && tr.lines} sound={isSound(v.file)} title={filmName(x.title)} sub={c.title} ctl={ctl} onTime={see} onSec={known} again={v.file ? null : () => find(true)} broken={() => setOld(new Error('speelt niet'))} />}
         {back && !old ? <div class="pl-w"><I.Clock size={16} /><span>Je was gebleven bij {dur(from.t)}.</span><button type="button" class="lk" onClick={() => seek(0)}>Vanaf het begin</button></div> : null}
-        <div class="pl-b"><DownloadBtn v={{ ...v, sec }} name={name} />{T && none ? <Btn class="only-n" icon={I.Captions} onClick={start}>Laten uitschrijven</Btn> : T && widen ? <Btn class="only-n" icon={I.PanelRight} onClick={widen}>Tekst naast de video</Btn> : null}<span class="sub">{[sec ? durWords(sec) : '', rec ? rec.room : x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ')}</span></div>
+        </>}
         {x.note ? <p class="txt pl-n">{x.note}</p> : null}
-      </div>
-      {T ? <div class="pl-t"><Transcript sec={sec} name={name} time={time} seek={seek} tr={tr} start={start} stop={() => T.stop(v)} /></div> : null}
+      </div></div>
+      {side ? <aside class="cine-s">
+        {text ? <div class="seg" role="tablist" aria-label="Naast de video">{[['tekst', 'Tekst'], ['andere', 'Andere opnames']].map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} class={cx(tab === k && 'on')} onClick={() => pick(k)}>{n}</button>)}</div> : <h3>Andere opnames</h3>}
+        {text && tab === 'tekst' ? <div class="pl-t"><Transcript sec={sec} name={name} time={time} seek={seek} tr={tr} start={start} stop={() => T.stop(v)} /></div> : <Others c={c} x={x} />}
+      </aside> : null}
       {ask ? (
-        <Modal title="Eenmalig: spraakherkenning ophalen" width={500} onClose={() => setAsk(false)} foot={<><Btn kind="ghost" onClick={() => setAsk(false)}>Nu niet</Btn><Btn kind="pri" onClick={() => { setAsk(false); go(); }}>Ophalen en uitschrijven</Btn></>}>
+        <Modal title="Eenmalig: spraakherkenning ophalen" width={500} onClose={() => setAsk(false)} foot={<><Btn kind="ghost" onClick={() => setAsk(false)}>Nu niet</Btn><Btn kind="pri" onClick={() => { setAsk(false); run(); }}>Ophalen en uitschrijven</Btn></>}>
           <p style={{ marginBottom: 12 }}>Om te kunnen uitschrijven haalt de extensie één keer een open taalmodel op bij huggingface.co, ongeveer {fsize(T.modelSize())}. Daarna staat het op je computer en werkt het altijd meteen.</p>
           <Explain title="Wat gebeurt er met de opname?"><p>Niets: de opname en de tekst blijven op je eigen computer. Er is geen dienst of account bij betrokken.</p></Explain>
           <Explain title="Op welke computer werkt dit goed?"><p>Het vlotst op een recente computer met een goede grafische chip, zoals een Mac met een M-chip. Op een oudere computer duurt het langer. Na de eerste les weet de extensie hoe snel jouw computer is en klopt de schatting beter.</p></Explain>
         </Modal>
       ) : null}
-    </div>
-  );
+    </div>, host);
 }

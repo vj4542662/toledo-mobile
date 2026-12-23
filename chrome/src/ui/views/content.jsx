@@ -203,11 +203,10 @@ function Task({ c, x }) {
     </>
   );
 }
-function Body({ c, x, widen }) {
+function Body({ c, x }) {
   if (x.lazy) return <Later c={c} x={x} />;
   if (x.kind === 'doc') return <Doc c={c} x={x} />;
-  if (x.kind === 'video') return <Player c={c} x={x} widen={widen} />;
-  if (x.kind === 'file') return isFilm(x.file) || isSound(x.file) ? <Player c={c} x={{ ...x, video: filmOf(x.file, x.title) }} widen={widen} /> : <FileView x={x} />;
+  if (x.kind === 'file') return <FileView x={x} />;
   if (x.kind === 'quiz' || x.kind === 'task') return <Task c={c} x={x} />;
   const sub = x.sub ? <p class="txt" style={{ marginBottom: 14 }}>{x.sub}</p> : null;
   if (!isLeaf(x)) return x.kids && x.kids.length ? <>{sub}<div class="rows">{x.kids.map((k) => <ItemRow x={k} pk={c.pk} key={k.id} />)}</div></> : <>{sub}<Empty icon={I.FolderOpen} title="Deze map is leeg" /></>;
@@ -224,12 +223,14 @@ function Sheet({ c, list, id, close }) {
   const st = useS(), big = !!st.focus;
   useEffect(() => { if (open) savePref('at:' + c.pk, { id: open, t: now() }); }, [open]); // to go on from here the next time
   useEffect(() => { if (el.current) el.current.focus({ preventScroll: true }); }, [id]);
-  useEffect(() => { const f = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.fullscreenElement && !S.pal) { e.preventDefault(); close(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [close]);
-  const x = o && o.x, leaf = all.filter((y) => isLeaf(y.x)), li = o ? leaf.findIndex((y) => y.x.id === all[o.i].x.id) : -1;
+  const x = o && o.x;
+  const f = x && x.kind === 'file' ? x.file : null, film = x && (x.kind === 'video' || (f && (isFilm(f) || isSound(f)))), full = f && (String(f.ext).toLowerCase() === 'pdf' || (f.view && !isPic(f.ext))) && !api.nofull;
+  useEffect(() => { const f = (e) => { if (e.key === 'Escape' && !film && !e.defaultPrevented && !document.fullscreenElement && !S.pal) { e.preventDefault(); close(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [close]);
+  const leaf = all.filter((y) => isLeaf(y.x)), li = o ? leaf.findIndex((y) => y.x.id === all[o.i].x.id) : -1;
   // a page with several files: the arrows go through those first
   const row = leaf.flatMap(({ x: y }) => [y.id, ...inside(y)[1].map((v, i) => `${y.id}~v${i}`), ...inside(y)[0].map((f, i) => (isPic(f.file.ext) ? '' : `${y.id}~f${i}`))]).filter(Boolean), at = row.indexOf(String(id)), prev = at > 0 ? row[at - 1] : '', next = at >= 0 && row[at + 1] ? row[at + 1] : '';
-  const f = x && x.kind === 'file' ? x.file : null, film = x && (x.kind === 'video' || (f && (isFilm(f) || isSound(f)))), full = f && !film && (String(f.ext).toLowerCase() === 'pdf' || (f.view && !isPic(f.ext))) && !api.nofull;
   const where = o ? o.up.map((u) => u.title).join(' / ') : '', arrow = (to, Ic, label) => (to ? <a class="ib" href={H(`/vak/${c.pk}/inhoud/${to}`)} title={`${label}: ${nameOf(locate(all, to).x, true)}`} aria-label={label}><Ic size={18} /></a> : <span class="ib off"><Ic size={18} /></span>);
+  if (film) return <Player key={x.id} c={c} x={f ? { ...x, video: filmOf(f, x.title) } : x} close={close} />; // a screen of its own
   return (
     <div class={cx('sh', big && 'big')} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div class="sh-b" role="dialog" aria-label={ex ? ex[0] : x ? nameOf(x) : 'Onderdeel'} tabIndex={-1} ref={el}>
@@ -238,13 +239,13 @@ function Sheet({ c, list, id, close }) {
           <span class="m"><h2 title={x ? nameOf(x) : undefined}>{ex ? ex[0] : x ? nameOf(x) : 'Niet gevonden'}</h2><small>{ex ? say(c, ex[1]) : x ? [f ? [String(f.ext || '').toUpperCase(), fsize(f.size)].filter(Boolean).join(', ') : '', where || c.title].filter(Boolean).join(' · ') : c.title}</small></span>
           {x ? <span class="sh-n">{arrow(prev, I.ChevronLeft, 'Vorige')}{arrow(next, I.ChevronRight, 'Volgende')}</span> : null}
           {x && isLeaf(x) && x.mark && !x.part ? <button type="button" class={cx('done-b', x.state === 'done' && 'on')} onClick={() => setDone(c.pk, x, x.state !== 'done')} title={x.state === 'done' ? 'Klik om dit weer open te zetten' : 'Zet er een vinkje bij, ook op Toledo zelf'}><I.CircleCheck size={17} />{x.state === 'done' ? 'Afgewerkt' : 'Afgewerkt?'}</button> : null}
-          {f && !film ? <><Btn small icon={I.ExternalLink} title="Openen in een nieuw tabblad" href={f.url} newTab /><Btn kind="pri" small icon={I.Download} onClick={() => save(f)}>Downloaden</Btn></> : null}
+          {f ? <><Btn small icon={I.ExternalLink} title="Openen in een nieuw tabblad" href={f.url} newTab /><Btn kind="pri" small icon={I.Download} onClick={() => save(f)}>Downloaden</Btn></> : null}
           <IconBtn icon={big ? I.Minimize2 : I.Maximize2} size={17} label={big ? 'Kleiner' : 'Volledig venster'} onClick={() => savePref('focus', !big)} class="sh-x" />
           <IconBtn icon={I.X} label="Sluiten (Esc)" onClick={close} />
         </header>
         {full ? <div class="sh-f" key={x.id}>{x.note ? <p class="txt nt1">{x.note}</p> : null}<FileView x={x} /></div> : (
-          <div class="scroll sh-s" key={id}><div class={cx('rd', (film || (ex && id !== 'ects')) && 'wide')}>
-            {ex ? (() => { const V = ex[2]; return <V c={c} />; })() : !x ? <Empty icon={I.FileText} title={say(c, 'Dit onderdeel staat niet meer in het vak')} action={<Btn onClick={close}>Naar het vak</Btn>}>{say(c, 'De docent heeft het weggehaald of verborgen.')}</Empty> : <Body c={c} x={x} widen={() => {}} />}
+          <div class="scroll sh-s" key={id}><div class={cx('rd', ex && id !== 'ects' && 'wide')}>
+            {ex ? (() => { const V = ex[2]; return <V c={c} />; })() : !x ? <Empty icon={I.FileText} title={say(c, 'Dit onderdeel staat niet meer in het vak')} action={<Btn onClick={close}>Naar het vak</Btn>}>{say(c, 'De docent heeft het weggehaald of verborgen.')}</Empty> : <Body c={c} x={x} />}
           </div></div>)}
       </div>
     </div>
