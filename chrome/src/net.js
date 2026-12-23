@@ -9,6 +9,8 @@ export const VALVAS = 'https://icts-p-toledo-valvas.cloud.icts.kuleuven.be';
 export const SEARCH = 'https://icts-p-toledo-bbsearch.cloud.icts.kuleuven.be';
 export const KALTURA = 'https://kaltura-kaf.edu.kuleuven.cloud';
 export const MEDIA = 'https://cfvod.kaltura.com';
+/** the course descriptions, open to everyone */
+export const GUIDE = 'https://onderwijsaanbod.kuleuven.be';
 export const KURT = 'https://kurt3.ghum.kuleuven.be';
 export const PRINT = 'https://print.kuleuven.be';
 
@@ -33,6 +35,8 @@ const RULES = [
   // KU Loket is only ever read here. Changing the ISP or an exam moment happens in KU Loket's own screen.
   ['GET', LOKET, new RegExp(`^\\/sap\\/opu\\/odata\\/sap\\/(${SAP})(\\(|$|\\/)`)],
   ['GET', LOKET, /^\/sap\/bc\/ui2\/start_up$/],
+  ['GET', LOKET, /^\/sap\/opu\/odata\/sap\/ZC_MI_ADRES_SRV\/StudentFotoSet\('0'\)\/\$value$/],
+  ['GET', GUIDE, /^\/\d{4}\/syllabi\/[ne]\/[A-Z0-9]{5,8}[NE]\.htm$/],
   ['GET', VALVAS, /^\/student\/messages(\/\d+)?$/],
   ['GET', BIZZ, /^\/learningUnits\/(enroll|unenroll)$/],
   ['GET', JOURNEY, /^\/learningUnits\/(enroll|unenroll)$/],
@@ -110,8 +114,12 @@ export async function ask(url, { method = 'GET', headers, json, form, as = 'json
   try { return JSON.parse(r.text); } catch { throw new NetError('onverwacht antwoord', { status: r.status, at }); }
 }
 
+/** a small question to KU Loket that just says no when you are not signed in. Every other address there answers with the sign-in page and
+    leaves a cookie behind each time; after twenty of those KU Loket refuses everything with "Bad Request" (seen on 23/12/2026) */
+export const LOKET_IN = LOKET + '/sap/bc/ui2/start_up?so=zr_0442&action=display&sap-language=NL';
+
 /** the page of a service that signs you in without a question, as long as you are signed in at KU Leuven itself */
-export const DOOR = { loket: LOKET + '/sap/bc/ui2/start_up?so=%2A&action=%2A&sap-language=NL', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll', kurt: KURT + '/login?returnUrl=%2F', print: PRINT + '/' };
+export const DOOR = { loket: LOKET + '/sap/opu/odata/sap/ZC_ISP_ST_OPO_SRV/$metadata?sap-client=200', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll', kurt: KURT + '/login?returnUrl=%2F', print: PRINT + '/' };
 
 /** at most n at the same time */
 export function pool(n) {

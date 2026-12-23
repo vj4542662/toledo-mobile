@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { build } from 'esbuild';
 
 // the screens are JSX: bundle the one we need for Node
-const out = await build({ entryPoints: ['src/ui/views/player.jsx'], bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', jsxImportSource: 'preact', loader: { '.css': 'text' }, logLevel: 'silent' });
+const out = await build({ entryPoints: ['src/ui/views/player.jsx'], bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', jsxImportSource: 'preact', loader: { '.css': 'text', '.svg': 'text' }, logLevel: 'silent' });
 const { FORMATS, moment, paragraphs } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const lines = [{ a: 0, b: 3, t: 'Vandaag bekijken we de vraag.' }, { a: 3, b: 7.5, t: 'Als de prijs stijgt, kopen mensen minder.' }, { a: 12, b: 15.25, t: 'Zijn er nog vragen?' }, { a: 3725.5, b: 3727, t: 'Tot volgende week.' }];

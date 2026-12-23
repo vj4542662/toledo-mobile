@@ -41,7 +41,7 @@ export const LOKET = [
   ] },
   { g: 'Inschrijven en aanvragen', items: [
     { id: '1009', n: 'Herinschrijving', d: 'Je opnieuw inschrijven voor een academiejaar', i: I.RefreshCw },
-    { id: '0122', n: 'Studeren in het buitenland', d: 'Een studieperiode in het buitenland aanvragen', i: I.Plane },
+    { id: '0122', n: 'Studeren in het buitenland', d: 'Een studieperiode in het buitenland aanvragen', i: I.Plane, web: 'https://webwsp.aps.kuleuven.be/sap/bc/webdynpro/sap/zc_adum_student?sap-language=NL' },
     { id: '1001', n: 'Studiefinanciering Stuvo', d: 'Financiële steun aanvragen bij Stuvo', i: I.HandHeart },
     { id: '0187', n: 'Statuten en faciliteiten', d: 'Een statuut of faciliteiten aanvragen', i: I.Accessibility },
     { id: '0358', n: 'Faciliteiten inzetten', d: 'Je goedgekeurde faciliteiten gebruiken', i: I.SlidersHorizontal },
@@ -60,17 +60,19 @@ export const LOKET = [
     { id: '1015', n: 'Lokalen en bezetting', d: 'Een lokaal zoeken en zien of het vrij is', i: I.DoorOpen },
   ] },
   { g: 'Hulp en veiligheid', items: [
-    { id: '1004', n: 'KU Leuven Service Desk', d: 'Een vraag of probleem melden', i: I.Headset },
-    { id: '1003', n: 'ICT-ondersteuning', d: 'Waar je terechtkunt per instelling', i: I.Wrench },
+    { id: '1004', n: 'KU Leuven Service Desk', d: 'Een vraag of probleem melden', i: I.Headset, web: 'https://kuleuven.be/itsm' },
+    { id: '1003', n: 'ICT-ondersteuning', d: 'Waar je terechtkunt per instelling', i: I.Wrench, web: 'https://associatie.kuleuven.be/support' },
     { id: '1005', n: 'Technisch defect melden', d: 'Iets stuk in een gebouw? Meld het hier', i: I.TriangleAlert },
-    { id: '0424', n: 'Mijn meldingen', d: 'De defecten die je gemeld hebt', i: I.ListChecks },
+    { id: '0424', n: 'Mijn meldingen', d: 'De defecten die je gemeld hebt. KU Leuven vraagt daar een aparte aanmelding', i: I.ListChecks, web: 'https://webwsp.aps.kuleuven.be/sap/bc/ui2/flp?sap-language=NL#zr_0424-display' },
     { id: '0275', n: 'Medisch onderzoek', d: 'Je attest van het medisch onderzoek', i: I.Stethoscope },
     { id: '0097', n: 'Gevaarlijke stoffen', d: 'Etiketten en veiligheidsinfo', i: I.FlaskConical },
-    { id: '1002', n: 'Handleiding KU Loket', d: 'Uitleg bij KU Loket', i: I.BookOpen },
+    { id: '1002', n: 'Handleiding KU Loket', d: 'Uitleg bij KU Loket', i: I.BookOpen, web: 'https://icts.kuleuven.be/docs/at/s/het-vernieuwde-ku-loket' },
   ] },
   { g: 'Bevraging', items: [
     { id: '0171', n: 'Studentenbevraging onderwijs', d: 'Je mening geven over je vakken', i: I.MessageCircle },
     { id: '0184', n: 'StudyTracker', d: 'Bijhouden hoeveel tijd je aan een vak besteedt', i: I.Timer },
   ] },
 ];
+/** where a screen of KU Loket opens: here, or in a tab of its own when KU Loket itself sends you to another site (looked up in its own list on 23/12/2026) */
+export const loketTo = (x, H) => (x.web ? { href: x.web, target: '_blank', rel: 'noopener' } : { href: H(x.own || `/loket/zr_${x.id}`) });
 export const loketById = (zr) => LOKET.flatMap((g) => g.items).find((x) => 'zr_' + x.id === zr);

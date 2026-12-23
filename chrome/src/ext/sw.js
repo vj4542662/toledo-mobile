@@ -71,6 +71,23 @@ async function upload({ id, url, name, type }, s) {
   try { return await direct({ url, method: 'POST', body: f, limit: 5 * 6e4 }); } finally { clearInterval(awake); }
 }
 
+/* ---- KU Loket leaves a cookie behind every time you come in without being signed in. Too many of them and it refuses everything with
+   "400 Bad Request", until Chrome is closed. So they are cleared when there are more than a few, or when it already went wrong. */
+async function tidy(all) {
+  const l = (await chrome.cookies.getAll({ url: LOKET + '/' })).filter((c) => /^ouc[a-z]{20,}(_anchor)?$/.test(c.name));
+  if (!l.length || (!all && l.length < 7)) return { n: 0 };
+  await Promise.all(l.map((c) => chrome.cookies.remove({ url: LOKET + c.path, name: c.name, storeId: c.storeId }).catch(() => {})));
+  return { n: l.length };
+}
+/** the photo of your student card, as KU Loket shows it at your personal details; it stays on this computer */
+async function photo() {
+  const r = await fetch(`${LOKET}/sap/opu/odata/sap/ZC_MI_ADRES_SRV/StudentFotoSet('0')/$value`, { credentials: 'include', cache: 'no-store' });
+  if (!r.ok || !/^image\/(jpeg|png)/.test(r.headers.get('content-type') || '')) return {};
+  const b = new Uint8Array(await r.arrayBuffer()); if (b.length > 4e5) return {};
+  let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+  return { img: `data:${r.headers.get('content-type').split(';')[0]};base64,${btoa(s)}` };
+}
+
 /* ---- signing in at a service: its start page in a tab you don't have to look at, closed again as soon as it has arrived */
 async function visit({ at }, s) {
   const url = DOOR[at]; if (!url || !s.tab || !ours(s.url)) return {};
@@ -79,7 +96,7 @@ async function visit({ at }, s) {
     let still = 0;
     const end = (v) => { chrome.tabs.onUpdated.removeListener(on); clearTimeout(last); clearTimeout(still); done(v); };
     // we can only read the address of the service itself: a page that is finished without one is the sign-in page, waiting for you
-    const on = (id, c, now) => { if (id !== t.id) return; clearTimeout(still); if (now.status !== 'complete') return; if (now.url && new URL(now.url).origin === home) end(true); else still = setTimeout(() => end(false), 2500); };
+    const on = (id, c, now) => { if (id !== t.id) return; clearTimeout(still); if (now.status !== 'complete') return; if (now.url && new URL(now.url).origin === home) still = setTimeout(() => end(true), 1500); else still = setTimeout(() => end(false), 2500); };
     const last = setTimeout(() => end(false), 15e3);
     chrome.tabs.onUpdated.addListener(on);
   });
@@ -88,7 +105,8 @@ async function visit({ at }, s) {
 }
 
 const OPS = {
-  net: async ({ url, method, headers: h, body }, s) => { if (!s.tab || !ours(s.url) || !allowed(method || 'GET', url)) return { status: 0, err: 'niet op de lijst' }; await ready; return direct({ url, method, headers: h, body }); },
+  net: async ({ url, method, headers: h, body }, s) => { if (!s.tab || !ours(s.url) || !allowed(method || 'GET', url)) return { status: 0, err: 'niet op de lijst' }; await ready; const q = { url, method, headers: h, body }, r = await direct(q); return r.status === 400 && url.startsWith(LOKET) && (await tidy(true)).n ? direct(q) : r; },
+  tidy: ({ all }) => tidy(!!all), photo: async (m, s) => (ours(s.url) ? photo() : {}),
   power, save, size, piece, upload, visit, state: async () => ({ on: await isOn(), version: chrome.runtime.getManifest().version }), ...transcribe,
 };
 chrome.runtime.onMessage.addListener((m, sender, answer) => {

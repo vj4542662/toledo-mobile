@@ -1,8 +1,14 @@
 /* KU Loket: timetable, exams, ISP, results and rooms. Everything here only reads: a change is made in KU Loket's own screen. */
-import { ask, LOKET } from '../net.js';
+import { ask, LOKET, LOKET_IN } from '../net.js';
 import { addDays, fromYmd, now, pad, ymd } from '../ui/util.js';
 
-const get = (svc, path) => ask(`${LOKET}/sap/opu/odata/sap/${svc}/${path}${path.includes('?') ? '&' : '?'}$format=json&sap-client=200`);
+let inAt = 0, asking = null;
+/** one question for everything that is asked at the same moment, and only when we have not heard from KU Loket for a while */
+export const signedIn = () => (Date.now() - inAt < 4 * 6e4 ? Promise.resolve() : (asking = asking || ask(LOKET_IN).then(() => { inAt = Date.now(); }).finally(() => { asking = null; })));
+async function get(svc, path) {
+  await signedIn();
+  try { const r = await ask(`${LOKET}/sap/opu/odata/sap/${svc}/${path}${path.includes('?') ? '&' : '?'}$format=json&sap-client=200`); inAt = Date.now(); return r; } catch (e) { if (e.auth) inAt = 0; throw e; }
+}
 const list = (v) => (Array.isArray(v) ? v : v && Array.isArray(v.results) ? v.results : []);
 const rows = (v) => { const d = v && v.d; return Array.isArray(d) ? d : d && Array.isArray(d.results) ? d.results : d ? [d] : []; };
 const str = (v) => String(v == null ? '' : v).trim();
@@ -108,3 +114,5 @@ export async function room(id) {
 }
 export const app = (id, q) => `${LOKET}/sap/bc/ui2/flp?sap-language=NL#${id}-display${q || ''}`;
 export const roomPage = (id) => app('zr_1011', '&/room/' + id);
+/** the photo of your student card, or '' */
+export const photo = async () => { await signedIn(); const r = await chrome.runtime.sendMessage({ op: 'photo' }); return (r && r.img) || ''; };

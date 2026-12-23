@@ -1,6 +1,6 @@
 /* Signing in again without being asked, as long as you are still signed in at KU Leuven itself.
    Every site keeps its own session: the portal, Blackboard and KU Loket. */
-import { ask, BIZZ, DOOR, KURT, LOKET, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
+import { ask, BIZZ, DOOR, LOKET_IN, KURT, LOKET, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
 import { anyLu, luOf } from '../data/live.js';
 import { balance } from '../data/print.js';
 import { flushDisk, pref } from './disk.js';
@@ -16,7 +16,7 @@ export const fresh = () => Date.now() - last < 45 * 6e4;
 /* KU Loket, the search, Ad Valvas and enrolling each sign you in through their own start page. On the portal a hidden frame does
    that without leaving the page (it is the same site); from Blackboard it takes a tab that is open for a moment. */
 const TRY = {
-  loket: () => ask(`${LOKET}/sap/opu/odata/sap/ZC_ISP_ST_OPO_SRV/RegistrationSet?$format=json&sap-client=200&$top=1&$filter=page%20eq%20'boekOpo'`),
+  loket: () => ask(LOKET_IN),
   zoeken: () => ask(SEARCH + '/index/_search?size=0&from=0', { method: 'POST', json: { query: { match_all: {} } } }),
   valvas: () => ask(VALVAS + '/student/messages', { as: 'html' }),
   inschrijven: () => ask(BIZZ + '/learningUnits/unenroll', { as: 'html' }),

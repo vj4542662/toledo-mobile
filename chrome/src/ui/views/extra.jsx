@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { Avatar, Btn, Chip, Empty, Find, I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, ToolCard, mailto } from '../parts.jsx';
 import { api, useData } from '../store.js';
+import { Ects } from './ects.jsx';
 import { cap, dLong, hm, matches, now, plural, say } from '../util.js';
 
 /** loading, failed or empty; otherwise the list */
@@ -63,6 +64,7 @@ function Tools({ c }) {
 }
 
 export const EXTRA = {
+  ects: ['ECTS-fiche', 'Wat je leert, hoe de lessen verlopen en hoe het examen is.', Ects],
   deelnemers: ['Deelnemers', 'Wie dit vak geeft en wie het volgt. Klik op iemand om een mail te sturen.', People],
   collaborate: ['Class Collaborate', 'De online lessen en vergaderingen van dit vak.', Online],
   aanwezigheid: ['Aanwezigheden', 'Hoe vaak je aanwezig was, als de docent dat op Toledo bijhoudt.', Presence],

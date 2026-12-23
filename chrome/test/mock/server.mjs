@@ -12,6 +12,12 @@ const WEEK = 7 * 864e5, T0 = new Date(2026, 8, 29, 12, 24).getTime(), SHIFT = Ma
 const move = (t) => (t ? shiftDay(t) : 0);
 function shiftDay(t) { const d = new Date(t); d.setDate(d.getDate() + SHIFT / 864e5); return d.getTime(); } // by calendar day, so 08:30 stays 08:30
 const iso = (t) => new Date(move(t)).toISOString(), p2 = (n) => String(n).padStart(2, '0');
+/** a course description in the shape KU Leuven's site has */
+const pane = (n, t, h) => [`<li class="nav-item"><a class="nav-link" href="#" data-bs-target="#${n}">${t} </a></li>`, `<div class="tab-pane fade in" id="${n}">${h}</div>`];
+const card = (id, t, meta, tabs) => { const p = tabs.map(([a, h], i) => pane(`${id}-${i}`, a, h)); return `<div class="card"><div class="collapse-button text-bg-primary" id="heading${id}"><button class="btn btn-block"> ${meta ? '6 ECTS ' : ''}${t} <span>(B-KUL-${id})</span></button></div><div id="collapseOa${id}" class="collapse"><div class="card-body custom-card-body">${meta}<div><ul class="nav nav-tabs only-web">${p.map((x) => x[0]).join('')}</ul><div class="tab-content">${p.map((x) => x[1]).join('')}</div></div></div></div></div>`; };
+const icon = (n, t) => `<p class="flex-display"><img src="https://onderwijsaanbod.kuleuven.be/images/icons/${n}.png" class="custom-icons"> ${t}</p>`;
+const sheet = (c) => `<!DOCTYPE html><title>${c.title} | KU Leuven</title><main><div class="kuleuven-banner"><h2 class="mb-0">${c.title} (B-KUL-${c.code})</h2><div class="card-body-right">${icon('storage', c.sp + ' studiepunten')}${icon('circle-half', 'Eerste semester')}${icon('schedule', '39 uren')}${icon('transcribe', 'Nederlands')}</div></div><div class="container"><div class="only-web"><h3>Doelstellingen</h3></div><div class="only-print"><h3 id="doelstelling">Doelstellingen</h3><p>Na dit vak kan je:</p><ul><li>de basis van ${c.title} uitleggen</li><li>ze toepassen op een actueel voorbeeld</li></ul><h3 id="begintermen">Begintermen</h3><p>Vlot werken met functies en grafieken.</p><h3 id="plaats_in_het_onderwijsaanbod">Dit opleidingsonderdeel is opgenomen in</h3><ul><li><a href="#">Bachelor</a></li></ul></div><div class="activities-section"><h3 id="onderwijsleeractiviteiten">Onderwijsleeractiviteiten</h3><div id="accordiononderwijsleeractiviteiten">${card(c.code.toLowerCase(), c.title + ': hoorcollege', icon('storage', '6 studiepunten') + icon('transcribe', 'Nederlands'), [['Inhoud', '<p>Zes hoofdstukken, telkens met voorbeelden.</p>'], ['Studiemateriaal', '<p>Handboek en slides op Toledo.</p>'], ['Leeg', ' ']])}</div><h3 id="evaluatieactiviteiten">Evaluatieactiviteiten</h3><div id="accordionevaluatieactiviteiten">${card('E' + c.code.toLowerCase(), 'Evaluatie: ' + c.title, '', [['Toelichting', '<p>Schriftelijk examen met gesloten boek.</p>'], ['Herexamen', '<p>Zelfde vorm.</p>']])}</div></div></div></main>`;
+const FACE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==', 'base64');
 const sapDay = (t) => { const d = new Date(move(t)); return `/Date(${Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())})/`; }, sapTime = (t) => { const d = new Date(t); return `PT${p2(d.getHours())}H${p2(d.getMinutes())}M00S`; }, dmy = (t) => { const d = new Date(move(t)); return `${p2(d.getDate())}-${p2(d.getMonth() + 1)}-${d.getFullYear()}`; };
 const C = await mock.courses(), byPk = new Map(C.map((c) => [c.pk, c]));
 C.forEach((c) => { c.lu = c.kind === 'vak' ? `ULTRA-B-KUL-${c.code}-2627` : `ULTRA-C-KUL-${c.pk.replace(/\D/g, '')}`; });
@@ -179,18 +185,26 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   const at = { 'toledo.kuleuven.be': 'portal', 'webwsp.aps.kuleuven.be': 'loket' }[host] || (/^icts-p-toledo-(bbsearch|valvas|bizz-ui)/.exec(host) || [])[1], me = `https://${host}${u.pathname}${u.search}`, login = (to) => go('https://idp.kuleuven.be/login?to=' + encodeURIComponent(to));
   if (host === 'idp.kuleuven.be') {
     const to = u.searchParams.get('to') || 'https://toledo.kuleuven.be/portal/';
-    if (m === 'POST') state.idp = true;
+    if (m === 'POST' && !(body && body.SAMLRequest)) state.idp = true;
     return state.idp === false ? html(`<title>Aanmelden</title><body style="font-family:Arial;padding:60px"><h1>KU Leuven aanmelden</h1><form method="post" action="/login?to=${encodeURIComponent(to)}"><button>Aanmelden</button></form></body>`) : go(new URL(to).origin + '/__in?to=' + encodeURIComponent(to));
   }
   if (u.pathname === '/__in') { state.out = state.out.filter((x) => x !== (at || 'ultra')); return go(u.searchParams.get('to')); }
   if ((state.fail || []).includes(at || 'ultra') && !/^\/(ultra|portal)(\/?$|\/(?!api))/.test(u.pathname)) return json({ message: 'even stuk' }, 503);
+  if (at === 'loket') {
+    const left = (req.headers.cookie || '').split('; ').filter((c) => c.startsWith('ouc')).length;
+    if (left > 19) { state.full = (state.full || 0) + 1; return send(400, 'text/html', '<title>400 Bad Request</title><h1>Bad Request</h1><p>Your browser sent a request that this server could not understand.<br>Size of a request header field exceeds server limit.</p>'); }
+    if (out('loket') && u.pathname.endsWith('start_up')) return send(401, 'text/html', 'Unauthorized', { 'www-authenticate': 'Negotiate' });
+    if (out('loket')) { const id = 'ouc' + Array.from({ length: 36 }, () => 'cdefgopqrs'[Math.floor(Math.random() * 10)]).join(''); return send(200, 'text/html;charset=utf-8', `<body onload="document.forms[0].submit()"><form method="post" action="https://idp.kuleuven.be/login?to=${encodeURIComponent(me)}"><input type="hidden" name="SAMLRequest" value="x"></form></body>`, { 'set-cookie': [`${id}=${'x'.repeat(300)}; Path=/; Secure`, `${id}_anchor=abc; Path=/; Secure`] }); }
+    if (u.pathname.includes('StudentFotoSet')) return state.nophoto ? send(404, 'text/plain', '') : send(200, 'image/png', FACE);
+    if (u.pathname.endsWith('$metadata')) return send(200, 'application/xml', '<x/>');
+  }
   if (at && out(at) && m !== 'OPTIONS') return login(at === 'bbsearch' ? 'https://' + host + '/' : me);
   if (host === 'toledo.kuleuven.be') { if (u.pathname.startsWith('/portal/api/')) { const r = portal(m, u.pathname.slice(12), u.searchParams, body); return r ? json(r) : json({}, 404); } return u.pathname.startsWith('/portal') ? html(old('portaal')) : html('<h1>Toledo</h1>'); }
   if (host === 'ultra.edu.kuleuven.cloud') {
     if (u.pathname.startsWith('/learn/api/')) { if (out('ultra')) return json({ message: 'API request is not authenticated.' }, 401); if (m !== 'GET' && req.headers['x-blackboard-xsrf'] !== 'tok-123') return json({ message: 'xsrf' }, 403); const r = learn(m, u.pathname.slice(11), u.searchParams, body); return r ? json(r) : json({ status: 404, message: 'niet gevonden: ' + u.pathname }, 404); }
     if (/^\/bbcswebdav\/.+\.html$/.test(u.pathname)) return go('https://eu-files.content.blackboard.com' + u.pathname); // a page of a teacher is kept on another site
     if (/^\/bbcswebdav\/.+\.mp4$/.test(u.pathname)) return go('https://learn-eu-central-1-prod-fleet01-xythos.content.blackboardcdn.com/5f7c/1?X-Blackboard-Signature=x'); // files are kept somewhere else
-    if (u.pathname.startsWith('/bbcswebdav/')) return send(200, 'application/pdf', PDF);
+    if (u.pathname.startsWith('/bbcswebdav/')) return go('https://prod01-euc1-prod01-xythos.prod.files.blackboard.com/61d4/1?name=' + encodeURIComponent(u.pathname.split('/').pop())); // and are only given to a page that brings no cookies
     if (u.pathname.includes('launchLink')) return go('https://kaltura-kaf.edu.kuleuven.cloud/embed/' + ((/entryid\/([0-9]_\w+)/.exec(decodeURIComponent(u.search)) || [])[1] || '0_onbekend'));
     if (u.pathname.startsWith('/ultra')) return out('ultra') ? login('https://ultra.edu.kuleuven.cloud/ultra/stream') : html(old('Blackboard'));
   }
@@ -208,6 +222,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
       return { _id: x.id, _score: 1, _source: { title: f ? f.fileName : x.title, extension: f ? f.fileName.split('.').pop() : i % 4 ? undefined : ' (2013)', url: bare ? own : f ? f.permanentUrl : '', date_modified: x.modifiedDate, breadcrumb: [byPk.get(x.__pk).title, up && up.title].filter(Boolean).join(' > '), ...(bare ? {} : { breadcrumb_url: own + `?courseId=${x.__pk}&view=content` }) } };
     }) } });
   }
+  if (host === 'onderwijsaanbod.kuleuven.be') { const [, y, l, code] = /^\/(\d{4})\/syllabi\/([ne])\/(\w+)[NE]\.htm$/.exec(u.pathname) || [], c = C.find((x) => x.code && x.code === code); return c && l === 'n' ? html(sheet(c)) : send(500, 'text/html', '<h1>500</h1>'); }
   if (host === 'kaltura-kaf.edu.kuleuven.cloud') return html(film(u.pathname.split('/').pop()));
   if (host === 'cfvod.kaltura.com') return state.nofilm ? send(403, 'text/plain', 'expired', { 'access-control-allow-origin': '*' }) : movie();
   if (host.endsWith('.content.blackboardcdn.com')) return send(...part(FILM, 'video/mp4').map((x, i) => { if (i === 3) delete x['access-control-allow-origin']; return x; }));
@@ -227,6 +242,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   if (host === 'huggingface.co' && state.nomodel) return send(404, 'text/plain', '', { 'access-control-allow-origin': '*' });
   if (host === 'huggingface.co') return send(302, 'text/plain', '', { location: 'https://cas-bridge.xethub.hf.co/' + u.pathname.split('/').pop(), 'access-control-allow-origin': '*' });
   if (host === 'cas-bridge.xethub.hf.co') { const f = join(process.env.MOCK_MODEL || '/nergens', u.pathname.slice(1)); if (!existsSync(f)) return send(404, 'text/plain', '', { 'access-control-allow-origin': '*' }); const [code, type, b, h] = part(readFileSync(f), 'application/octet-stream'); if (state.cut && b.length > state.cut) { res.writeHead(code, { 'content-type': type, ...h }); return res.write(b.subarray(0, state.cut), () => setTimeout(() => res.destroy(), 100)); } return send(code, type, b, h); }
+  if (host.endsWith('.prod.files.blackboard.com')) return send(200, 'application/pdf', PDF, { 'access-control-allow-origin': '*' });
   if (host.endsWith('.content.blackboard.com')) return send(200, 'text/html;charset=utf-8', `<!DOCTYPE html><html><body style="margin:0;font-family:Arial;background:#f4f7fc"><div style="padding:26px"><h2 style="color:#2256a5">Module 1: van vraag naar zoekopdracht</h2>${Array.from({ length: 6 }, (_, i) => `<p>Onderdeel ${i + 1}: een stuk tekst dat de docent zelf als webpagina maakte.</p>`).join('')}<p><a href="https://bib.kuleuven.be/" target="_blank">Naar de bibliotheek</a></p></div><script>try{window.__top=parent.document.title}catch(e){window.__top=''}const tell=()=>parent.postMessage({type:'bb-auto-resize',height:document.documentElement.scrollHeight,peek:window.__top},'*');new ResizeObserver(tell).observe(document.body);tell()</script></body></html>`, { 'access-control-allow-origin': req.headers.origin || '*', 'access-control-allow-credentials': 'true' });
   return html(`<h1>${host}</h1>`);
 });

@@ -172,7 +172,13 @@ const study = [{ id: 's1', name: 'Bachelor in de handelswetenschappen', active: 
 const flat = (list, path = []) => list.flatMap((x) => [{ ...x, path }, ...(x.kids ? flat(x.kids, [...path, x.title]) : [])]);
 const HITS = () => C.filter((c) => c.open && c.kind === 'vak').flatMap((c) => flat(contents(c.pk)).filter((x) => x.kind !== 'folder').map((x) => ({ id: c.pk + x.id, title: x.title, pk: c.pk, cid: x.id, course: c.title, color: c.color, kind: x.kind, ext: x.file && x.file.ext, path: x.path.join(' / '), date: x.date || T0 - 5 * DAY })));
 
+const guide = { url: 'https://onderwijsaanbod.kuleuven.be/', sp: '8 studiepunten', sem: 'Eerste semester', hours: '52 uren', lang: 'Nederlands', sections: [
+  { id: 'doelstelling', t: 'Doelstellingen', html: '<ul><li>Je legt uit hoe consumenten en bedrijven kiezen.</li><li>Je berekent een evenwicht en voorspelt wat er gebeurt als de vraag of het aanbod verandert.</li><li>Je past elasticiteiten toe op een actueel voorbeeld.</li></ul>' },
+  { id: 'begintermen', t: 'Begintermen', html: '<p>Je kan vlot werken met functies, grafieken en afgeleiden.</p>' },
+], lessons: [{ t: 'Hoorcollege', code: '', sp: '6 studiepunten', hours: '39 uren', parts: [{ t: 'Inhoud', html: '<p>Vraag en aanbod, elasticiteit, consumenten, producenten, marktvormen.</p>' }, { t: 'Studiemateriaal', html: '<p>Handboek en slides op Toledo.</p>' }] }, { t: 'Oefenzitting', code: '', sp: '2 studiepunten', hours: '13 uren', parts: [{ t: 'Inhoud', html: '<p>Oefeningen in kleine groepen.</p>' }] }],
+exam: [{ t: 'Examen', code: '', parts: [{ t: 'Toelichting', html: '<p>Schriftelijk examen met gesloten boek: open vragen en oefeningen.</p>' }, { t: 'Herexamen', html: '<p>Zelfde vorm als het eerste examen.</p>' }] }] };
 export const mock = {
+  guide: (c) => wait({ ...guide, code: c.code, title: c.title }),
   demo: true,
   me: () => wait(ME, 20),
   courses: () => wait(C, 30),

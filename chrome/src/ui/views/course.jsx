@@ -52,7 +52,7 @@ export function Course({ pk, tab = 'inhoud', id }) {
   return (
     <div class="crs" style={cvars(c.color)}>
       <header class="crs-h">
-        <Cover class="crs-c" code={c.code || c.title} color={c.color} src={c.img} />
+        <Cover class="crs-c" code={c.code || c.title} color={c.color} />
         <div class="crs-t">
           <h1>{c.title}</h1>
           <p>{c.code ? <span>{c.code}</span> : <span>Community</span>}{(c.staff || []).length ? <span>{c.staff.slice(0, 2).map((s) => s.name).join(', ')}{c.staff.length > 2 ? ` en ${c.staff.length - 2} anderen` : ''}</span> : null}{c.sp ? <span>{c.sp} studiepunten</span> : null}</p>
@@ -63,7 +63,7 @@ export function Course({ pk, tab = 'inhoud', id }) {
           <Pop width={290} button={({ toggle }) => <Btn kind="card" icon={I.EllipsisVertical} title={say(c, 'Meer over dit vak')} onClick={toggle} />}>
             {(close) => (
               <>
-                {c.ects ? <MenuItem icon={I.ScrollText} sub="Inhoud, examen en studiepunten" href={c.ects} newTab onClick={close}>ECTS-fiche</MenuItem> : null}
+                {c.code ? <MenuItem icon={I.ScrollText} sub="Wat je leert, lessen en examen" onClick={() => { close(); go(`/vak/${pk}/inhoud/ects`); }}>ECTS-fiche</MenuItem> : null}
                 <MenuItem icon={I.Video} sub="Online les of vergadering" onClick={() => { close(); go(`/vak/${pk}/inhoud/collaborate`); }}>Class Collaborate</MenuItem>
                 <MenuItem icon={I.ListChecks} onClick={() => { close(); go(`/vak/${pk}/inhoud/aanwezigheid`); }}>Aanwezigheden</MenuItem>
                 <MenuItem icon={I.Puzzle} onClick={() => { close(); go(`/vak/${pk}/inhoud/tools`); }}>Boeken en tools</MenuItem>

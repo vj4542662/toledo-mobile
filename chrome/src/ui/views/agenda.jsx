@@ -230,9 +230,9 @@ export function AgendaView({ pk, view: v0, day: d0 }) {
       )}
       <div class="ag-m">
         <div class="ag-h">
-          <h2>{title}</h2>
           <Btn kind="line" small onClick={() => setAt(sod(now()))}>Vandaag</Btn>
           <span class="prevn"><IconBtn icon={I.ChevronLeft} label="Vorige" onClick={() => step(-1)} /><IconBtn icon={I.ChevronRight} label="Volgende" onClick={() => step(1)} /></span>
+          <h2>{title}</h2>
           <span class="sp" />
           {pk ? null : <Btn kind="pri" small class="ag-n" icon={I.Plus} title="Nieuw item" onClick={() => setForm({})} />}
           <Seg label="Weergave" value={view} onChange={pick} items={[{ id: 'dag', label: 'Dag' }, { id: 'week', label: 'Week' }, { id: 'maand', label: 'Maand' }, { id: 'lijst', label: 'Lijst' }]} />

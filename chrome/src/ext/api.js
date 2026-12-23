@@ -5,7 +5,7 @@ import * as U from '../data/ultra.js';
 import * as X from '../data/services.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
-import { ask, DOOR, KALTURA, LOKET, NetError, PORTAL, ULTRA, VALVAS } from '../net.js';
+import { ask, DOOR, KALTURA, LOKET_IN, NetError, PORTAL, ULTRA, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
 import { go, S, toast } from '../ui/store.js';
 import { data, flushDisk, forget, pref } from './disk.js';
@@ -94,7 +94,7 @@ export function leave(p = S.path) {
 /** asks every service one small question that changes nothing; says which ones answer, never what they answered */
 const TRY = [
   ['Toledo, startpagina', () => P.user()], ['Toledo, vakken', () => U.me()], ['Updates', () => P.events()],
-  ['KU Loket', () => within('loket', true)(() => ask(`${LOKET}/sap/opu/odata/sap/ZC_ISP_ST_OPO_SRV/RegistrationSet?$format=json&sap-client=200&$top=1&$filter=page%20eq%20'boekOpo'`))],
+  ['KU Loket', () => within('loket', true)(() => ask(LOKET_IN))],
   ['Zoeken in je vakken', () => within('zoeken', true)(() => X.search('les', { size: 1 }))], ['Ad Valvas', () => within('valvas', true)(() => ask(VALVAS + '/student/messages', { as: 'html' }))], ['Inschrijven', () => live.enrolled()],
 ];
 const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, ms: Date.now() - t, s: e.auth ? 'niet aangemeld' : e.status ? 'fout ' + e.status : String(e.message || e).slice(0, 60) }; } }));
@@ -103,7 +103,7 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), now: () => say({ op: 'upNow' }), page: () => say({ op: 'upPage' }) };
 
 export const api = {
-  ...live, kurt, printer, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: (v, q, name) => say({ op: 'save', url: q.url, name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),

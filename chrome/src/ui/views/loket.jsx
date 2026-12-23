@@ -1,6 +1,6 @@
 /* KU Loket: every student screen in plain words, and the screens themselves inside our frame. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { LOKET, loketById } from '../apps.js';
+import { LOKET, loketById, loketTo } from '../apps.js';
 import { Btn, Empty, Find, I, IconBtn, Note } from '../kit.jsx';
 import { Page } from '../parts.jsx';
 import { api, H, refresh } from '../store.js';
@@ -13,7 +13,7 @@ export function Loket() {
   const G = LOKET.map((g) => ({ ...g, items: g.items.filter((x) => matches(x.n + ' ' + x.d, q)) })).filter((g) => g.items.length);
   return (
     <Page title="KU Loket" sub="Alles wat je bij KU Leuven zelf regelt, op één plek" acts={<div style={{ width: 280 }}><Find value={q} onInput={setQ} placeholder="Wat wil je doen?" /></div>}>
-      {G.length ? G.map((g) => <section key={g.g}><div class="sec"><h2>{g.g}</h2></div><div class="lks">{g.items.map((x) => <a class="lkc" key={x.id} href={H(x.own || `/loket/zr_${x.id}`)}><span class="ki" style={{ '--k': 'var(--accent)', width: 40, height: 40 }}><x.i size={20} /></span><span class="m"><b>{x.n}</b><small>{x.d}</small></span></a>)}</div></section>) : <Empty icon={I.Search} title="Niets gevonden">Probeer een ander woord.</Empty>}
+      {G.length ? G.map((g) => <section key={g.g}><div class="sec"><h2>{g.g}</h2></div><div class="lks">{g.items.map((x) => <a class="lkc" key={x.id} {...loketTo(x, H)}><span class="ki" style={{ '--k': 'var(--accent)', width: 40, height: 40 }}><x.i size={20} /></span><span class="m"><b>{x.n}</b><small>{x.d}</small></span>{x.web ? <I.ExternalLink size={16} class="lkc-x" /> : null}</a>)}</div></section>) : <Empty icon={I.Search} title="Niets gevonden">Probeer een ander woord.</Empty>}
     </Page>
   );
 }
@@ -26,10 +26,12 @@ function DemoLoket({ cur }) {
 
 export function LoketFrame({ app, tab, steps, back, title, sub }) {
   const x = loketById(app), el = useRef(null);
-  const [wait, setWait] = useState(true), [help, setHelp] = useState(true);
+  const [wait, setWait] = useState(true), [help, setHelp] = useState(true), [src, setSrc] = useState('');
+  useEffect(() => { let on = true; Promise.resolve(api.beforeLoket && api.beforeLoket()).catch(() => {}).then(() => { if (on) setSrc(loketUrl(app, tab)); }); return () => { on = false; }; }, [app, tab]);
   useEffect(() => { const t = setTimeout(() => setWait(false), 12e3); return () => clearTimeout(t); }, []);
   // something may have changed in there: what we show about it is asked again when you go to another step or leave
   useEffect(() => () => { if (/0442|0363/.test(app) && api.renewLoket) setTimeout(() => { api.renewLoket(); refresh('isp', () => api.isp()); refresh('exams', () => api.exams()); refresh('agenda', () => api.agenda()); }, 400); }, [app, tab]);
+  if (x && x.web) return <Empty icon={x.i} title={x.n} action={<Btn kind="pri" icon={I.ExternalLink} href={x.web} newTab>Openen</Btn>}>KU Loket toont dit op een andere site. Het opent in een nieuw tabblad.</Empty>;
   const cur = steps && steps.cur, i = cur ? steps.list.indexOf(cur) : -1;
   return (
     <div class="lf">
@@ -41,7 +43,7 @@ export function LoketFrame({ app, tab, steps, back, title, sub }) {
       </header>
       <div class="lf-b">
         <div class="lf-f">
-          {api.demo ? <DemoLoket cur={cur} /> : <iframe ref={el} src={loketUrl(app, tab)} title={title || (x && x.n) || 'KU Loket'} onLoad={() => setWait(false)} />}
+          {api.demo ? <DemoLoket cur={cur} /> : src ? <iframe ref={el} src={src} title={title || (x && x.n) || 'KU Loket'} onLoad={() => setWait(false)} /> : null}
           {wait && !api.demo ? <div class="lf-w"><i class="spin" />KU Loket wordt geopend</div> : null}
         </div>
         {cur && help ? <aside class="lf-s"><b>Stap {i + 1} van {steps.list.length}</b><h2>{cur.t}</h2><p>{cur.w}</p><p class="small">In KU Loket heet dit "{cur.k}".</p><ul>{cur.tip.map((t) => <li key={t}><I.Check size={16} />{t}</li>)}</ul><div class="lf-n">{steps.list[i + 1] ? <Btn kind="pri" href={H('/isp/' + steps.list[i + 1].id)}>Volgende: {steps.list[i + 1].t.toLowerCase()}</Btn> : <Btn kind="pri" href={H('/isp')}>Terug naar mijn ISP</Btn>}</div></aside> : null}

@@ -64,7 +64,7 @@ export const VideoCard = ({ v, href, title }) => <a class="fc" href={href}><span
 function Block({ url }) {
   const el = useRef(null);
   const [at, setAt] = useState(null), [h, setH] = useState(120); // low at first: a page never says that it is lower than its frame
-  useEffect(() => { let on = true; const put = (u, own) => { if (on) setAt({ u, own }); }; fetch(url, { credentials: 'include' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); put(r.url, new URL(r.url).origin !== location.origin); }).catch(() => put(url, false)); return () => { on = false; }; }, [url]);
+  useEffect(() => { let on = true; const put = (u, own) => { if (on) setAt({ u, own }); }; openFile(url).then((r) => put(r.url, new URL(r.url).origin !== location.origin)).catch(() => put(url, false)); return () => { on = false; }; }, [url]);
   useEffect(() => { const f = (e) => { if (el.current && e.source === el.current.contentWindow && e.data && e.data.type === 'bb-auto-resize' && e.data.height > 0) setH(clamp(Math.ceil(e.data.height), 60, 12000)); }; window.addEventListener('message', f); return () => window.removeEventListener('message', f); }, []);
   useEffect(() => { if (!at) return undefined; const t = setTimeout(() => setH((v) => (v === 120 ? 480 : v)), 4000); return () => clearTimeout(t); }, [at]);
   return at ? <iframe ref={el} class="emb-h" src={at.u} title="Onderdeel van deze pagina" style={{ height: h }} sandbox={`allow-scripts allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox${at.own ? ' allow-same-origin' : ''}`} allow="fullscreen *; autoplay *; encrypted-media *" /> : <div class="emb-h wait" />;
@@ -193,7 +193,7 @@ export function DueRow({ d }) {
 export function CourseTile({ c, n }) {
   return (
     <a class="ct" href={H('/vak/' + c.pk)} style={cvars(c.color)}>
-      <Cover code={c.code || c.title} color={c.color} src={c.img} />
+      <Cover code={c.code || c.title} color={c.color} />
       <span class="ct-b"><b>{c.title}</b><small>{[c.code, c.staff && c.staff[0] && c.staff[0].name].filter(Boolean).join(' · ')}</small></span>
       {n ? <em class="ct-n">{n} nieuw</em> : null}
     </a>
@@ -211,5 +211,7 @@ export const kindOf = (x) => (x.kind === 'file' && x.file ? extKind(x.file.ext) 
 export const kindWord = (x) => ({ folder: 'Map', module: 'Module', doc: 'Pagina', video: 'Weblecture', link: 'Website', quiz: 'Test', task: 'Opdracht', forum: 'Discussie', lti: 'Tool', file: x.file ? String(x.file.ext || '').toUpperCase() || 'Bestand' : 'Bestand' })[x.kind] || '';
 export const itemMeta = (x) => (x.kind === 'video' ? [(recorded(x.title) || {}).room, secOf(x.video) ? durWords(secOf(x.video)) : x.video.yt ? 'Video' : 'Weblecture'].filter(Boolean).join(' · ') : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : (x.kind === 'folder' || x.kind === 'module') && x.kids ? plural(x.kids.length, 'onderdeel', 'onderdelen') : kindWord(x));
 
-export const mailto = (list, subject) => `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(list.map((p) => p.email).filter(Boolean).join(';'))}${subject ? '&subject=' + encodeURIComponent(subject) : ''}`;
+/** your mail opens in the browser, or in the Outlook app when you chose that in Instellingen: there you stay signed in, while KU Leuven asks to sign in again on the web */
+export const mailLink = () => (S.mail === 'app' ? { href: 'ms-outlook://emails' } : { href: 'https://outlook.office.com/mail/', target: '_blank', rel: 'noopener' });
+export const mailto = (list, subject) => { const to = list.map((p) => p.email).filter(Boolean), s = subject ? '&subject=' + encodeURIComponent(subject) : ''; return S.mail === 'app' ? `mailto:${to.map(encodeURIComponent).join(',')}${s.replace('&', '?')}` : `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to.join(';'))}${s}`; };
 export const Source = ({ href, children }) => <p class="src">Bron: <a href={href} target="_blank" rel="noopener">{children || 'KU Leuven'}</a></p>;

@@ -296,4 +296,3 @@ export async function tools(pk) {
   const l = await soft(all(`${P1}lti/placements?courseId=${pk}&type=Application`), []);
   return l.filter((x) => x.allowStudents && x.availability && x.availability.available === 'Yes' && x.launchLink).map((x) => ({ id: x.id, name: x.name, text: x.description || '', url: abs(x.launchLink) }));
 }
-export const banner = async (pk) => { const c = await soft(get(`${V1}courses/${pk}`), {}); return c && c.isBannerVisible !== false && c.bannerImageThumbnail ? abs(c.bannerImageThumbnail.permanentUrl) : ''; };

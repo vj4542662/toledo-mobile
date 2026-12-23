@@ -152,7 +152,7 @@ a.ct:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px var(--sep),var(
 .ag-s{padding:20px 16px 24px 20px;border-right:1px solid var(--sep)}
 .ag-m{display:flex;flex-direction:column;min-width:0;min-height:0}.ag-m>.note{margin:0 22px 12px}.home-g .note{margin-bottom:14px}
 .ag-h{display:flex;align-items:center;gap:10px;padding:16px 22px 14px}
-.ag-h h2{font-size:21px;font-weight:800;letter-spacing:-.45px;margin-right:6px}
+.ag-h h2{font-size:21px;font-weight:800;letter-spacing:-.45px;margin-left:4px;white-space:nowrap}
 .prevn{display:flex}.prevn .ib{width:34px;height:34px}
 .mini-m{margin:18px 0 20px}
 .mini-h{display:flex;align-items:center;padding-left:7px;margin-bottom:6px}.mini-h b{flex:1;font-weight:750}.mini-h .ib{width:28px;height:28px;border-radius:9px}
@@ -471,3 +471,8 @@ div.pp:hover{background:none}
 /* ---- what is new */
 .news{display:grid;gap:12px;margin:0!important}.news li{padding:0!important}.news li::before{display:none}.news b{font-weight:800}.news small{margin-left:8px;color:var(--ter);font-size:12.5px}.news p{margin-top:1px!important}
 section>.opts+.expl{margin-top:10px}
+
+/* ---- the ECTS sheet */
+.ect-b{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:22px}.ect-b .sp{flex:1}
+.ect{margin-bottom:28px}.ect h3{display:flex;align-items:baseline;gap:9px;font-size:17px;font-weight:800;letter-spacing:-.25px;margin-bottom:6px}.ect h3 small{color:var(--sub);font-size:12.5px;font-weight:600}.ect h4{font-weight:750;margin:16px 0 4px}.ect .sub{margin-bottom:8px}
+.lkc-x{margin-left:auto;color:var(--ter);flex:none}

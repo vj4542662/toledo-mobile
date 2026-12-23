@@ -1,4 +1,5 @@
 /* Building blocks: icons, buttons, chips, menus, empty states. Every screen is made of these. */
+import mark from '../assets/icon.svg';
 import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as L from './icons.js';
@@ -36,6 +37,8 @@ export function Seg({ items, value, onChange, label }) {
 export const Avatar = ({ name, size = 34, me, color, src }) => (
   <span class={cx('av', me && 'me')} style={{ width: size, height: size, fontSize: Math.round(size * 0.38), ...(color ? cvars(color) : {}) }} aria-hidden="true">{initials(name).toUpperCase()}{src ? <img src={src} alt="" onError={(e) => e.currentTarget.remove()} /> : null}</span>
 );
+/** Toledo's own mark, the one of the phone app */
+export const Logo = ({ size = 34 }) => <i class="logo" style={{ width: size, height: size }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: mark }} />;
 export const Dot = ({ c }) => <i class="dot" style={cvars(c)} />;
 
 export function Empty({ icon: Ic = L.Inbox, title, children, action }) {

@@ -6,6 +6,7 @@ import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, dueWhat
 import { useAgenda, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, toast, useData, useS } from '../store.js';
 import { DAY, agoIn, around, cap, cvars, cx, dDate, dur, durWords, filmName, fold, fsize, hm, left, matches, now, plural, recorded, relDay, say } from '../util.js';
+import { openFile } from '../../data/file.js';
 import { EXTRA } from './extra.jsx';
 import { moment, paragraphs, Player } from './player.jsx';
 
@@ -104,7 +105,7 @@ function PdfView({ f, title }) {
   useEffect(() => {
     if (api.demo) return undefined;
     let mine = '', on = true; setU(''); setBad(false);
-    fetch(f.url, { credentials: 'include' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }).then((b) => { if (!on) return; mine = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); setU(mine); }).catch(() => { if (on) setBad(true); });
+    openFile(f.url).then((r) => r.blob()).then((b) => { if (!on) return; mine = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); setU(mine); }).catch(() => { if (on) setBad(true); });
     return () => { on = false; if (mine) URL.revokeObjectURL(mine); };
   }, [f.url]);
   if (api.demo) return <div class="pdf">{[0, 1].map((p) => <div class="pdf-p" key={p}>{p === 0 ? <><b>{title}</b><i style={{ width: '46%' }} /></> : null}{Array.from({ length: p ? 13 : 9 }, (_, i) => <i key={i} style={{ width: `${[96, 91, 98, 88, 94, 62, 0, 95, 90, 97, 84, 93, 55][i]}%` }} />)}</div>)}</div>;
@@ -114,7 +115,7 @@ function PdfView({ f, title }) {
 }
 const isText = (e, f) => /^(txt|csv|md|tex|bib|json|xml|py|r|rmd|do|sas|sql|m|java|js|c|cpp|cs|dat)$/.test(e) && f.size < 4e5;
 function TextView({ f }) {
-  const { data, loading } = useData('~txt:' + f.url, () => fetch(f.url, { credentials: 'include' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); }), 36e5);
+  const { data, loading } = useData('~txt:' + f.url, () => openFile(f.url).then((r) => r.text()), 36e5);
   return loading ? <Skel n={8} h={16} /> : data == null ? <p class="sub">Dit bestand opent hier niet. Je kan het wel downloaden.</p> : <pre class="txtf">{data}</pre>;
 }
 function FileView({ x }) {

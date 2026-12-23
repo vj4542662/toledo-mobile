@@ -1,9 +1,9 @@
 /* The frame around every page: sidebar, top bar, app launcher, search, profile. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { APPS, FAVS, LOKET, appById } from './apps.js';
-import { Avatar, IconBtn, I, KindIcon, Mark, MenuItem, Pop, Tag, extKind } from './kit.jsx';
+import { APPS, FAVS, LOKET, appById, loketTo } from './apps.js';
+import { Avatar, IconBtn, I, KindIcon, Logo, Mark, MenuItem, Pop, Tag, extKind } from './kit.jsx';
 import { ispState } from './notices.js';
-import { isNew } from './parts.jsx';
+import { isNew, mailLink } from './parts.jsx';
 import { api, go, H, S, savePref, set, toast, useData, useS } from './store.js';
 import { newer } from '../ext/version.js';
 import { cvars, cx, fold, matches, modKey, words } from './util.js';
@@ -34,7 +34,7 @@ export function Side() {
   const st = ispState(isp);
   return (
     <aside class="side">
-      <div class="brand"><i><I.BookOpen size={19} /></i><span>Toledo</span><IconBtn icon={I.PanelLeft} label="Zijbalk smaller maken" size={18} onClick={() => savePref('mini', true)} /></div>
+      <div class="brand"><a href={H('/')} title="Naar de startpagina"><Logo size={34} /><span>Toledo</span></a><IconBtn icon={I.PanelLeft} label="Zijbalk smaller maken" size={18} onClick={() => savePref('mini', true)} /></div>
       <nav aria-label="Hoofdmenu">
         <Item p="/" icon={I.House}>Vandaag</Item>
         <Item p="/agenda" icon={I.CalendarDays}>Agenda</Item>
@@ -73,7 +73,7 @@ function Launcher() {
         onDragOver={(e) => { if (!fav || !drag || drag === a.id) return; e.preventDefault(); const l = list.filter((x) => x !== drag); l.splice(list.indexOf(a.id), 0, drag); if (l.join() !== list.join()) save(l); }}
         onClick={() => save(fav ? list.filter((x) => x !== a.id) : [...list, a.id])} aria-pressed={!!fav}>{body}</button>;
     }
-    return <a class="ap" href={appHref(a)} {...(a.p ? {} : { target: '_blank', rel: 'noopener' })}>{body}{a.badge === 'mail' && mail && mail.unread ? <b class="bdg-a">{mail.unread > 99 ? '99+' : mail.unread}</b> : null}</a>;
+    return <a class="ap" {...(a.id === 'mail' ? mailLink() : a.p ? { href: H(a.p) } : { href: appHref(a), target: '_blank', rel: 'noopener' })}>{body}{a.badge === 'mail' && mail && mail.unread ? <b class="bdg-a">{mail.unread > 99 ? '99+' : mail.unread}</b> : null}</a>;
   };
   const rest = APPS.filter((a) => !list.includes(a.id));
   return (
@@ -91,6 +91,9 @@ function Launcher() {
   );
 }
 
+/** you: the photo of your student card, or your initials when there is none or you don't want it here */
+export function Face({ size }) { const { data: me } = useMe(), { face } = useS(); return <Avatar name={me ? me.name : ''} src={face === false ? '' : me && me.img} size={size} me />; }
+
 function Profile() {
   const { data: me } = useMe();
   const { theme } = useS();
@@ -98,10 +101,10 @@ function Profile() {
   const next = T[(T.findIndex((t) => t[0] === theme) + 1) % 3] || T[0];
   const cur = T.find((t) => t[0] === theme) || T[0];
   return (
-    <Pop width={312} button={({ toggle }) => <button type="button" class="me-b" onClick={toggle} aria-label="Profiel en instellingen"><Avatar name={me ? me.name : ''} src={me && me.img} size={36} me /></button>}>
+    <Pop width={312} button={({ toggle }) => <button type="button" class="me-b" onClick={toggle} aria-label="Profiel en instellingen"><Face size={36} /></button>}>
       {(close) => (
         <>
-          <div class="pf"><Avatar name={me ? me.name : ''} src={me && me.img} size={44} me /><div><b>{me ? me.name : ''}</b>{me && me.email ? <small>{me.email}</small> : null}{me && me.nr ? <small>{me.nr}</small> : null}</div></div>
+          <div class="pf"><Face size={48} /><div><b>{me ? me.name : ''}</b>{me && me.email ? <small>{me.email}</small> : null}{me && me.nr ? <small>{me.nr}</small> : null}</div></div>
           <hr />
           <MenuItem icon={I.CircleUser} href={H('/profiel')} onClick={close}>Mijn profiel</MenuItem>
           <MenuItem icon={I.Bell} href={H('/meldingen')} onClick={close}>Meldingen instellen</MenuItem>
@@ -124,7 +127,7 @@ export function Top() {
       {mini ? <IconBtn icon={I.PanelLeft} label="Zijbalk tonen" onClick={() => savePref('mini', false)} /> : null}
       <button type="button" class="gs" onClick={() => set({ pal: true })}><I.Search size={18} /><span>Zoek een vak, bestand, weblecture of scherm</span><i class="kbd">{modKey} K</i></button>
       <span class="sp" />{api.demo ? <Tag>Voorbeeld</Tag> : null}
-      <IconBtn icon={I.Mail} label="Mail" badge={mail && mail.unread} href="https://outlook.office.com/mail/" target="_blank" rel="noopener" />
+      <IconBtn icon={I.Mail} label="Mail" badge={mail && mail.unread} {...mailLink()} />
       <Launcher />
       <Profile />
     </div>
@@ -157,7 +160,7 @@ export function Palette() {
     const rank = (t) => (fold(t).startsWith(words(q)[0]) ? 0 : 1);
     add('Vakken', cs.filter((c) => matches(c.title + ' ' + c.code, q)).sort((a, b) => rank(a.title) - rank(b.title)).slice(0, 5).map((c) => ({ t: c.title, s: c.code || 'Community', h: H(`/vak/${c.pk}`), col: c.color })));
     const scr = SCREENS.filter((s) => matches(s[0] + ' ' + s[3], q)).map(([t, p, ic]) => ({ t, h: H(p), ic }));
-    const lk = LOKET.flatMap((g) => g.items).filter((x) => matches(x.n + ' ' + x.d, q)).map((x) => ({ t: x.n, s: x.d, h: H(x.own || `/loket/zr_${x.id}`), ic: x.i }));
+    const lk = LOKET.flatMap((g) => g.items).filter((x) => matches(x.n + ' ' + x.d, q)).map((x) => ({ t: x.n, s: x.d, h: loketTo(x, H).href, ic: x.i, ext: !!x.web }));
     const ap = APPS.filter((a) => !a.p && matches(a.n, q)).map((a) => ({ t: a.n, h: appHref(a), app: a, ext: true }));
     add('Schermen en apps', [...scr, ...ap, ...lk.filter((l) => !scr.some((s) => s.h === l.h))].slice(0, 5));
     add('In je vakken', (hits && dq === q.trim() ? hits : []).slice(0, 8).map((x) => ({ t: x.title, s: [x.course, x.path].filter(Boolean).join(' · '), h: x.url || H(x.p || `/vak/${x.pk}/inhoud/${x.cid}`), ext: !!x.url, kind: x.kind, k2: x.ext })));

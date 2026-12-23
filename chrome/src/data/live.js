@@ -4,6 +4,7 @@ import * as P from './portal.js';
 import * as U from './ultra.js';
 import * as K from './loket.js';
 import * as X from './services.js';
+import { sheet } from './guide.js';
 import { JOURNEY, NetError, PORTAL, ULTRA, pool, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
 import { mutate, peek, refresh } from '../ui/store.js';
@@ -29,9 +30,13 @@ async function some(...l) { const r = await Promise.allSettled(l); if (r.every((
 /* ---- you and your courses */
 const bbMe = () => part('bb-me', 12 * HOUR, U.me);
 const meId = async () => (await bbMe()).id;
+/** the photo of your student card, looked up now and then without anything waiting for it */
+let faced = false;
+function face() { if (faced) return; faced = true; const was = kept('photo'); part('photo', 30 * DAY, () => withLoket(K.photo)).then((img) => { if (img && img !== was) mutate('me', (m) => (m ? { ...m, img } : m)); }, () => { faced = false; }); }
 export async function me() {
   const [p, u] = await some(part('pt-me', 10 * MIN, P.user), bbMe()), a = u || {}, b = p || {};
-  return { id: a.id || '', uid: b.id || '', given: b.given || a.given || '', family: b.family || a.family || '', name: b.name || a.name || '', nr: a.nr || (/^[rq]\d{7}$/.test(b.id) ? b.id : ''), email: a.email || '', img: a.img || '' };
+  face();
+  return { id: a.id || '', uid: b.id || '', given: b.given || a.given || '', family: b.family || a.family || '', name: b.name || a.name || '', nr: a.nr || (/^[rq]\d{7}$/.test(b.id) ? b.id : ''), email: a.email || '', img: kept('photo') || '' };
 }
 /** learning unit -> number on Blackboard; both ends learn it from whatever passes by */
 const nums = () => kept('nums') || {};
@@ -45,7 +50,7 @@ const credits = () => { const o = {}; ((kept('study') || [])).forEach((s) => s.y
 export const acYear = (t = Date.now()) => { const d = new Date(t); return d.getMonth() > 8 || (d.getMonth() === 8 && d.getDate() >= 14) ? d.getFullYear() : d.getFullYear() - 1; };
 function dress(l) {
   const sp = credits();
-  return l.map((c) => { const x = kept('cx:' + c.lu) || {}, col = pref.get('col:' + c.lu); return { ...c, color: col || c.color, sp: sp[c.code] || c.sp || 0, staff: x.staff || c.staff || [], ects: x.ects || '', img: x.img || '' }; });
+  return l.map((c) => { const x = kept('cx:' + c.lu) || {}, col = pref.get('col:' + c.lu); return { ...c, color: col || c.color, sp: sp[c.code] || c.sp || 0, staff: x.staff || c.staff || [], ects: x.ects || (c.code && /^ULTRA-/.test(c.lu) ? `${JOURNEY}/ects?batchUid=${encodeURIComponent(c.lu)}` : '') }; });
 }
 export async function courses() {
   const [p, m] = await some(part('enr', MIN, P.courses), part('mem', 10 * MIN, U.memberships)), by = new Map((m || []).map((x) => [x.lu, x])), y = String(acYear());
@@ -63,19 +68,19 @@ export async function courses() {
 export async function course(pk) {
   const x = await U.course(pk), lu = x.lu; learnPk([[lu, pk]]);
   setTimeout(() => { ['mem', 'enr'].forEach((k) => { const d = disk.get(k); if (d) disk.set(k, { v: d.v, ts: 0 }); }); refresh('courses', courses); }, 0);
-  return { eid: '', lu, pk, title: P.cleanTitle(x.title), code: P.codeOf(x.title, lu), color: 0, fav: false, sem: 0, year: '', kind: P.codeOf(x.title, lu) ? 'vak' : 'community', open: true, role: 'Student', staff: [], img: '', ects: '', sp: 0, link: '' };
+  return { eid: '', lu, pk, title: P.cleanTitle(x.title), code: P.codeOf(x.title, lu), color: 0, fav: false, sem: 0, year: '', kind: P.codeOf(x.title, lu) ? 'vak' : 'community', open: true, role: 'Student', staff: [], ects: P.codeOf(x.title, lu) ? `${JOURNEY}/ects?batchUid=${encodeURIComponent(lu)}` : '', sp: 0, link: '' };
 }
-/** teachers, course page and picture: they hardly ever change, so they are looked up once a week, after the list is there */
+/** teachers and course page: they hardly ever change, so they are looked up once a week, after the list is there */
 const slow = pool(3);
 let mored = false;
 async function more(l) {
   if (mored) return; mored = true;
   const y = String(acYear()), todo = l.filter((c) => c.open && (!c.year || c.year === y || c.fav) && !(disk.get('cx:' + c.lu) && Date.now() - disk.get('cx:' + c.lu).ts < 7 * DAY)).slice(0, 24);
   await Promise.all(todo.map((c) => slow(async () => {
-    const num = /^_/.test(c.pk), [a, s, img] = await Promise.all([c.eid ? ok(P.about(c.lu)) : null, num ? ok(staffOf(c.pk)) : null, num ? ok(U.banner(c.pk)) : null]);
+    const num = /^_/.test(c.pk), [a, s] = await Promise.all([c.eid ? ok(P.about(c.lu)) : null, num ? ok(staffOf(c.pk)) : null]);
     if (!a && !s) return;
     const names = (s || []).map((x) => x.name), staff = [...(s || []), ...((a && a.staff) || []).filter((x) => !names.includes(x.name))];
-    disk.set('cx:' + c.lu, { v: { staff, ects: (a && a.ects) || '', img: img || '' }, ts: num && s ? Date.now() : Date.now() - 6.9 * DAY });
+    disk.set('cx:' + c.lu, { v: { staff, ects: (a && a.ects) || '' }, ts: num && s ? Date.now() : Date.now() - 6.9 * DAY });
   })));
   if (todo.length) mutate('courses', (v) => (v ? dress(v) : v));
 }
@@ -195,6 +200,8 @@ export async function fav(c, on) { if (!c.eid) throw new NetError('onbekend'); a
 /** Toledo keeps the colour when it can; otherwise this computer does */
 export async function color(c, i) { try { if (!c.eid) throw 0; await P.colour(c.eid, i); pref.set('col:' + c.lu, 0); again(c, 'color', i); } catch { pref.set('col:' + c.lu, i); } redo(); }
 
+/** the ECTS sheet of a course: the year of the course itself, or this year */
+export const guide = (c) => part(`ects:${c.code}:${c.year || acYear()}`, 14 * DAY, () => sheet(c.code, c.year || acYear()));
 export const links = () => part('links', DAY, P.links);
 export const linkOf = (n) => (kept('links') || {})[n] || '';
 /* ---- addresses of the original, for what only the original can do */
