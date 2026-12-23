@@ -1,0 +1,29 @@
+@font-face{font-family:"TM Manrope";src:url(manrope.woff2) format("woff2");font-weight:200 800}
+body{margin:0;background:#e8f0f3}
+@media (prefers-color-scheme:dark){body{background:#0c1418}}
+.tmx.up{display:block;overflow:auto;padding:min(9vh,88px) 24px 60px}
+.up main{width:min(640px,100%);margin:0 auto;padding:34px 38px 32px;border-radius:26px;background:var(--card);box-shadow:var(--shadow)}
+.up-b{display:flex;align-items:center;gap:12px;margin-bottom:22px;font-size:15px;font-weight:800}
+.up-b img{width:38px;height:38px;border-radius:12px}
+.up h1{font-size:27px;line-height:34px;font-weight:800;letter-spacing:-.6px;text-wrap:balance}
+.up .lead{margin-top:8px;color:var(--sub);font-size:15px;line-height:23px}
+.up-s{display:grid;gap:12px;margin:26px 0 0;padding:0;list-style:none}
+.up-s>li{display:flex;gap:16px;padding:18px 20px 20px;border-radius:20px;background:var(--bg)}
+.up-s>li.on{background:var(--tint)}
+.up-n{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;background:var(--card);color:var(--sub);font-weight:800}
+.on>.up-n{background:var(--accent);color:var(--onacc)}
+.done>.up-n{background:var(--greent);color:var(--green)}
+.up-s .m{flex:1;min-width:0}
+.up-s h2{font-size:16.5px;line-height:32px;font-weight:800;letter-spacing:-.2px}
+.up-s p{margin-top:1px;color:color-mix(in srgb,var(--text) 78%,transparent);line-height:22px}
+.up-s .btn{margin-top:14px}
+.up-s>li:not(.on) h2{color:var(--sub)}
+/* the button to look for in the window of Chrome, drawn the way Chrome draws it */
+.up-c{display:inline-block;padding:1px 11px;border-radius:99px;background:#d3e3fd;color:#0842a0;font:500 12.5px/20px system-ui,sans-serif;white-space:nowrap}
+.tmx.dark .up-c{background:#004a77;color:#c2e7ff}
+.up-m{margin-top:14px}
+.up-f{margin-top:26px}
+.up-ok{display:grid;justify-items:start;gap:4px}
+.up-ok .nt-i{margin-bottom:14px;background:var(--greent);color:var(--green)}
+.up-ok .btn{margin-top:20px}
+@media (max-width:560px){.up main{padding:24px 20px}.up-s>li{padding:16px;gap:12px}}
