@@ -9,7 +9,7 @@ tested against `test/mock/loket.mjs`.
 
 | Screen | Service | Ours |
 | --- | --- | --- |
-| 0442 ISP | ZC_ISP_ST_OPO_SRV | overview, lesson series |
+| 0442 ISP | ZC_ISP_ST_OPO_SRV | yes |
 | 0363 exam timetable | ZC_IER_SRV | yes |
 | 1027 enrolments | ZC_MI_LOOPBAAN_SRV | |
 | 1009 re-enrolment | ZC_HERINSCHRIJVING_SRV | |
@@ -54,29 +54,39 @@ tested against `test/mock/loket.mjs`.
   about that month with one or two weeks around it. `startDate` and `endDate` are the hour on the clock, written as if it were UTC.
 - Keeping: PUT of the whole `rkEventSet(eventId='…',moduleId='…')` with `isSelected` X or empty, one per changed series, in one changeset.
 
-## Choosing courses and handing in (steps 1 and 4, still in the frame)
+## Choosing courses (step 1, `views/pick.jsx`, `data/isp.js`)
 
-- `IndividualStudyProgrammeSet?$filter=programmeId eq … and academicYear eq …` is the tree: `otype` SP/CG/SM/SH, `nodeId`, `parentNodeId`,
-  `hierarchyLevel`, `drillState`, `startPhase`/`endPhase`, `offerPeriod` 001 year/002 first/003 second, `opoObligated`, `bookingStatus`
-  bookable, booked, credit, bookable_disabled, booked_disabled, exceptionally_not_…. Special groups: TOEV, UITW, VPK, CREDITS.
-- Ticking a course: PUT/MERGE of the node with `bookingStatus` booked or bookable, also on other nodes with the same `ectsCode`, in one changeset.
-- Adding a course freely (when `hasOA`): GET `ModuleSet(ects='…',organisationId='…',academicYear='…',programmeId='…')`, then POST a node:
-  bookingStatus booked, bookreason TOEV, credits as text, description empty, drillState leaf, ectsCode, ectsURL = link, endPhase 4,
-  hierarchyLevel 2, objectId = objid, offerPeriod, order empty, otype SM, parentObjectId 99999999, programmeId, startPhase 1, studentId,
-  timesBooked empty, title = description, nodeId, the icons, parentNodeId.
-- You may change when (`status` NI, or `IsSubmitable` X and `status` GG) and `deadlineText` open and `ispNotAvailable` is not X.
-- Handing in: `RegistrationSet?$filter=page eq 'indienen'` with `toOposBooked`. That answer carries `validation_messages_submit` (an E stops
-  you) and `sequentiality_header`: two parts, X in the first = sequentiality, X in the second = progress requirements. Boxes to tick: always
-  "Ik bevestig dat ik bovenstaande opleidingsonderdelen wil opnemen in het huidige academiejaar."; when `isDecreet` X the one about leaving the
-  full first stage; when one of the two X's is there the one about sequentiality. Only the ISP with `ispPrio` 0 or 1 can go in, the others after it.
+- `RegistrationSet?$filter=page eq 'boekOpo'`: one per ISP. You may change when (`status` NI, or `IsSubmitable` X and `status` GG) and
+  `deadlineText` open and `ispNotAvailable` is not X. `phases` > 1 = KU Loket shows a filter per stage. `hasOA` only decides where its box for
+  a free course stands.
+- `IndividualStudyProgrammeSet?$filter=programmeId eq … and academicYear eq …` is the tree: `otype` SP/CG/SM/SH (the row SP holds your
+  specialisations in `description`, SH is a part of a course and has no study points of its own), `nodeId`, `parentNodeId`, `hierarchyLevel`,
+  `startPhase`/`endPhase`, `offerPeriod` 001 year/002 first/003 second/000 none, `opoObligated`, `description` = the rule of a group (html).
+  The same course often stands in more than one group. Special groups by title: TOEV, UITW, VPK, CREDITS.
+- `bookingStatus`: only bookable and booked can be changed. booked_disabled, booked_disabled_7u (another institution) and booked_for_you are in
+  your ISP too. The rest: `ST` in `data/isp.js`.
+- Ticking a course: PUT of the node with `bookingStatus` booked or bookable, all changes in one changeset. Only the row you click goes along; the
+  other rows of the same course follow by themselves.
+- Adding a course freely: GET `ModuleSet(ects='…',organisationId='…',academicYear='…',programmeId='…')`, refused with a code ECTS_… in
+  `errordetails[0].message`. Then POST a node, see `saveCourses`. `parentNodeId` is the group TOEV, or a new number when there is none yet.
+- KU Loket may keep your courses and have remarks, or refuse everything. So after every save we read the tree again and compare.
+- Remarks: header `validation_messages`, parts "<number> <code> … ECTS:<course> … <W, E or I>)". An E stops you from handing in. What each code
+  means in plain Dutch: `data/ispwords.js`.
+
+## Handing in (step 4, `views/handin.jsx`)
+
+- `RegistrationSet(page='indienen',…)/toOposBooked`. That answer carries `validation_messages_submit` (an E stops you) and
+  `sequentiality_header`: two parts, X in the first = sequentiality, X in the second = progress requirements. Boxes to tick, in KU Leuven's own
+  words: always the first of `SAY`; when `isDecreet` X the one about leaving the full first stage; when one of the two X's is there the one about
+  sequentiality. Only the ISP with `ispPrio` 0 or 1 can go in, the others after it.
 - `SubmitISP` (GET): academicYear, programmeId, studentId, sequentiality, progressReq (the two X's). It cannot be undone: only after an
-  explicit last yes of the student, and never in a test.
-- Codes and their Dutch sentences: SAVE_Sequentiality, SAVE_ProgressRequirements, SAVE_DuplicateOposAttempted, SAVE_CreditDifferentProgramme,
-  SAVE_BookingDifferentProgramme, SAVE_IBookingDifferentProgramme, SAVE_Fase1Failed, SAVE_HasPartialResult, SAVE_ISP_STUDENT_LOCK,
-  SAVE_ISP_EVENT_LOCK, SAVE_TECHERROR, SAVE_IllegalAction, OPEN_BookedInDifferentProgramme, OPEN_MoreCreditsInAw, OPEN_LessCreditsInAw,
-  OPEN_TolleranceAndBooking, OPEN_BookingPreviouseYear, OPEN_NoClassGroup, OPEN_InvalidSpecialisation, OPEN_CreditAndBooking, OPEN_CC_Status,
-  OPEN_CC_More_Opos, OPEN_CC_Less_Opos, AUTO_ObligatedOpoNotBooked, AUTO_FreelyAddedFailedOpoNotBooked, EVENTSELECTION_EventDeadlinePassed,
-  SUBMIT_NotSubmitAble (another ISP first), SUBMIT_MissingOlaFreeBooking (an obligated series is missing).
+  explicit last yes of the student, never asked twice, and never in a test on the real site. Afterwards we read the status again.
+
+## Asking about your ISP (`views/isptalk.jsx`)
+
+- `RegistrationSet(page='comm',…)/toCommunication`: `emails`, `url`, `showRemarks` X = there is a list of remarks.
+- `ComRemarkSet?$filter=programmeId eq '…'`: `author` (a full name), `timestamp` (the hour on the clock, as if it were UTC), `text`.
+  A new one: POST `{author: '', timestamp, text, programmeId, academicYear}`.
 
 ## Exam moments (`views/moments.jsx`)
 

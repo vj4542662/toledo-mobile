@@ -28,8 +28,8 @@ test('KU Loket: reading is open, a function that changes something is not readin
   for (const p of ['ZC_CI_UPLOAD_SRV/importInfoFromFTP', 'ZC_ANDERS_SRV/IetsSet', 'ZC_ISP_ST_OPO_SRV/Iets', 'ZC_ISP_ST_OPO_SRV/$batch']) assert.equal(ok('GET', p), false, p);
 });
 test('KU Loket: a change only goes where it belongs', () => {
-  for (const p of ["ZC_IER_SRV/EvaluationSet(evaluationId='1',offerNo='2')", 'ZC_ISP_ST_OPO_SRV/$batch', 'ZC_ST_ATTESTEN_SRV/AttestationRequestSet(1)', "ZC_INSCH_STUDENT_SRV/PrivacySet('x')"]) { assert.equal(ok('POST', p), true, p); assert.ok(N.changes('POST', L + p), p); }
-  for (const p of ['ZC_IER_SRV/ExamSet(1)', "ZC_ISP_ST_OPO_SRV/rkEventSet(eventId='1',moduleId='2')", 'ZC_ES_SVD_HOME_SRV/StudySet', 'ZC_IER_SRV/$batch', 'ZC_ISP_ST_OPO_SRV/SubmitISP', "ZC_IER_SRV/EvaluationSet('1')/x/y"]) assert.equal(ok('POST', p), false, p);
+  for (const p of ["ZC_IER_SRV/EvaluationSet(evaluationId='1',offerNo='2')", 'ZC_ISP_ST_OPO_SRV/$batch', 'ZC_ST_ATTESTEN_SRV/AttestationRequestSet(1)', "ZC_INSCH_STUDENT_SRV/PrivacySet('x')", 'ZC_ISP_ST_OPO_SRV/ComRemarkSet', 'ZL_RE_LOK_BEZ_SRV/RequestSet', 'ZC_MY_FIN_SRV/RegistreerDerdeBetaler']) { assert.equal(ok('POST', p), true, p); assert.ok(N.changes('POST', L + p), p); }
+  for (const p of ['ZC_IER_SRV/ExamSet(1)', "ZC_ISP_ST_OPO_SRV/rkEventSet(eventId='1',moduleId='2')", 'ZC_ES_SVD_HOME_SRV/StudySet', 'ZC_IER_SRV/$batch', 'ZC_ISP_ST_OPO_SRV/SubmitISP', 'ZC_ISP_ST_OPO_SRV/IndividualStudyProgrammeSet', 'ZC_INSCH_STUDENT_SRV/LongTextSet', "ZC_IER_SRV/EvaluationSet('1')/x/y"]) assert.equal(ok('POST', p), false, p);
   for (const m of ['PUT', 'DELETE', 'MERGE', 'PATCH']) assert.equal(ok(m, 'ZC_IER_SRV/EvaluationSet(1)'), false);
 });
 test('several changes at once: nothing slips in between', async () => {

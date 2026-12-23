@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.9.0', '2026-12-23', ['Je vakken kiezen, je ISP indienen en een vraag stellen aan je ISP-verantwoordelijke doe je nu in eigen schermen. Je ziet bij elke keuze meteen hoeveel studiepunten je hebt, en wat er nog in de weg staat voor je indient.', 'De opmerkingen van KU Loket staan er in gewone woorden bij.', 'In Mijn ISP stonden vakken soms onder het verkeerde semester. Dat is opgelost.']],
   ['0.8.0', '2026-12-23', ['Je lesreeksen kies je nu in een eigen scherm: links wat er te kiezen is, rechts je week. Je ziet meteen welke reeks met een ander vak samenvalt.', 'Ook een examenmoment kies je in een eigen scherm, met je hele examenperiode ernaast en hoeveel dagen je tussen twee examens hebt.', 'Uitschrijven voor een examen kan op de pagina Examens, met eerst een duidelijke waarschuwing.']],
   ['0.7.2', '2026-12-23', ['Nu kijken vindt een nieuwe versie meteen, ook als ze nog maar net uit is.']],
   ['0.7.1', '2026-12-23', ['Alle vragen en antwoorden staan nu samen op één pagina, Vragen, links onderaan. De andere pagina\'s verwijzen naar het juiste onderdeel.']],

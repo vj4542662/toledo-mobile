@@ -1,5 +1,6 @@
 /* An invented student (Lotte), for the demo and the tests. Nothing here is real and nothing leaves the page. */
-import { addDays, DAY, fromYmd, monday, setClock, sod, ymd } from '../ui/util.js';
+import { addDays, DAY, fromYmd, monday, setClock, sod, ymd, flat as every } from '../ui/util.js';
+import { remark } from './ispwords.js';
 
 const T0 = fromYmd('2026-09-29') + (12 * 60 + 24) * 6e4; // a Tuesday in the second week, eight days before the ISP deadline
 const born = Date.now();
@@ -160,13 +161,38 @@ const isp = {
   prog: 'Bachelor in de handelswetenschappen', campus: 'Leuven', spec: 'Afstudeerrichting marketing', year: '2026', status: 'NI', state: 'open', date: fromYmd('2026-10-07'), sp: { s1: 30, s2: 24, y: 6 }, goal: 60, opens2: fromYmd('2027-02-05'), closes2: fromYmd('2027-02-24'), opens1: fromYmd('2026-09-09'), closes1: fromYmd('2026-10-07'), approve1: fromYmd('2026-11-30'),
   series: { left: 1, state: 'open', date: fromYmd('2027-06-30') },
   contact: [],
-  groups: [
-    { t: 'Economie en bedrijfseconomie', c: [['HAW21A', 'Micro-economie', 8, 1], ['HAW22B', 'Financiële rapportering', 8, 1], ['HAW24D', 'Marketingmanagement', 8, 1], ['HAW28H', 'Kostprijsberekening', 6, 1], ['HAW31A', 'Internationale economie', 6, 2]] },
-    { t: 'Kwantitatieve methoden', c: [['HAW23C', 'Statistiek II', 8, 1], ['HAW26F', 'Bedrijfsinformatica', 6, 2]] },
-    { t: 'Recht, taal en maatschappij', c: [['HAW25E', 'Ondernemingsrecht', 6, 2], ['HAW27G', 'Business English', 4, 0]] },
-  ].map((g) => ({ t: g.t, c: g.c.map(([code, t, sp, sem]) => ({ code, t, sp, sem, st: 'now' })) })),
+  groups: [],
 };
-isp.sp = { s1: 38, s2: 18, y: 4 };
+/* what you may choose from: [group, rule, courses, groups under it], a course is [code, title, study points, half year, first phase, what it is] */
+let nid = 0;
+const ITEM = ([code, t, sp, sem, from, st = '']) => ({ id: String(100 + nid++), code, t, sp, sem, from, to: from, must: /m/.test(st), on: /x/.test(st), can: !/[bnv]/.test(st), tag: /b/.test(st) ? 'Behaald' : /n/.test(st) ? 'Dit jaar niet aangeboden' : /v/.test(st) ? 'Vrijgesteld' : '', url: 'https://onderwijsaanbod.kuleuven.be/', part: false, again: /r/.test(st) });
+const GROUP = ([t, note, items, kids = []]) => ({ id: String(10 + nid++), t, note, items: items.map(ITEM), kids: kids.map(GROUP), own: false });
+const TREE = [
+  ['Economie en bedrijfseconomie', 'Je neemt alle vakken van deze groep op, verspreid over de drie fasen.', [['HAW11A', 'Inleiding tot de economie', 8, 1, 1, 'mb'], ['HAW12B', 'Boekhouden', 8, 0, 1, 'mb'], ['HAW21A', 'Micro-economie', 8, 1, 2, 'mx'], ['HAW22B', 'Financiële rapportering', 8, 1, 2, 'mx'], ['HAW24D', 'Marketingmanagement', 8, 1, 2, 'mx'], ['HAW28H', 'Kostprijsberekening', 6, 1, 2, 'mxr'], ['HAW31A', 'Internationale economie', 6, 2, 2, 'mx'], ['HAW32B', 'Openbare financiën', 6, 2, 3, 'm']]],
+  ['Kwantitatieve methoden', '', [['HAW13C', 'Statistiek I', 6, 2, 1, 'mb'], ['HAW14D', 'Wiskunde voor bedrijfskunde', 8, 1, 1, 'mv'], ['HAW23C', 'Statistiek II', 8, 1, 2, 'mx'], ['HAW26F', 'Bedrijfsinformatica', 6, 2, 2, 'mx'], ['HAW33C', 'Operationeel onderzoek', 6, 1, 3, 'm']]],
+  ['Recht, taal en maatschappij', '', [['HAW25E', 'Ondernemingsrecht', 6, 2, 2, 'mx'], ['HAW27G', 'Business English', 4, 0, 2, 'mx']]],
+  ['Afstudeerrichting marketing', 'Kies in totaal 24 tot 30 studiepunten uit deze groep. Neem alle plichtvakken op en vul aan met keuzevakken.\nEen keuzevak uit een andere afstudeerrichting kan alleen als je ISP-verantwoordelijke daarmee akkoord gaat, en telt dan mee voor hoogstens 6 studiepunten.', [], [
+    ['Plichtvakken', '', [['HAW41A', 'Consumentengedrag', 6, 1, 3, 'm'], ['HAW42B', 'Marktonderzoek', 6, 2, 3, 'm']]],
+    ['Keuzevakken', 'Kies 12 tot 18 studiepunten.', [['HAW51A', 'Digitale marketing', 6, 2, 3], ['HAW52B', 'Merkbeleid', 6, 1, 3], ['HAW53C', 'Verkoop en onderhandelen', 6, 2, 3], ['HAW54D', 'Internationale marketing', 6, 2, 3], ['HAW55E', 'Retailmanagement', 6, 1, 3], ['HAW56F', 'Prijsbeleid', 3, 2, 3], ['HAW57G', 'Reclame en media', 3, 2, 3, 'n'], ['HAW58H', 'Dienstenmarketing', 3, 1, 3], ['HAW59I', 'Data-analyse voor marketeers', 6, 1, 3], ['HAW60J', 'Duurzaam ondernemen', 3, 2, 3], ['HAW61K', 'Customer relationship management', 6, 2, 3], ['HAW62L', 'Evenementen organiseren', 3, 2, 3], ['HAW63M', 'E-commerce', 6, 1, 3], ['HAW64N', 'Neuromarketing', 3, 1, 3]]],
+  ]],
+].map(GROUP);
+const syncIsp = () => {
+  isp.groups = TREE.map((g) => ({ t: g.t, c: every([g]).filter((c) => c.on || c.tag === 'Behaald').map((c) => ({ code: c.code, t: c.t, sp: c.sp, sem: c.sem, st: c.on ? 'now' : 'ok', must: c.must })) })).filter((g) => g.c.length);
+  const now1 = every(TREE).filter((c) => c.on), sum = (s) => now1.filter((c) => c.sem === s).reduce((a, c) => a + c.sp, 0); isp.sp = { s1: sum(1), s2: sum(2), y: sum(0) };
+};
+syncIsp();
+const reg = () => ({ pid: '51016899', yr: isp.year, sid: ME.nr, org: '50000630', name: isp.prog, status: isp.status, open: isp.state === 'open', until: isp.date, again: false, prio: 1, phases: 3, off: false, first: false, free: '' });
+const hard = () => (every(TREE).some((c) => c.on && c.code === 'HAW54D') ? [remark('SAVE_Sequentiality', 'HAW54D Internationale marketing', 'W')] : []);
+const ispCourses = () => [{ reg: reg(), can: isp.status === 'NI', groups: structuredClone(TREE), spec: isp.spec, remarks: hard() }];
+const FREE = { D0R04A: ['Inleiding tot de psychologie', 6, 1, 'Faculteit Psychologie'], G0Q55A: ['Wetenschap en duurzaamheid', 4, 2, 'Faculteit Wetenschappen'] };
+const findCourse = (code) => { const f = FREE[code]; if (!f) throw Object.assign(new Error('weg'), { nl: 'Er is geen vak met deze code. Kijk ze nog eens na.' }); return { code, t: f[0], sp: f[1], sem: f[2], org: f[3], url: 'https://onderwijsaanbod.kuleuven.be/', raw: { ects: code } }; };
+const saveCourses = ({ set, add }) => {
+  const l = every(TREE); set.forEach((x) => { l.filter((c) => c.code === x.code).forEach((c) => { c.on = x.on; }); });
+  if (add.length) { let g = TREE.find((x) => x.own); if (!g) TREE.push(g = { ...GROUP(['Vakken die je zelf toevoegde', '', []]), own: true }); add.forEach((c) => g.items.push(ITEM([c.code, c.t, c.sp, c.sem, 1, 'x']))); }
+  TREE.forEach((g) => { if (g.own) g.items = g.items.filter((c) => c.on); }); syncIsp(); return { remarks: hard() };
+};
+const handIn = () => [{ reg: reg(), can: isp.status === 'NI', list: every(TREE).filter((c) => c.on).map((c) => ({ code: c.code, t: c.t, sp: c.sp, sem: c.sem, note: '' })), remarks: hard(), ask: { first: false, seq: !!hard().length, req: false } }];
+const TALK = [{ id: '0', who: ME.name, at: at(fromYmd('2026-09-21'), '20:14'), text: 'Dag, mag ik Kostprijsberekening hernemen samen met de vakken van de tweede fase?' }, { id: '1', who: 'Monitoraat FEB', at: at(fromYmd('2026-09-22'), '09:40'), text: 'Dag Lotte, dat kan. Let er wel op dat je niet boven 66 studiepunten uitkomt.' }];
 /* ---- lesson series: [course, part, chosen, [name, day of the week, from, to, room, full]] */
 const SER = [
   ['HAW21A', 'Hoorcollege', 0, [['Reeks 1', 1, '08:30', '10:30', 'agora']]], ['HAW21A', 'Oefenzitting', 1, [['Reeks 1', 1, '11:00', '12:30', 'oef'], ['Reeks 2', 3, '11:00', '12:30', 'oef']]],
@@ -203,6 +229,8 @@ export const mock = {
   updates: () => wait(updates, 60),
   mail: () => wait({ unread: 4 }, 20),
   isp: () => wait({ ...isp }, 60), series: () => wait(series(), 90), seriesTimes: (ids) => wait(seriesTimes(ids), 160), saveSeries: (l) => { saveSeries(l); return wait(1, 350); },
+  ispCourses: () => wait(ispCourses(), 90), findCourse: (r, code) => wait(null, 250).then(() => findCourse(code)), saveCourses: (r, x) => { const v = saveCourses(x); return wait(v, 350); }, handIn: () => wait(handIn(), 90), submitIsp: () => { isp.status = 'IG'; return wait('IG', 500); },
+  ispTalk: () => wait([{ reg: reg(), url: 'https://feb.kuleuven.be/', mail: '', open: true, list: TALK.slice() }], 90), ispSay: (r, text) => { TALK.push({ id: String(TALK.length), who: ME.name, at: T0, text }); return wait(1, 300); },
   study: () => wait(study, 60),
   course: (pk) => wait(C.find((c) => c.pk === pk), 20),
   contents: (pk) => wait(contents(pk), 90),

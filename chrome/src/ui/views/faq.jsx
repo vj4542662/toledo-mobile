@@ -8,7 +8,7 @@ import { go, H, useKept } from '../store.js';
 import { cx, dDate, matches } from '../util.js';
 
 const Go = ({ to, children }) => <a class="lk" href={H(to)}>{children}</a>;
-const Who = () => <>Dat kan bij <Go to="/loket/zr_0442/communicatie">Contact in KU Loket</Go>.</>;
+const Who = () => <>Dat kan via <Go to="/isp/contact">Vraag over je ISP</Go>.</>;
 
 /** [id, title, icon, questions, sources], a question is [id, question, answer, other words you may search for] */
 const FAQ = [

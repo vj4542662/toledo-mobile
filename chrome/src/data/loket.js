@@ -1,6 +1,7 @@
 /* KU Loket: timetable, exams, ISP, results and rooms, and how a change is sent there. What each service is for: KU-LOKET.md. */
 import { ask, LOKET, LOKET_IN, NetError } from '../net.js';
 import { addDays, fromYmd, now, pad, ymd } from '../ui/util.js';
+import { refused } from './ispwords.js';
 
 let inAt = 0, asking = null;
 /** one question for everything that is asked at the same moment, and only when we have not heard from KU Loket for a while */
@@ -33,13 +34,14 @@ export function batchAnswer(text) {
   if (!codes.length || bad) { let j = null; const m = /\{"error":[\s\S]*\}/.exec(text || ''); try { j = JSON.parse(m[0].slice(0, m[0].lastIndexOf('}') + 1)); } catch { /* no reason given */ } return { ok: false, status: bad || 0, error: (j && j.error) || null }; }
   return { ok: true };
 }
-async function batch(svc, l, extra) {
-  const h = { ...(await key(svc)), ...extra }, r = await ask(ROOT + svc + '/' + at200('$batch'), { method: 'POST', as: 'all', raw: batchBody(l, h), headers: { ...h, Accept: 'multipart/mixed', 'Content-Type': 'multipart/mixed; boundary=batch_tmx', DataServiceVersion: '2.0', MaxDataServiceVersion: '2.0' } }), a = batchAnswer(r.text);
-  if (!a.ok) { const e = a.error || {}, w = str((e.message || {}).value); throw new NetError(w || 'niet bewaard', { at: 'loket', status: a.status, code: w, nl: ispWhy(w, e) }); }
+/** sends them and says how it went: { ok, status, error } */
+export async function batchAsk(svc, l, extra) {
+  const h = { ...(await key(svc)), ...extra }, r = await ask(ROOT + svc + '/' + at200('$batch'), { method: 'POST', as: 'all', raw: batchBody(l, h), headers: { ...h, Accept: 'multipart/mixed', 'Content-Type': 'multipart/mixed; boundary=batch_tmx', DataServiceVersion: '2.0', MaxDataServiceVersion: '2.0' } });
+  return batchAnswer(r.text);
 }
-const list = (v) => (Array.isArray(v) ? v : v && Array.isArray(v.results) ? v.results : []);
-const rows = (v) => { const d = v && v.d; return Array.isArray(d) ? d : d && Array.isArray(d.results) ? d.results : d ? [d] : []; };
-const str = (v) => String(v == null ? '' : v).trim();
+export const list = (v) => (Array.isArray(v) ? v : v && Array.isArray(v.results) ? v.results : []);
+export const rows = (v) => { const d = v && v.d; return Array.isArray(d) ? d : d && Array.isArray(d.results) ? d.results : d ? [d] : []; };
+export const str = (v) => String(v == null ? '' : v).trim();
 const num = (v) => { const n = parseFloat(str(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 /** SAP writes a day as /Date(ms)/ in UTC, as dd-mm-yyyy or as yyyymmdd; all three become the start of that day here */
 export const day = (v) => {
@@ -74,7 +76,7 @@ export async function lessons(from, to) {
   }).filter(Boolean);
 }
 
-const yes = (v) => v === true || v === 'X' || v === 'true';
+export const yes = (v) => v === true || v === 'X' || v === 'true';
 const until = (d) => (d ? addDays(d, 1) - 1 : 0);
 /** when and where, the same for an exam you have and a moment you may choose */
 function sitting(x) {
@@ -109,8 +111,9 @@ export async function leaveExam(k) {
 
 /* ---- ISP. KU Loket gives the date that counts now; the other dates of the year are KU Leuven's own calendar. */
 const YEAR = { 2026: { opens1: '2026-09-09', closes1: '2026-10-07', approve1: '2026-11-30', opens2: '2027-02-05', closes2: '2027-02-24', approve2: '2027-03-15' } };
-const PER = (v) => { const s = str(v); return /^(1|s1|001|semester\s*1|eerste)/i.test(s) ? 1 : /^(2|s2|002|semester\s*2|tweede)/i.test(s) ? 2 : 0; };
-const web = (u) => (str(u) ? 'https://' + str(u).replace(/^https?:\/\//i, '') : '');
+/** KU Loket's period: 001 is the whole year, 002 the first half, 003 the second (seen next to its own totals); 0, 1 and 2 here */
+export const PER = (v) => ({ '002': 1, '003': 2 })[str(v)] || 0;
+export const web = (u) => (str(u) ? 'https://' + str(u).replace(/^https?:\/\//i, '') : '');
 async function oneIsp(reg) {
   const pid = str(reg.programmeId), yr = str(reg.academicYear), S = 'ZC_ISP_ST_OPO_SRV';
   const [tree, sum] = await Promise.allSettled([get(S, `IndividualStudyProgrammeSet?$filter=${encodeURIComponent(`programmeId eq '${pid}' and academicYear eq '${yr}'`)}`), get(S, `RegistrationSet(page='boekOpo',programmeId='${pid}',academicYear='${yr}')/toStudyPointTotal`)]);
@@ -140,15 +143,6 @@ export async function isp() {
 }
 
 /* ---- lesson series. What you may choose stands per part of a course; when the lessons are is asked per month, with your series in a header */
-/** what KU Loket gives as a reason, in its own words: only a code comes along, its screen holds the sentence */
-const WHY = {
-  SAVE_ISP_STUDENT_LOCK: 'Je ISP-verantwoordelijke is nu in je ISP bezig. Probeer het later opnieuw.', SAVE_ISP_EVENT_LOCK: 'Een medewerker is nu met deze reeksen bezig. Probeer het later opnieuw.',
-  SAVE_TECHERROR: 'KU Loket heeft een technische fout. Probeer het later opnieuw.', SAVE_IllegalAction: 'KU Loket laat deze wijziging niet toe.', EVENTSELECTION_EventDeadlinePassed: 'De periode om je reeksen te kiezen is voorbij.',
-};
-export function ispWhy(code, e = {}) {
-  const more = list((e.innererror || {}).errordetails).map((x) => WHY[str(x.code)] || WHY[str(x.message)]).find(Boolean);
-  return WHY[code] || more || (/\s/.test(code || '') ? code : 'KU Loket heeft je keuze niet aanvaard. Er is niets gewijzigd.');
-}
 const ISPS = 'ZC_ISP_ST_OPO_SRV', bare = (t, code) => str(t).replace(new RegExp('^' + code.replace(/\W/g, '') + String.raw`\w?\s*[-:]?\s*`, 'i'), '').trim();
 /** every series as KU Loket gave it: a change sends it back whole */
 let RK = new Map();
@@ -191,7 +185,8 @@ export async function saveSeries(l) {
   const set = (id, on) => { const e = RK.get(id); if (!e) throw new NetError('reeks weg', { at: 'loket', nl: 'Deze reeks staat niet meer in KU Loket. Herlaad de pagina en kies opnieuw.' }); const v = Object.fromEntries(Object.entries(e).filter(([, x]) => x === null || typeof x !== 'object')); return ['PUT', `rkEventSet(eventId='${str(e.eventId)}',moduleId='${str(e.moduleId)}')`, { ...v, isSelected: on ? 'X' : '', __metadata: { uri: str((e.__metadata || {}).uri), type: str((e.__metadata || {}).type) } }]; };
   const jobs = [...l.flatMap((x) => x.drop.map((id) => set(id, false))), ...l.flatMap((x) => x.add.map((id) => set(id, true)))]; if (!jobs.length) return;
   const off = l.flatMap((x) => x.drop), on = l.flatMap((x) => x.add), keep = [...RK].filter(([id, e]) => on.includes(id) || (yes(e.isSelected) && !off.includes(id))).map(([, e]) => e);
-  await batch(ISPS, jobs, { rkevents: mineRk(keep) });
+  const a = await batchAsk(ISPS, jobs, { rkevents: mineRk(keep) });
+  if (!a.ok) { const m = refused(a.error)[0]; throw new NetError('niet bewaard', { at: 'loket', status: a.status, nl: m ? m.text : 'KU Loket heeft je keuze niet aanvaard. Er is niets gewijzigd.' }); }
   await series();
   if (on.some((id) => !yes((RK.get(id) || {}).isSelected)) || off.some((id) => yes((RK.get(id) || {}).isSelected))) throw new NetError('niet overgenomen', { at: 'loket', nl: 'KU Loket heeft je keuze niet overgenomen. Kijk na wat er nu staat en probeer opnieuw.' });
 }

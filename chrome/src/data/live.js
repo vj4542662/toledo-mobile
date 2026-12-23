@@ -3,6 +3,7 @@
 import * as P from './portal.js';
 import * as U from './ultra.js';
 import * as K from './loket.js';
+import * as Y from './isp.js';
 import * as X from './services.js';
 import { sheet } from './guide.js';
 import { JOURNEY, NetError, PORTAL, ULTRA, pool, VALVAS } from '../net.js';
@@ -147,6 +148,13 @@ export const isp = async () => { const v = await withLoket(K.isp); setTimeout(()
 export const series = () => within('loket', true)(K.series);
 export const seriesTimes = (ids) => within('loket', true)(() => K.seriesTimes(ids));
 export const saveSeries = (l) => within('loket', true)(() => K.saveSeries(l));
+export const ispCourses = () => within('loket', true)(Y.courses);
+export const findCourse = (r, code) => within('loket', true)(() => Y.findCourse(r, code));
+export const saveCourses = (r, x) => within('loket', true)(() => Y.saveCourses(r, x));
+export const handIn = () => within('loket', true)(Y.handIn);
+export const submitIsp = (r, ask) => within('loket', true)(() => Y.submitIsp(r, ask));
+export const ispTalk = () => within('loket', true)(Y.ispTalk);
+export const ispSay = (r, text) => within('loket', true)(() => Y.ispSay(r, text));
 export const examDays = (k) => within('loket', true)(() => K.examDays(k));
 export const chooseExam = (k) => within('loket', true)(() => K.chooseExam(k));
 export const leaveExam = (k) => within('loket', true)(() => K.leaveExam(k));

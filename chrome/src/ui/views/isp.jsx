@@ -1,4 +1,4 @@
-/* Mijn ISP: what it is, where you stand, what is left to do and by when. Series and exam moments have a screen of our own; choosing courses and handing in still happen in KU Loket's screen, inside our frame. */
+/* Mijn ISP: what it is, where you stand, what is left to do and by when. Each step has a screen of its own. */
 import { Btn, Empty, I, Note, Skel, Tag } from '../kit.jsx';
 import { Oops, Page, Source } from '../parts.jsx';
 import { ISP_STATUS, SOURCES, ispState } from '../notices.js';
@@ -6,20 +6,21 @@ import { useCourses, useExams, useIsp } from '../shell.jsx';
 import { api, H } from '../store.js';
 import { cvars, cx, dDate, dayDiff, now, plural } from '../util.js';
 import { Ask } from './faq.jsx';
-import { LoketFrame } from './loket.jsx';
+import { HandIn } from './handin.jsx';
+import { IspTalk } from './isptalk.jsx';
 import { Moments } from './moments.jsx';
+import { Pick } from './pick.jsx';
 import { Series } from './series.jsx';
 
-/** our four steps. Those without a screen of our own (OWN) name KU Loket's: app and tab, k what it is called there, tip what to do */
+/** our four steps, each with a screen of its own */
 export const ISP_STEPS = [
-  { id: 'vakken', app: 'zr_0442', tab: 'boekOpo', t: 'Kies je vakken', w: 'Vink aan wat je dit jaar volgt en bewaar.', k: 'Selecteer je opleidingsonderdelen', tip: ['Een opleidingsonderdeel is gewoon een vak. Verplichte vakken en vakken die je moet hernemen, staan meestal al aangevinkt.', 'Vink aan wat je nog meer volgt, en vink uit wat je niet volgt.', 'Klik op Opslaan en lees de meldingen die je krijgt.'] },
+  { id: 'vakken', t: 'Kies je vakken', w: 'Vink aan wat je dit jaar volgt en bewaar.' },
   { id: 'uurrooster', t: 'Kies je lesreeksen', w: 'Voor sommige vakken kies je zelf in welke reeks of groep je les volgt.' },
   { id: 'examens', t: 'Leg je examens vast', w: 'Alleen als je opleiding dat vraagt vóór je indient.' },
-  { id: 'indienen', app: 'zr_0442', tab: 'boekOpo', t: 'Dien je ISP in', w: 'Kijk eerst alles na: daarna kan je zelf niets meer wijzigen.', k: 'Dien je ISP in', tip: ['Klik in KU Loket op Volgende tot je bij "Dien je ISP in" bent.', 'Kijk je vakken en studiepunten nog eens na. Een ingediend ISP is definitief: daarna kan je zelf niets meer wijzigen.', 'De status wordt dan Ingediend. Blijft die op "Nog in te dienen" staan, lees dan de meldingen in KU Loket.'] },
+  { id: 'indienen', t: 'Dien je ISP in', w: 'Kijk eerst alles na: daarna kan je zelf niets meer wijzigen.' },
 ];
 
-/** the steps that have a screen of our own */
-const OWN = { uurrooster: Series, examens: Moments };
+const OWN = { vakken: Pick, uurrooster: Series, examens: Moments, indienen: HandIn };
 /** what is done (true), what is left (false) and what only KU Loket can tell (null), per step */
 function progress(isp, exams) {
   const total = isp.sp.s1 + isp.sp.s2 + isp.sp.y, pick = (exams || []).filter((x) => x.choose).length, sent = ['IG', 'IB', 'GG'].includes(isp.status), left = isp.series ? isp.series.left : null;
@@ -50,14 +51,12 @@ export function Isp({ step }) {
   const { data: courses } = useCourses();
   const s = ISP_STEPS.find((x) => x.id === step);
   if (loading) return <div class="in"><Skel n={6} h={80} /></div>;
-  // the screen of KU Loket itself still opens when its data does not
-  if (s && !isp && !OWN[s.id]) return <LoketFrame app={s.app} tab={s.tab} back={{ t: 'Mijn ISP', p: '/isp' }} title={s.t} />;
+  if (step === 'contact') return <IspTalk />;
   if (err) return <Oops icon={I.IdCard} title="Je ISP laadt niet" err={err} reload={reload} />;
   if (!isp) return <Empty icon={I.IdCard} title="Je hebt nog geen ISP voor dit jaar" action={<Btn href={H('/loket/zr_1027')}>Mijn inschrijvingen</Btn>}>Je ISP opent zodra je inschrijving actief is, ten vroegste begin september. Je krijgt dan een mail.</Empty>;
   const P = progress(isp, exams), st = ispState(isp);
   const Own = s && OWN[s.id];
   if (Own) return <Own steps={{ list: ISP_STEPS, P }} cur={s} />;
-  if (s) return <LoketFrame app={s.app} tab={s.tab} steps={{ list: ISP_STEPS, cur: s, P }} back={{ t: 'Mijn ISP', p: '/isp' }} title={s.t} />;
   const S = ISP_STATUS[isp.status] || {}, total = isp.sp.s1 + isp.sp.s2 + isp.sp.y, cur = ISP_STEPS.find((x) => P[x.id].ok === false) || (P.indienen.ok ? null : ISP_STEPS[3]);
   const col = {}; (courses || []).forEach((c) => { if (c.code) col[c.code] = c; });
   const list = isp.groups.flatMap((g) => g.c.filter((c) => c.st === 'now').map((c) => ({ ...c, g: g.t })));
@@ -68,7 +67,7 @@ export function Isp({ step }) {
       <div class={cx('isp-top', st.tone)}>
         <div class="isp-c">{st.open && st.n >= 0 ? <><b>{st.n}</b><small>{st.n === 1 ? 'dag' : 'dagen'}</small></> : isp.status === 'GG' ? <I.CircleCheck size={40} /> : <I.Lock size={36} />}</div>
         <div class="m"><h2>{st.title}</h2><p>{st.text}</p></div>
-        {st.open ? <Btn kind="pri" href={H('/isp/' + (isp.status === 'NI' ? cur.id : 'vakken'))} icon={I.ArrowRight}>{isp.status === 'NI' ? cur.t : 'ISP aanpassen'}</Btn> : <Btn kind="card" href={H('/isp/vakken')}>Bekijken in KU Loket</Btn>}
+        {st.open ? <Btn kind="pri" href={H('/isp/' + (isp.status === 'NI' ? cur.id : 'vakken'))} icon={I.ArrowRight}>{isp.status === 'NI' ? cur.t : 'ISP aanpassen'}</Btn> : <Btn kind="card" href={H('/isp/vakken')}>Bekijken</Btn>}
       </div>
       {(isp.also || []).map((x) => <Note key={x.id} icon={I.IdCard}><b>Je hebt ook een ISP voor {x.prog}.</b> Status: {((ISP_STATUS[x.status] || {}).t || 'onbekend').toLowerCase()}{x.state === 'open' && x.date ? <>, open tot en met <b>{dDate(x.date)}</b></> : null}. Je vult het apart in, in <a class="lk" href={H('/isp/vakken')}>hetzelfde scherm van KU Loket</a>.</Note>)}
       <div class="isp-g">
@@ -97,6 +96,7 @@ export function Isp({ step }) {
           <section class="box asks"><h3>Een vraag?</h3>
             <Ask to={isp.status === 'NI' ? 'isp/indienen' : 'isp/later'}>{isp.status === 'NI' ? 'Waarom kan ik nog niet indienen?' : 'Kan ik later nog wisselen?'}</Ask>
             <Ask to="isp">Alle vragen over je ISP</Ask>
+            <a class="ask" href={H('/isp/contact')}><I.MessageCircle size={16} />Vraag aan je ISP-verantwoordelijke</a>
           </section>
         </aside>
       </div>

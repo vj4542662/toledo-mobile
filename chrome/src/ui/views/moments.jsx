@@ -4,7 +4,7 @@ import { Btn, Empty, I, Modal, Note, Skel, Tag } from '../kit.jsx';
 import { failed, Oops, roomText } from '../parts.jsx';
 import { useExams } from '../shell.jsx';
 import { api, H, refresh, toast, useData } from '../store.js';
-import { addDays, cap, cvars, cx, dayDiff, dayNum, dDate, dLong, hm, hours, monday, monthS, now, plural, sod } from '../util.js';
+import { addDays, cap, cvars, cx, dayDiff, dayNum, dDate, dLong, hm, hours, low, monday, monthS, now, plural, sod } from '../util.js';
 import { StepBar } from './loket.jsx';
 
 /** what you chose and did not save yet stays while Toledo is open */
@@ -72,7 +72,7 @@ export function Moments({ steps, cur: step, id }) {
     <div class="lf sr em">
       {steps ? <StepBar steps={steps} cur={step} /> : <header class="lf-h"><a class="ib" href={H('/examens')} title="Terug naar je examens" aria-label="Terug"><I.ArrowLeft size={20} /></a><div class="m"><h1>Kies je examenmoment</h1></div></header>}
       {loading ? <div class="in"><Skel n={6} h={80} /></div> : err ? <Oops icon={I.GraduationCap} title="Je examens laden niet" err={err} reload={reload} />
-        : !picks.length && !all.length ? <Empty icon={I.GraduationCap} title="Er zijn nog geen examens om te kiezen" action={next ? <Btn kind="pri" href={H('/isp/' + next.id)}>Volgende: {next.t.toLowerCase()}</Btn> : <Btn href={H('/examens')}>Naar je examens</Btn>}>Alleen bij sommige opleidingen kies je zelf een moment. Ben je nieuw aan het kiezen voor je ISP? Bewaar dan eerst je vakken.</Empty> : (
+        : !picks.length && !all.length ? <Empty icon={I.GraduationCap} title="Er zijn nog geen examens om te kiezen" action={next ? <Btn kind="pri" href={H('/isp/' + next.id)}>Volgende: {low(next.t)}</Btn> : <Btn href={H('/examens')}>Naar je examens</Btn>}>Alleen bij sommige opleidingen kies je zelf een moment. Ben je nieuw aan het kiezen voor je ISP? Bewaar dan eerst je vakken.</Empty> : (
           <div class="sr-b">
             <div class="sr-l scroll">
               <h2>{!picks.length ? 'Je hoeft niets te kiezen' : opt.loading ? 'Je momenten worden geladen' : left.length ? `Nog ${plural(left.length, 'examen', 'examens')} te kiezen` : 'Al je examens hebben een moment'}</h2>
@@ -87,7 +87,7 @@ export function Moments({ steps, cur: step, id }) {
                 </section>
               ) : null}
               {picks.length > 1 && !opt.loading && !opt.err ? <><h3>Je andere keuzes</h3>{picks.filter((x) => x !== x1).map(row)}</> : null}
-              {!left.length && !changed.length && next && !opt.loading ? <Btn kind="pri" href={H('/isp/' + next.id)}>Volgende: {next.t.toLowerCase()}</Btn> : null}
+              {!left.length && !changed.length && next && !steps.P[next.id].ok && !opt.loading ? <Btn kind="pri" href={H('/isp/' + next.id)}>Volgende: {low(next.t)}</Btn> : null}
             </div>
             <div class="sr-w">
               <div class="sr-h"><h2>Zo ziet je examenperiode eruit</h2></div>

@@ -4,7 +4,7 @@ import { Btn, Empty, I, IconBtn, Note, Skel } from '../kit.jsx';
 import { failed, Oops } from '../parts.jsx';
 import { useCourses } from '../shell.jsx';
 import { api, H, refresh, toast, useData } from '../store.js';
-import { addDays, cap, cvars, cx, dDate, dMid, dow, hm, hours, monday, now, plural, weekNo } from '../util.js';
+import { addDays, cap, cvars, cx, dDate, dMid, dow, hm, hours, low, monday, now, plural, weekNo } from '../util.js';
 import { Grid } from './agenda.jsx';
 import { StepBar } from './loket.jsx';
 
@@ -87,7 +87,7 @@ export function Series({ steps, cur: step }) {
               {now1 ? choice(now1) : null}
               {picks.length > (now1 ? 1 : 0) ? <><h3>{left.length > 1 ? 'Je andere vakken' : 'Al gekozen'}</h3>{picks.filter((s) => s !== now1).map(done)}</> : null}
               {fixed ? <p class="sub small sr-f">{fixed === 1 ? 'Eén vak heeft' : `${cap(plural(fixed, 'vak', 'vakken'))} hebben`} maar één reeks. Daar hoef je niets te kiezen.</p> : null}
-              {!left.length && !changed.length && next ? <Btn kind="pri" href={H('/isp/' + next.id)}>Volgende: {next.t.toLowerCase()}</Btn> : null}
+              {!left.length && !changed.length && next && !steps.P[next.id].ok ? <Btn kind="pri" href={H('/isp/' + next.id)}>Volgende: {low(next.t)}</Btn> : null}
             </div>
             <div class="sr-w">
               <div class="sr-h"><h2>Zo ziet je week eruit</h2><span class="sub small">Week {weekNo(mon)}, vanaf {dMid(mon)}</span><span class="sp" /><span class="prevn"><IconBtn icon={I.ChevronLeft} label="Vorige week" onClick={() => setAt(addDays(mon, -7))} /><IconBtn icon={I.ChevronRight} label="Volgende week" onClick={() => setAt(addDays(mon, 7))} /></span></div>

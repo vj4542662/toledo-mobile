@@ -10,6 +10,10 @@ const MS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt'
 export const MONTHS = M;
 export const pad = (n) => String(n).padStart(2, '0');
 export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+/** the same, for a title in the middle of a sentence: "Dien je ISP in" keeps its capitals */
+export const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');
+/** every course in a tree of groups */
+export const flat = (gs) => gs.flatMap((g) => [...g.items, ...flat(g.kids)]);
 export const sod = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 export const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
 export const addMonths = (t, n) => { const d = new Date(t); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getTime(); };
