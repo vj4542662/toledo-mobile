@@ -7,7 +7,7 @@ globalThis.__READONLY__ = false;
 let asked = [];
 globalThis.location = { origin: 'https://toledo.kuleuven.be', href: 'https://toledo.kuleuven.be/portal/' };
 globalThis.fetch = async (url, { method, headers = {}, body }) => {
-  const u = new URL(url), json = (b, status = 200, h = {}) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', ...h } }); if (!u.pathname.includes('/odata/')) return json({});
+  const u = new URL(url), json = (b, status = 200, h = {}) => new Response(status === 204 ? null : JSON.stringify(b), { status, headers: { 'content-type': 'application/json', ...h } }); if (!u.pathname.includes('/odata/')) return json({});
   const p = decodeURIComponent(u.pathname.split('/sap/opu/odata/sap/')[1] + u.search), f = body && JSON.parse(body); asked.push([(headers['X-HTTP-Method'] || method), p.split(/[?&]sap-client/)[0], f]); const r = odata(method, p, headers, f); return r ? json(r.body, r.status, r.token ? { 'x-csrf-token': r.token } : {}) : json({}, 404);
 };
 const N = await import('../src/net.js'), D = await import('../src/data/defect.js');
@@ -46,4 +46,20 @@ test('the survey: what waits, the questions, what is sent, and "not for me"', as
   assert.deepEqual(f.AnswerContentSet.map((x) => [x.objid_9v, x.answer]), [['90000001', '5'], ['90000001', '0'], ['00000000', '1'], ['00000000', '0'], ['00000000', 'Goed'], ['00000000', '']]);
   await E.skip('A3', (await E.questions('A3')).l); assert.deepEqual(asked.at(-1)[2], { appraisalid: 'A3', AnswerContentSet: [{ element_id: '20000001', objid_9v: '90000009', answer: '0' }] });
   assert.deepEqual((await E.all()).filter((x) => x.done).map((x) => x.id), ['A2', 'A3', 'A4']); await assert.rejects(E.send('A2', q, {})); assert.equal(await E.help('50000001'), 'onderwijsbevraging@example.org');
+});
+
+const B = await import('../src/data/thesis.js');
+test('a thesis: what is in it, saving, people, files and when it is complete', async () => {
+  const [a, b] = await B.all(); assert.deepEqual([a.id, a.course, b.t], ['00012345', 'Masterproef', '']);
+  let x = await B.one(a.id); const left = () => B.checks(x).filter((y) => !y[2]).map((y) => y[1]);
+  assert.deepEqual([x.may, x.upload, x.v.nrOfPages, x.raw.attachments, x.who.map((w) => [w.k, w.view, w.l.length])], [true, true, '', undefined, [['promotor', 'U', 1], ['copromotor', 'U', 0], ['begeleider', 'U', 0], ['evaluator', 'D', 0]]]); assert.deepEqual(left(), ['Samenvatting en taal', 'Aantal pagina’s', 'Hoofdtekst, kleiner dan 40 MB']);
+  assert.match(B.refused(x, 'a.pdf', 9, B.MAIN), /samenvatting/); assert.match(B.refused(x, 'a.docx', 9, B.MAIN), /pdf/); assert.match(B.refused(x, 'Voortgang_november.pdf', 9, B.OTHER), /al een bestand/); assert.equal(B.refused(x, 'a.zip', 9, B.OTHER), '');
+  assert.deepEqual(['Mijn proef (définitief).pdf', '  à b – c.PDF', 'ok_1-2.pdf'].map(B.clean), ['Mijn_proef_definitief.pdf', 'a_b_c.PDF', 'ok_1-2.pdf']);
+  assert.deepEqual(B.wrong({ ...x.v, title2Text: 'Pricing' }), { title2Lang: 'Kies de taal.' }); assert.deepEqual(Object.keys(B.wrong({ ...x.v, title2Lang: 'EN' })), ['title2Text']);
+  await B.save(x, { ...x.v, abstract1Text: ' Kort ', abstract1Lang: 'NL', nrOfPages: '85' }); const [how, path, f] = asked.at(-1); assert.deepEqual([how, path, f.abstract1Text, f.nrOfPages, f.title1Text, f.attachments, f.__metadata], ['MERGE', "ZC_CI_UPLOAD_SRV/thesises('00012345')", 'Kort', '0085', 'Prijszetting bij onlinewinkels', undefined, undefined]);
+  assert.deepEqual((await B.people('jan peeters')).map((p) => p.id), ['P2']); assert.deepEqual((await B.people('Peeters Jan')).map((p) => p.id), ['P2']); assert.deepEqual((await B.people('peet')).map((p) => p.name), ['Jan Peeters', 'Sofie Peeters']); assert.deepEqual((await B.people('Tom De Smet')).map((p) => p.id), ['P4']);
+  await B.add(x.id, 'begeleider', 'P2'); assert.deepEqual(asked.at(-1).slice(1), ['ZC_CI_UPLOAD_SRV/begeleiderSet', { thesisid: '00012345', id: 'P2' }]); x = await B.one(a.id); assert.equal(x.who[2].l[0].name, 'Jan Peeters'); await B.remove(x.id, 'begeleider', 'P2'); assert.equal(asked.at(-1)[1], "ZC_CI_UPLOAD_SRV/begeleiderSet(id='P2',thesisid='00012345')");
+  assert.deepEqual(B.slot(x.id), ['ZC_CI_UPLOAD_SRV', "thesises('00012345')/files"]); odata('POST', B.slot(x.id).join('/'), { 'x-csrf-token': (await (await import('../src/data/loket.js')).key('ZC_CI_UPLOAD_SRV'))['X-CSRF-Token'], slug: B.label('proef.pdf', 'application/pdf', B.MAIN) }); x = await B.one(a.id); assert.deepEqual(left(), []); assert.match(B.refused(x, 'b.pdf', 9, B.MAIN), /al een hoofdtekst/);
+  await B.dropFile(x.id, x.files.find((y) => y.kind === B.MAIN)); x = await B.one(a.id); assert.equal(left().length, 1); assert.ok((await B.zip(x.id)).endsWith("/zipSet('Z1')/$value")); assert.ok(B.fileUrl(x.id, x.files[0]).endsWith("files(id='F1',thesisId='00012345')/$value"));
+  await assert.rejects(B.save(x, { ...x.v, title1Text: 'fout' }), (e) => /mag niet/.test(e.nl));
 });

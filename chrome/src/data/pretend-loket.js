@@ -65,7 +65,7 @@ const GET = {
 };
 const own = (now0, f) => { Object.entries(f).forEach(([k, v]) => { now0[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...now0[k], ...v } : v; }); return none; };
 const MERGE = {
-  ...apply.MERGE, ...stuvo.MERGE,
+  ...apply.MERGE, ...stuvo.MERGE, ...rest.MERGE,
   ZC_INSCH_STUDENT_SRV: { PrivacySet: (p, f) => own(D.priv, f) },
   ZC_EP_ICAL_SRV: { StudentSet: () => { const n = +D.feed.Scheduleid.slice(1) + 1; return own(D.feed, { Scheduleid: 'A' + n, Schedulelink: `https://webwsp.aps.kuleuven.be/voorbeeld/uurrooster-a${n}.ics` }); } },
   ZC_MY_FIN_SRV: { StudentSet: (p, f) => own(D.fin, f) },
@@ -79,5 +79,5 @@ export function odata(method, path, headers = {}, json = null) {
   if (method === 'HEAD') return { status: 200, token: KEY, html: '' };
   if (method === 'GET') return GET[svc][set] ? GET[svc][set](path, h) : null;
   if (h['x-csrf-token'] !== KEY) return { status: 403, html: 'CSRF token validation failed' };
-  const how = h['x-http-method'] || method, f = ({ MERGE, POST, DELETE: { ...apply.DELETE, ...stuvo.DELETE } }[how] || {})[svc]; return f && f[set] ? f[set](path, json, h) : null;
+  const how = h['x-http-method'] || method, f = ({ MERGE, POST, DELETE: { ...apply.DELETE, ...stuvo.DELETE, ...rest.DELETE } }[how] || {})[svc]; return f && f[set] ? f[set](path, json, h) : null;
 }

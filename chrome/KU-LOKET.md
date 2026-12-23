@@ -15,7 +15,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1027 enrolments | ZC_MI_LOOPBAAN_SRV | yes |
 | 1009 re-enrolment | ZC_HERINSCHRIJVING_SRV | |
 | 0332 exemptions | ZC_ST_VRIJ_AANVRAAG_SRV | yes |
-| 0292 thesis upload | ZA_ALG_PERS_SRCH_SRV, ZC_CI_UPLOAD_SRV | |
+| 0292 thesis upload | ZA_ALG_PERS_SRCH_SRV, ZC_CI_UPLOAD_SRV | yes |
 | 1001 Stuvo | ZF_STUDIEFINANCIERING_SRV | yes |
 | 0187 statutes | ZC_STATUUT_SRV | yes |
 | 0358 using facilities | ZC_FAC_INZ_SRV | yes |
@@ -198,3 +198,17 @@ On 23/12/2026 there was no questionnaire to look at (the list was empty), so all
 - `QuestionnaireDetails('id')?$expand=QuestionFixedSet/AnswerOptionSet,QuestionVariableSet/AnswerOptionSet`. `layout_text` X = you write
   (1000 characters). A fixed question with one answer is not shown: it is sent as 1, or as 0 when the questionnaire was not for you.
 - `Answers` with `AnswerContentSet` [element_id, objid_9v, answer]: the number of the answer, 0 = no opinion. It cannot be changed afterwards.
+
+## Handing in a thesis (0292, `views/thesis.jsx`, `data/thesis.js`)
+
+- `thesises` is one row per thesis in your ISP. `updateAllowed` = you may change something; `uploadAllowed` = summary, pages, main text and
+  appendix are open (35 days before the deadline). `showinfo` = KU Loket says that this time is over or not there yet. `deadline5..7` exist but
+  its own screen does not show them, so we do not know what they mean. `files` cannot be listed (501), `attachments` can.
+- People: `<role>View` U = you add and remove them, D = you see them, empty = not used. Read as `voorzitters`, added to `voorzitterSet`, and so on
+  (`WHO` in the code). Added with { thesisid, id: pernr }. Staff: `PersoonSet?$filter=isEmployed eq true and isExternal eq true and lastname
+  eq '…' and firstname eq '…'` looks at the start of a name and stops at 100. The answers also hold dates of birth: we throw those away.
+- Saving: MERGE of the whole row, as KU Loket does. `nrOfPages` is text of four digits.
+- A file: POST to `thesises('id')/files` with the header `slug: name|type|kind`; kind = hoofdtekstS, bijlageS or variaS. Names: letters, digits,
+  - _ and . only, 50 characters. One main text, a pdf, under 40 MB, and only with a saved summary. Others up to 300 MB.
+- There is no handing in: KU Loket calls it complete when title, summary, pages, supervisor and main text are there.
+- All files in one: POST to `zipSet` with the header `Slug: <thesis>`, then `zipSet('Id')/$value`.

@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.18.0', '2026-12-23', ['Je bachelorproef of masterproef indienen heeft een eigen scherm. Links zie je wat er nog ontbreekt, rechts vul je je titel en samenvatting in, kies je je promotor en laad je bestanden op.']],
   ['0.17.0', '2026-12-23', ['De bevraging over je vakken heeft een eigen scherm: links je vragenlijsten per vak, rechts de vragen. Wat je invult blijft staan als je even naar een andere vragenlijst gaat.']],
   ['0.16.0', '2026-12-23', ['Gevaarlijke stoffen heeft een eigen scherm: zoek een stof op naam of CAS-nummer en zie meteen de symbolen, de gevaren en hoe je er veilig mee werkt.', 'Je maakt er ook etiketten in twee maten, past ze aan en drukt ze af op een stickervel.']],
   ['0.15.0', '2026-12-23', ['Technisch defect melden heeft een eigen scherm: kies het gebouw en het lokaal, zeg wat er stuk is en voeg een foto toe. Je vindt het ook op de pagina van een lokaal, bij Iets stuk? Meld het.']],
