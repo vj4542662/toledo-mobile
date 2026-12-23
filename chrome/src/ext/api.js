@@ -3,9 +3,10 @@ import * as live from '../data/live.js';
 import * as P from '../data/portal.js';
 import * as U from '../data/ultra.js';
 import * as X from '../data/services.js';
+import * as F from '../data/films.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
-import { ask, DOOR, KALTURA, LOKET_IN, NetError, PORTAL, ULTRA, VALVAS } from '../net.js';
+import { ask, DOOR, KALTURA, LOKET_IN, NetError, pool, PORTAL, ULTRA, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
 import { go, S, toast } from '../ui/store.js';
 import { data, flushDisk, forget, pref } from './disk.js';
@@ -20,34 +21,57 @@ export const url = (p) => toUrl(p, { lu: live.luOf, any: live.anyLu, fresh: () =
 const named = (f) => (f.ext && !new RegExp(`\\.${f.ext}$`, 'i').test(f.name || '') ? `${f.name || 'bestand'}.${f.ext}` : f.name);
 const download = (f, dir) => say({ op: 'save', url: f.url, name: named(f), dir });
 
-/* ---- weblectures: the player is Kaltura's own, in a frame. Our script in that frame tells how far it is and which files there are. */
-const films = new Map(), asked = new Map(); // video -> [{h, url, size}], video -> who is waiting for it
+/* ---- weblectures: our own player plays the files. Kaltura's player in a frame is there for when that does not work, and to get
+   the key the first time (data/films.js). Our script in such a frame tells what it knows. */
 const inside = (w, frame) => { for (let i = 0; w && i < 6; i++) { if (w === frame.contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; };
 const heard = new Set();
 let hears = false; // from the first player on: a page that was just taken over has no listeners yet
 const hear = () => { if (!hears) { hears = true; addEventListener('message', (e) => { if (e.origin === KALTURA && e.data && e.data.tmx === 'video') heard.forEach((f) => f(e)); }); } };
+const names = new Map(); // a recording whose link does not say its number: what Kaltura's page called it
+const known = (v) => (names.has(v.id) ? { ...v, entry: names.get(v.id) } : v);
 const player = {
   /** f({time, playing, sec}) for the player in this frame, until the returned function is called */
   listen(frame, f, id) {
     const on = (e) => {
       if (!frame || !inside(e.source, frame)) return;
       frame.__tmx = e.source; const d = e.data;
-      if (d.files && d.files.length) { films.set(id, d.files); (asked.get(id) || []).forEach((ok) => ok(d.files)); asked.delete(id); }
+      if (d.ks) F.learnKey(d.ks); if (d.entry && id) names.set(id, d.entry);
       f({ time: d.time, playing: d.playing, sec: d.sec });
     };
     hear(); heard.add(on); return () => heard.delete(on);
   },
   seek(frame, t) { if (frame && frame.__tmx) frame.__tmx.postMessage({ tmx: 'seek', t }, KALTURA); },
 };
+/** opens a recording the way Toledo does, in a frame nobody sees, until Kaltura's page has told its key */
+const one = pool(1);
+const launch = (v) => one(() => new Promise((ok, no) => {
+  const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;height:360px;visibility:hidden'; let t = 0;
+  const on = (e) => { const d = e.data; if (!d.ks || !inside(e.source, f)) return; if (d.entry) names.set(v.id, d.entry); end(); ok(d.ks); };
+  const end = () => { clearTimeout(t); heard.delete(on); f.remove(); };
+  hear(); heard.add(on); t = setTimeout(() => { end(); no(new NetError('geen antwoord')); }, 2e4);
+  f.src = v.src; document.body.append(f);
+}));
+const films = new Map(); // video -> its files. The addresses stay good: Kaltura signs them anew every time they are asked
+/** what our player can play, best first */
+async function videoSources(v, again) {
+  if (v.file) return [{ h: 0, url: v.file.url, size: v.file.size || 0 }];
+  if (again) films.delete(v.id);
+  if (!films.has(v.id)) {
+    const p = (async () => { if (!F.entryOf(known(v))) F.learnKey(await launch(v).catch(() => '')); return F.files(known(v), launch); })();
+    films.set(v.id, p); p.catch(() => films.delete(v.id));
+  }
+  return films.get(v.id);
+}
 const LABEL = { 1080: 'Beste kwaliteit', 720: 'Hoge kwaliteit', 540: 'Gewone kwaliteit', 480: 'Lagere kwaliteit', 360: 'Klein bestand' };
 const label = (h) => (h ? `${LABEL[[1080, 720, 540, 480, 360].find((x) => h >= x - 20) || 360]} (${h}p)` : 'Video');
-const list = (v) => (films.has(v.id) ? Promise.resolve(films.get(v.id)) : new Promise((ok, no) => { asked.set(v.id, [...(asked.get(v.id) || []), ok]); setTimeout(() => no(new NetError('geen antwoord', { nl: 'De videospeler antwoordt niet. Herlaad de pagina en wacht tot de video er staat.' })), 4e4); }));
-async function videoFiles(v) {
-  if (v.yt) return [];
-  if (v.file) return [{ h: 0, url: v.file.url, label: 'Video', size: v.file.size || 0 }];
-  const l = await list(v), seen = new Set(), out = l.filter((f) => f.url && !seen.has(f.h) && seen.add(f.h)).sort((a, b) => b.h - a.h);
-  return Promise.all(out.map(async (f, i) => ({ h: f.h, url: f.url, label: label(f.h), size: (await say({ op: 'size', url: f.url }).catch(() => ({}))).size || Math.round((f.rate || 0) / 8 * (v.sec || 0)), note: i === 0 ? 'scherpste beeld' : i === out.length - 1 && out.length > 1 ? 'snelst binnen' : '' })));
+const videoFiles = async (v) => (v.yt ? [] : (await videoSources(v)).map((f, i, l) => ({ ...f, label: label(f.h), note: l.length < 2 ? '' : i === 0 ? 'scherpste beeld' : i === l.length - 1 ? 'snelst binnen' : '' })));
+/** Kaltura's address leads to a signed one that is good for a day. Saving and writing out want that one. */
+async function signed(url) {
+  if (new URL(url).hostname !== 'cdnapisec.kaltura.com') return url;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 2e4);
+  try { const r = await fetch(url, { headers: { Range: 'bytes=0-0' }, credentials: 'omit', signal: stop.signal }); if (!r.ok) throw new NetError('HTTP ' + r.status); return r.url; } finally { clearTimeout(t); stop.abort(); }
 }
+const video = { sources: videoSources, shot: (v, w, sec) => F.shot(known(v), w, sec), strip: (v) => F.strip(known(v)), lengths: (l) => F.lengths(l.map(known), launch) };
 
 /* ---- what was written out, kept in the browser */
 const T = chrome.storage.local, tk = (v) => 't:' + v.id, stale = (t) => (t && t.state === 'busy' && Date.now() - (t.ts || 0) > 9e4 ? { ...t, state: 'part' } : t);
@@ -63,7 +87,7 @@ const transcript = {
     const i = setInterval(() => { if (last && last.state === 'busy') put(last); }, 3e4); // says so when the work stopped without a word
     return () => { on = false; clearInterval(i); chrome.storage.onChanged.removeListener(ch); };
   },
-  async start(v, name) { const l = await videoFiles(v), s = l[l.length - 1]; if (!s) throw new NetError('geen bestand', { nl: 'Van deze video krijgt de extensie geen geluid.' }); return say({ op: 'trStart', v: { id: v.id, url: s.url, sec: v.sec || 0 }, name, path: S.path }); },
+  async start(v, name) { const l = await videoFiles(v), s = l[l.length - 1]; if (!s) throw new NetError('geen bestand', { nl: 'Van deze video krijgt de extensie geen geluid.' }); return say({ op: 'trStart', v: { id: v.id, url: await signed(s.url), sec: v.sec || 0 }, name, path: S.path }); },
   stop: (v) => say({ op: 'trStop', id: v.id }),
   clear: (v) => T.remove(tk(v)),
   drop: () => say({ op: 'trDrop' }).then(() => pref.set('model', null)),
@@ -103,9 +127,9 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), now: () => say({ op: 'upNow' }), page: () => say({ op: 'upPage' }) };
 
 export const api = {
-  ...live, kurt, printer, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
-  downloadVideo: (v, q, name) => say({ op: 'save', url: q.url, name: name + '.mp4' }),
+  downloadVideo: async (v, q, name) => say({ op: 'save', url: await signed(q.url), name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),
   original: (pk) => live.originalOf(pk),
   off: () => say({ op: 'power', on: false }),

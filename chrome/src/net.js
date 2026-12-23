@@ -42,6 +42,7 @@ const RULES = [
   ['GET', JOURNEY, /^\/learningUnits\/(enroll|unenroll)$/],
   ['POST', BIZZ, /^\/learningUnits\/(enroll|unenroll)$/, 'in- of uitschrijven'],
   ['POST', SEARCH, /^\/index\/_search$/],
+  ['GET', KALTURA, /^\/browseandembed\/index\/media-redirect\/entryid\/[01]_\w+\//],
   ['GET', KURT, /^\/api\/(information|tiles|resourcetypes|parameters|zoneavailabilities|resourceavailabilities|resourcetypeavailabilities|reservations|(locations|occupancies|resources)\/\d+|(reservations|participants)\/[^/]+)$/],
   ['POST', KURT, /^\/api\/reservations\/$/, 'reserveren'],
   ['PUT', KURT, /^\/api\/reservations\/$/, 'reservatie aanpassen'],

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact
 import { clean } from './clean.js';
 import { Cover } from './cover.jsx';
 import { Btn, Dot, Empty, I, IconBtn, KindIcon, Note, Tag, extKind } from './kit.jsx';
+import { Seen, Thumb } from './thumb.jsx';
 import { api, H, mutate, prefs, S, savePref, toast, useKept, useS } from './store.js';
 import { ago, clamp, cvars, cx, DAY, dayDiff, dayNum, dLong, durWords, filmName, fsize, hm, left, monthS, now, plural, recorded, relDay } from './util.js';
 
@@ -59,7 +60,7 @@ export const failed = (e, t) => toast((e && e.nl) || t || 'Dat is niet gelukt. P
 export const isPic = (ext) => /^(png|jpe?g|gif|webp|svg|bmp)$/i.test(ext || '');
 export const Film = ({ src, title }) => <iframe class="emb-v" src={src} title={title || 'Video'} loading="lazy" allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />;
 export const ToolCard = ({ t, s, url, icon: Ic = I.Puzzle, k = '#6a7f35' }) => <a class="fc" href={url} target="_blank" rel="noopener"><span class="fc-m"><span class="ki" style={{ '--k': k, width: 38, height: 38 }}><Ic size={20} /></span><span class="m"><b>{t}</b><small>{s}</small></span></span><I.ExternalLink size={17} class="fc-x" /></a>;
-export const VideoCard = ({ v, href, title }) => <a class="fc" href={href}><span class="fc-m"><KindIcon kind="video" size={38} /><span class="m"><b>{filmName(title)}</b><small>{['Weblecture', (recorded(title) || {}).room, secOf(v) ? durWords(secOf(v)) : ''].filter(Boolean).join(' · ')}</small></span></span><I.ChevronRight size={18} class="fc-x" /></a>;
+export const VideoCard = ({ v, href, title }) => <a class="fc fv" href={href}><span class="fc-m"><span class="th"><Thumb v={v} w={320} /><i class="pl"><I.Play size={15} /></i><Seen v={v} /></span><span class="m"><b>{filmName(title)}</b><small>{['Weblecture', (recorded(title) || {}).room, secOf(v) ? durWords(secOf(v)) : ''].filter(Boolean).join(' · ')}</small></span></span><I.ChevronRight size={18} class="fc-x" /></a>;
 /** a piece of web page a teacher put in a page. Blackboard serves it from a site of its own, so it can't reach your account, and it says how high it is. */
 function Block({ url }) {
   const el = useRef(null);
@@ -102,6 +103,7 @@ export function Html({ html, class: c, at }) {
 /** how long a weblecture is; Toledo does not say it, the player does once it was open */
 export const secOf = (v) => (v && (v.sec || (prefs.get('secs') || {})[v.id])) || 0;
 export function learnSec(v, sec) { const m = prefs.get('secs') || {}; if (!v || !sec || m[v.id] === Math.round(sec)) return; const k = Object.keys(m); if (k.length > 600) k.slice(0, 200).forEach((x) => delete m[x]); prefs.set('secs', { ...m, [v.id]: Math.round(sec) }); }
+export function learnSecs(o) { const m = prefs.get('secs') || {}, n = { ...m }; let more = false; for (const k in o) if (n[k] !== Math.round(o[k])) { n[k] = Math.round(o[k]); more = true; } if (more) savePref('secs', n); }
 /** where you stopped in a video, so you can go on from there: only worth keeping when it is somewhere in the middle */
 export const posOf = (v, sec) => { const p = v ? (prefs.get('pos') || {})[v.id] || 0 : 0; return p > 60 && !(sec && p > sec - 45) ? p : 0; };
 /** a moment in a recording you are on your way to */

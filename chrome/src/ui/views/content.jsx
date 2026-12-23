@@ -1,8 +1,8 @@
 /* Tab Inhoud: an outline on the left, reading on the right. Plus every file and every weblecture of the course in one list. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Cover } from '../cover.jsx';
 import { Avatar, Btn, Chip, Empty, Find, I, IconBtn, KindIcon, Mark, Note, Seg, Skel, Tag, extKind } from '../kit.jsx';
-import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, dueWhat, filmOf, isFilm, isPic, isSound, itemMeta, jump, kindOf, mailto, partHref, posOf, save, secOf } from '../parts.jsx';
+import { Seen, Thumb } from '../thumb.jsx';
+import { DueRow, FileCard, Html, Oops, Room, Split, ToolCard, VideoCard, dueWhat, filmOf, isFilm, isPic, isSound, itemMeta, jump, kindOf, mailto, partHref, posOf, save, secOf, learnSecs } from '../parts.jsx';
 import { useAgenda, useUpdates } from '../shell.jsx';
 import { api, go, H, mutate, savePref, toast, useData, useS } from '../store.js';
 import { DAY, agoIn, around, cap, cvars, cx, dDate, dur, durWords, filmName, fold, fsize, hm, left, matches, now, plural, recorded, relDay, say } from '../util.js';
@@ -268,6 +268,10 @@ function Videos({ c, list }) {
   const all = useMemo(() => lectures(list).sort((a, b) => b.d - a.d), [list]), lazy = flatten(list).filter((o) => o.x.lazy).length;
   const { data: have } = useData(api.transcript && api.transcripts ? '~trs' : null, () => api.transcripts(), 3e4);
   const [q, setQ] = useState(''), [wide, setWide] = useState('');
+  // how long they are: asked once for all of them together
+  const unknown = api.video ? all.filter((x) => !x.v.yt && !x.v.file && !secOf(x.v)).map((x) => x.v) : [];
+  const { data: lens } = useData(unknown.length ? '~len:' + c.pk : null, () => api.video.lengths(unknown), 6 * 36e5);
+  useEffect(() => { if (lens) learnSecs(lens); }, [lens]);
   const mine = useMemo(() => all.filter((x) => (have || []).includes(x.v.id)), [all, have]), deep = mine.length > 0 && q.trim().length > 2;
   const { data: texts } = useData(deep ? `~said:${c.pk}:${mine.length}` : null, () => api.said(mine.map((x) => x.v.id)), 6e4);
   const said = useMemo(() => (deep && texts ? mine.map((x) => ({ x, l: paragraphs(texts[x.v.id]).filter((p) => fold(p.text).includes(fold(q.trim()))).map((p) => ({ text: p.text, a: moment(p, texts[x.v.id], q) })) })).filter((h) => h.l.length) : []), [q, texts, mine]);
@@ -286,7 +290,7 @@ function Videos({ c, list }) {
       <div class="vids">
         {show.map((x) => (
           <a class="vid" href={H(`/vak/${c.pk}/inhoud/${x.id}`)} key={x.id} style={cvars(c.color)}>
-            <span class="vid-p"><Cover code={x.id + x.t} color={c.color} src={x.v.yt ? `https://i.ytimg.com/vi/${x.v.yt}/mqdefault.jpg` : ''} /><i class="pl"><I.Play size={20} /></i>{secOf(x.v) ? <em>{durWords(secOf(x.v))}</em> : null}</span>
+            <span class="vid-p"><Thumb v={x.v} code={x.id + x.t} color={c.color} /><i class="pl"><I.Play size={20} /></i>{secOf(x.v) ? <em>{durWords(secOf(x.v))}</em> : null}<Seen v={x.v} /></span>
             <span class="vid-t"><b>{filmName(x.t)}</b><small>{[x.rec ? x.rec.room : '', x.p, x.d && !x.rec ? dDate(x.d) : ''].filter(Boolean).join(' · ')}</small>{(have || []).includes(x.v.id) ? <Tag tone="green" icon={I.Captions}>Transcript klaar</Tag> : x.done ? <Tag icon={I.Check}>Afgewerkt</Tag> : null}</span>
           </a>
         ))}

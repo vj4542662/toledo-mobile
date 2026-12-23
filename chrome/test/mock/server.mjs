@@ -163,12 +163,13 @@ const mineLu = C.map((c) => ({ lu: c.lu, kind: c.kind, title: c.title, code: c.c
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length 64>>stream\nBT /F1 28 Tf 72 740 Td (Slides hoofdstuk 2: vraag en aanbod) Tj ET\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>');
 const FILM = process.env.MOCK_FILM && existsSync(process.env.MOCK_FILM) ? readFileSync(process.env.MOCK_FILM) : Buffer.alloc(300000, 1);
 const old = (t) => `<!DOCTYPE html><html class="orig" style="background:red"><head><title>${t} ORIGINEEL</title><script>window.__orig=1;document.documentElement.setAttribute('data-ran','1')</script></head><body><h1>Originele ${t}</h1><script>window.__later=1;window.app={"xsrf":"tok-123"}</script></body></html>`;
+const KEY = 'sleutel-van-kaltura-voor-de-test', pic = (w, h, t) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#2596ab"/><text x="20" y="60%" font-size="${h / 6}" fill="#fff">${t}</text></svg>`;
 const film = (e) => `<!DOCTYPE html><html><body style="margin:0;background:#111"><video id="v" src="https://cfvod.kaltura.com/film/${e}/360.mp4" style="width:100%;height:100vh" controls muted></video><script>
 const v=document.getElementById('v'),S={duration:6741,progressive:[[360,'360'],[540,'540'],[720,'720']].map(([h,q])=>({id:q,url:'https://cfvod.kaltura.com/film/${e}/'+q+'.mp4',height:h,width:h*16/9,bandwidth:h*1000,mimetype:'video/mp4'}))};
 class P{constructor(c){this.c=c}async getMediaConfig(m){if(!m.entryId)throw 1;return{sources:S}}}
 const L={},pl={config:{provider:{partnerId:1}},sources:{},Event:{Core:{PLAY:'play',PLAYING:'playing',PAUSE:'pause',TIME_UPDATE:'timeupdate',SEEKED:'seeked',ENDED:'ended'}},addEventListener:(n,f)=>v.addEventListener(n,f),get currentTime(){return v.currentTime},set currentTime(t){v.currentTime=t;window.__seek=t},get duration(){return 6741},play:()=>v.play().catch(()=>{}),getMediaInfo:()=>({entryId:'${e}'})};
 window.KalturaPlayer={getPlayers:()=>({a:pl}),providers:{Provider:P}};
-</script></body></html>`;
+</script><script>window.__thumbnailEmbed=()=>{};const config={"provider":{"partnerId":2375821,"ks":"${KEY}"}};__thumbnailEmbed({config, mediaInfo: {entryId:"${e}"}});</script></body></html>`;
 
 const dir = mkdtempSync(join(tmpdir(), 'mock-')); execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', dir + '/k.pem', '-out', dir + '/c.pem', '-days', '2', '-subj', '/CN=mock'], { stdio: 'ignore' });
 const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileSync(dir + '/c.pem') }, async (req, res) => {
@@ -223,7 +224,15 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
     }) } });
   }
   if (host === 'onderwijsaanbod.kuleuven.be') { const [, y, l, code] = /^\/(\d{4})\/syllabi\/([ne])\/(\w+)[NE]\.htm$/.exec(u.pathname) || [], c = C.find((x) => x.code && x.code === code); return c && l === 'n' ? html(sheet(c)) : send(500, 'text/html', '<h1>500</h1>'); }
-  if (host === 'kaltura-kaf.edu.kuleuven.cloud') return html(film(u.pathname.split('/').pop()));
+  // Kaltura: its page (straight from the service worker only once you are in: state.kaf), its questions and answers, its pictures and its files
+  if (host === 'kaltura-kaf.edu.kuleuven.cloud') { const e = (/entryid\/(\w+)/.exec(u.pathname) || [])[1]; if (state.nokey) return html('<h1>Even stuk</h1>'); if (e) return state.kaf ? html(film(e)) : html('<h1>Toegang geweigerd</h1>'); state.kaf = true; return html(film(u.pathname.split('/').pop())); }
+  if (host === 'www.kaltura.com') {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }; if (m === 'OPTIONS') return send(200, 'text/plain', '', cors);
+    const say = (o) => send(200, 'application/json', JSON.stringify(o), cors); if (!body || body.ks !== KEY) return say({ objectType: 'KalturaAPIException', code: 'INVALID_KS' });
+    if (u.pathname.endsWith('getPlaybackContext')) return say({ flavorAssets: [360, 480, 720].map((h) => ({ id: `1_fl${h}xxxx`, height: h, fileExt: 'mp4', size: h * 400, bitrate: h, tags: 'web,mbr' })) });
+    if (u.pathname.endsWith('list')) return say({ objects: body.filter.idIn.split(',').map((id, i) => ({ id, duration: 3000 + i * 660 })) });
+  }
+  if (host === 'cdnapisec.kaltura.com') { const s = /vid_slices/.test(u.pathname), at = (/vid_sec\/(\d+)/.exec(u.pathname) || [])[1]; return u.pathname.includes('playManifest') ? send(302, 'text/plain', '', { location: 'https://cfvod.kaltura.com/film/' + (/flavorId\/(\w+)/.exec(u.pathname) || [])[1] + '.mp4?Policy=x', 'access-control-allow-origin': '*' }) : send(200, 'image/svg+xml', s ? pic(16000, 90, 'strook') : pic(480, 270, at ? at + ' s' : (/entry_id\/(\w+)/.exec(u.pathname) || [])[1])); }
   if (host === 'cfvod.kaltura.com') return state.nofilm ? send(403, 'text/plain', 'expired', { 'access-control-allow-origin': '*' }) : movie();
   if (host.endsWith('.content.blackboardcdn.com')) return send(...part(FILM, 'video/mp4').map((x, i) => { if (i === 3) delete x['access-control-allow-origin']; return x; }));
   // GitHub with a newer version of the extension: state.site is the folder of a build, upMiss, upBad and upCut name a file that is missing, damaged or cut off halfway,

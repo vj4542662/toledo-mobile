@@ -82,7 +82,7 @@ async function start(p0) {
 /** Can this page be loaded again without anyone noticing? Only when you have been somewhere else for a while, nothing is typed and nothing plays. */
 let away = 0;
 const gone = () => { away = document.hidden ? Date.now() : 0; };
-const calm = () => !!away && Date.now() - away > 5 * 6e4 && !document.querySelector('iframe,.modal') && ![...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]')].some((e) => (e.value || e.textContent || '').trim());
+const calm = () => !!away && Date.now() - away > 5 * 6e4 && !document.querySelector('iframe,.modal,.vp') && ![...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]')].some((e) => (e.value || e.textContent || '').trim());
 
 chrome.runtime.onMessage.addListener((m, s, answer) => {
   if (s.id !== chrome.runtime.id || !m) return undefined;

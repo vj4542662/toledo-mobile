@@ -1,9 +1,10 @@
 /* A weblecture: watch, download in the quality you want, and let your own computer write out what is said. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Btn, Explain, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
+import { Btn, Empty, Explain, Find, I, IconBtn, Mark, MenuItem, Modal, Note, Pop, Progress } from '../kit.jsx';
 import { Film, failed, isSound, jump, learnPos, learnSec, posOf, save, secOf, why } from '../parts.jsx';
 import { api, toast, useData } from '../store.js';
-import { clamp, cx, dDate, dur, durWords, fold, fsize, recorded } from '../util.js';
+import { OldPlayer, VideoPlayer } from '../video.jsx';
+import { cx, dDate, dur, durWords, filmName, fold, fsize, recorded } from '../util.js';
 import { saveText } from './agenda.jsx';
 
 const stamp = (s, ms) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return [h, m].map((n) => String(n).padStart(2, '0')).join(':') + ':' + (ms ? x.toFixed(3).padStart(6, '0').replace('.', ms) : String(Math.floor(x)).padStart(2, '0')); };
@@ -27,12 +28,11 @@ export function moment(p, lines, q) {
   return lines[n] ? lines[n].a : p.a;
 }
 
-/** the demo has no recording: a drawn slide stands in for it */
-function DemoVideo({ x, time, playing, seek, toggle }) {
-  const f = clamp(time / x.video.sec, 0, 1), sh = 26 * Math.min(1, Math.max(0, (time % 60) / 30));
+/** the demo has no recording: a drawn slide and a clock stand in for it */
+function slide(time) {
+  const sh = 26 * Math.min(1, Math.max(0, (time % 60) / 30));
   return (
-    <div class="scr demo">
-      <svg viewBox="0 0 960 540" aria-label="Voorbeeld van een weblecture">
+    <svg viewBox="0 0 960 540" aria-label="Voorbeeld van een weblecture">
         <rect width="960" height="540" fill="#fbfaf6" /><text x="64" y="86" font-size="34" font-weight="800" fill="#22333b">Een verschuiving van de vraag</text><text x="64" y="120" font-size="19" fill="#66777e">Het inkomen stijgt: bij elke prijs willen mensen meer kopen</text>
         <g transform="translate(6 18) scale(.86)"><g stroke="#22333b" stroke-width="3" fill="none"><path d="M120 160v300h400" /></g>
         <g fill="none" stroke-width="5" stroke-linecap="round"><path d="M150 430 480 190" stroke="#2f8f63" /><path d="M150 200 450 430" stroke="#1f6f8b" /><path d={`M${150 + sh * 2.6} ${200 - sh * 0.4} ${450 + sh * 2.6} ${430 - sh * 0.4}`} stroke="#1f6f8b" stroke-dasharray="10 11" opacity=".75" /></g>
@@ -41,15 +41,19 @@ function DemoVideo({ x, time, playing, seek, toggle }) {
         <g font-size="21" fill="#22333b"><text x="610" y="220">1. De vraag schuift naar rechts</text><text x="610" y="264">2. De prijs stijgt</text><text x="610" y="308">3. Er wordt meer verkocht</text></g>
         <g transform="translate(-4 -66)"><rect x="764" y="390" width="164" height="118" rx="14" fill="#d9e8ed" /><circle cx="846" cy="436" r="22" fill="#8fb4c2" /><path d="M806 508c0-28 18-42 40-42s40 14 40 42z" fill="#8fb4c2" /></g>
       </svg>
-      <button type="button" class={cx('scr-p', playing && 'hide')} onClick={toggle} aria-label={playing ? 'Pauzeren' : 'Afspelen'}>{playing ? null : <i><I.Play size={30} /></i>}</button>
-      <div class="scr-b"><button type="button" onClick={toggle} aria-label="Afspelen of pauzeren">{playing ? <b class="pause" /> : <I.Play size={18} />}</button><span>{dur(time)}</span><div class="trk" onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * x.video.sec); }}><i style={{ width: f * 100 + '%' }} /></div><span>{dur(x.video.sec)}</span></div>
-    </div>
   );
+}
+class Clock extends EventTarget {
+  constructor(sec) { super(); Object.assign(this, { duration: sec, paused: true, playbackRate: 1, volume: 1, muted: false, readyState: 4, t: 0 }); }
+  get currentTime() { return this.t; }
+  set currentTime(t) { this.t = Math.min(this.duration, Math.max(0, t)); this.dispatchEvent(new Event('timeupdate')); }
+  play() { if (this.paused) { this.paused = false; this.i = setInterval(() => { this.currentTime = this.t + this.playbackRate / 4; }, 250); this.dispatchEvent(new Event('play')); } return Promise.resolve(); }
+  pause() { if (this.paused) return; this.paused = true; clearInterval(this.i); this.dispatchEvent(new Event('pause')); }
 }
 
 const SHARE = 'https://www.kuleuven.be/onderwijs/student/examens/toelichting-delen-van-leer-en-examenmateriaal';
 const Own = () => <p class="pop-n">Voor eigen gebruik bij het studeren. Wat je wel en niet mag delen, lees je in de <a href={SHARE} target="_blank" rel="noopener">toelichting van KU Leuven</a>.</p>;
-/** the file itself, in every quality KU Leuven keeps of it. The player has to be there first: it knows where the files are. */
+/** the file itself, in every quality KU Leuven keeps of it */
 function DownloadBtn({ v, name }) {
   // a recording that is a file on Toledo comes in one quality
   if (v.file) return <Btn kind="pri" icon={I.Download} onClick={() => save({ ...v.file, name: name + '.' + v.file.ext }).then((ok) => { if (ok && !api.demo) toast('De download is gestart. Je vindt de opname bij je downloads in Chrome.'); })}>{isSound(v.file) ? 'Geluid' : 'Video'} downloaden</Btn>;
@@ -114,19 +118,25 @@ function Transcript({ sec, name, time, seek, tr, start, stop }) {
 
 export function Player({ c, x, widen }) {
   const v = x.video, T = api.transcript, rec = recorded(x.title);
-  const [time, setTime] = useState(0), [playing, setPlaying] = useState(false), [ask, setAsk] = useState(false), [sec, setSec] = useState(secOf(v));
+  const [time, setTime] = useState(0), [ask, setAsk] = useState(false), [sec, setSec] = useState(secOf(v));
   const name = `${c.title} - ${x.title}`.replace(/(\d\d):(\d\d)/g, '$1.$2').replace(/[\\/:*?"<>|]+/g, ' ').replace(/ +/g, ' ').trim();
   const [tr, setTr] = useState(null);
   useEffect(() => (T ? T.watch(v, setTr) : undefined), [v.id]);
-  useEffect(() => { if (!playing || !api.demo) return undefined; const i = setInterval(() => setTime((t) => Math.min(sec, t + 1)), 1000); return () => clearInterval(i); }, [playing]);
-  const frame = useRef(null), film = useRef(null), told = useRef(0);
-  const [stop] = useState(() => posOf(v, secOf(v))); // where you were the last time, before this visit moves it
-  useEffect(() => { if (time > 5 && Math.abs(time - told.current) >= 10) { told.current = time; learnPos(v, time); } }, [time]);
-  const to = useRef(0); // the moment you came for
-  useEffect(() => { if (jump.id !== v.id) return; to.current = jump.t; jump.id = ''; if (widen && narrow()) widen(); if (api.demo) seek(to.current); }, [v.id]);
-  useEffect(() => (api.player && !v.yt && !v.file ? api.player.listen(frame.current, (s) => { if (to.current && s.sec) { const t = to.current; to.current = 0; seek(t); } if (s.time != null) setTime(s.time); if (s.playing != null) setPlaying(s.playing); if (s.sec) { setSec(Math.round(s.sec)); learnSec(v, s.sec); } }, v.id) : undefined), [v.id]);
-  const seek = (s) => { setTime(s); if (film.current) { film.current.currentTime = s; film.current.play().catch(() => {}); } else if (api.player) api.player.seek(frame.current, s); else setPlaying(true); };
-  const known = (s) => { if (Number.isFinite(s) && s > 0) { setSec(Math.round(s)); learnSec(v, s); } }, Media = isSound(v.file) ? 'audio' : 'video';
+  // the moment you came for, or else where you were the last time
+  const [from] = useState(() => { if (jump.id === v.id) { const t = jump.t; jump.id = ''; return { t, asked: true }; } return { t: posOf(v, secOf(v)) }; });
+  const [back, setBack] = useState(!from.asked && !!from.t);
+  const told = useRef(from.t), ctl = useRef(null), frame = useRef(null);
+  const see = (t) => { setTime(t); if (t > 5 && Math.abs(t - told.current) >= 10) { told.current = t; learnPos(v, t); } };
+  const known = (s) => { if (Number.isFinite(s) && s > 0) { setSec(Math.round(s)); learnSec(v, s); } };
+  useEffect(() => { if (from.asked && widen && narrow()) widen(); }, []);
+  // where the files are: known at once for a file on Toledo, asked at the video service for the rest
+  const [files, setFiles] = useState(() => (v.file ? [{ h: 0, url: v.file.url }] : null)), [old, setOld] = useState(null), [round, setRound] = useState(0);
+  const find = (again) => api.video.sources(v, again).then((l) => { setFiles(l); }, (e) => { setOld(e); throw e; });
+  useEffect(() => { if (!api.video || v.yt || v.file || api.demo) return; setOld(null); find(round > 0).catch(() => {}); }, [v.id, round]);
+  const [stand] = useState(() => (api.demo ? { media: new Clock(secOf(v) || 3600), view: slide } : null));
+  // Kaltura's own player, when ours could not play it
+  useEffect(() => (old && !v.file && api.player ? api.player.listen(frame.current, (s) => { if (s.time != null) see(s.time); if (s.sec) known(s.sec); }, v.id) : undefined), [old]);
+  const seek = (s) => { setBack(false); if (old) { setTime(s); if (api.player) api.player.seek(frame.current, s); } else if (ctl.current) ctl.current.seek(s); };
   const all = useRef(null), narrow = () => { const b = all.current && all.current.closest('.sp-r'); return !!b && b.clientWidth < 900; };
   const go = () => { if (widen && narrow()) widen(); return T.start({ ...v, sec }, name).catch((e) => failed(e)); };
   const start = () => { if (T.ready && !T.ready()) setAsk(true); else go(); };
@@ -135,10 +145,11 @@ export function Player({ c, x, widen }) {
   return (
     <div class={cx('pl-g', none && 'none', !T && 'one')} ref={all}>
       <div class="pl-v">
-        {api.demo ? <DemoVideo x={{ ...x, video: { ...v, sec } }} time={time} playing={playing} seek={(s) => setTime(clamp(s, 0, sec))} toggle={() => setPlaying(!playing)} />
-          : v.file ? <Media ref={film} class={Media === 'video' ? 'scr' : 'aud'} controls preload="metadata" src={v.file.url} onLoadedMetadata={(e) => { known(e.currentTarget.duration); if (to.current) { seek(to.current); to.current = 0; } }} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-          : <iframe ref={frame} class="scr" src={v.src} title={x.title} allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *" />}
-        <div class="pl-b"><DownloadBtn v={{ ...v, sec }} name={name} />{stop && time < 5 ? <Btn icon={I.Play} onClick={() => seek(stop)}>Verder vanaf {dur(stop)}</Btn> : null}{T && none ? <Btn class="only-n" icon={I.Captions} onClick={start}>Laten uitschrijven</Btn> : T && widen ? <Btn class="only-n" icon={I.PanelRight} onClick={widen}>Tekst naast de video</Btn> : null}<span class="sub">{[sec ? durWords(sec) : '', rec ? rec.room : x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ')}</span></div>
+        {old && v.file ? <div class="scr bad"><Empty icon={I.TriangleAlert} title="Deze opname speelt niet af in Chrome" action={<Btn icon={I.RefreshCw} onClick={() => { setOld(null); setRound(round + 1); }}>Opnieuw proberen</Btn>}>Download ze en open ze met een andere speler, zoals VLC.</Empty></div>
+          : old ? <><OldPlayer src={v.src} title={x.title} frame={frame} /><Note icon={I.Info} action={<Btn small icon={I.RefreshCw} onClick={() => setRound(round + 1)}>Opnieuw</Btn>}>Onze speler kreeg deze opname niet geladen, dus je ziet nu die van KU Leuven zelf.</Note></>
+          : <VideoPlayer key={v.id + ':' + round} id={v.id} files={files} stand={stand} poster={api.video ? api.video.shot(v, 1280) : ''} strip={api.video ? api.video.strip(v) : ''} shot={api.video && api.video.shot(v, 160) ? (t) => api.video.shot(v, 160, t) : null} sec={sec} from={from.t} lines={tr && tr.lines} sound={isSound(v.file)} title={filmName(x.title)} sub={c.title} ctl={ctl} onTime={see} onSec={known} again={v.file ? null : () => find(true)} broken={() => setOld(new Error('speelt niet'))} />}
+        {back && !old ? <div class="pl-w"><I.Clock size={16} /><span>Je was gebleven bij {dur(from.t)}.</span><button type="button" class="lk" onClick={() => seek(0)}>Vanaf het begin</button></div> : null}
+        <div class="pl-b"><DownloadBtn v={{ ...v, sec }} name={name} />{T && none ? <Btn class="only-n" icon={I.Captions} onClick={start}>Laten uitschrijven</Btn> : T && widen ? <Btn class="only-n" icon={I.PanelRight} onClick={widen}>Tekst naast de video</Btn> : null}<span class="sub">{[sec ? durWords(sec) : '', rec ? rec.room : x.date ? 'toegevoegd of gewijzigd op ' + dDate(x.date) : ''].filter(Boolean).join(' · ')}</span></div>
         {x.note ? <p class="txt pl-n">{x.note}</p> : null}
       </div>
       {T ? <div class="pl-t"><Transcript sec={sec} name={name} time={time} seek={seek} tr={tr} start={start} stop={() => T.stop(v)} /></div> : null}
