@@ -75,7 +75,7 @@ const Own = () => <p class="pop-n">Voor eigen gebruik bij het studeren. Wat je w
 function DownloadBtn({ v, name }) {
   // a recording that is a file on Toledo comes in one quality
   if (v.file) return <Btn icon={I.Download} onClick={() => save({ ...v.file, name: name + '.' + v.file.ext }).then((ok) => { if (ok && !api.demo) toast('De download is gestart. Je vindt de opname bij je downloads in Chrome.'); })}>{isSound(v.file) ? 'Geluid' : 'Video'} downloaden</Btn>;
-  return <Qualities v={v} name={name} />;
+  return __STORE__ ? null : <Qualities v={v} name={name} />;
 }
 function Qualities({ v, name }) {
   const { data, err, reload } = useData('~vq:' + v.id, () => api.videoFiles(v), 30 * 6e4);

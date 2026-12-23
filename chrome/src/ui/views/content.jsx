@@ -316,7 +316,7 @@ function Videos({ c, list }) {
   return (
     <div class="tabp">
       {all.length > 8 || mine.length || lazy ? <div class="bar">{all.length > 8 || mine.length ? <div style={{ width: mine.length ? 380 : 280 }}><Find value={q} onInput={setQ} placeholder={mine.length ? 'Zoek een weblecture of iets dat gezegd is' : 'Zoek een weblecture'} /></div> : null}<Reading n={lazy} /></div> : null}
-      {q.trim() ? null : <Note icon={I.Download}>{api.transcript ? 'Je kan elke weblecture downloaden en laten uitschrijven. Uitschrijven gebeurt op je eigen computer, niemand anders krijgt de opname.' : 'Open een weblecture om ze te bekijken of te downloaden.'}</Note>}
+      {q.trim() ? null : <Note icon={__STORE__ ? I.Captions : I.Download}>{api.transcript ? `Je kan elke weblecture ${__STORE__ ? '' : 'downloaden en '}laten uitschrijven. Uitschrijven ` + 'gebeurt op je eigen computer, niemand anders krijgt de opname.' : __STORE__ ? 'Open een weblecture om ze te bekijken.' : 'Open een weblecture om ze te bekijken of te downloaden.'}</Note>}
       {q.trim() && !show.length && !said.length ? <Empty icon={I.Search} title="Niets gevonden">{mine.length ? 'We zochten in de titels en in de lessen die uitgeschreven zijn.' : 'Laat een weblecture uitschrijven, dan kan je hier ook zoeken in wat er gezegd is.'}</Empty> : null}
       {said.length ? <div class="said"><h3>Gezegd in de les</h3>{said.map(({ x, l }) => (
         <div key={x.id} class="said-l"><b>{filmName(x.t)}</b><small>{plural(l.length, 'keer', 'keer')}</small>

@@ -5,6 +5,7 @@ The desktop version of Toledo Mobile. Not official, not made by KU Leuven.
     npm install
     node build.mjs                     # dist/: load it at chrome://extensions with "Load unpacked"
     node build.mjs --readonly          # never writes to Toledo, for a look at a real account
+    node build.mjs --store             # dist-store/: the one for the Chrome Web Store, see store/README.md
     node build.mjs --demo              # the screens on invented data, one HTML file in dist-demo/
     node --test "test/*.test.mjs"
     node test/mock/server.mjs 8443     # a pretend Toledo; start Chrome with --host-resolver-rules to reach it

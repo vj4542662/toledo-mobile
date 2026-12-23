@@ -10,7 +10,7 @@ export const ZIP = `https://github.com/vj4542662/toledo-mobile/archive/refs/head
 const lines = (l) => l.flatMap((x) => x[2]).join(' ');
 
 export function upNotices({ up }) {
-  if (!api.up || !up || !newer(up.v, api.version)) return [];
+  if (__STORE__ || !api.up || !up || !newer(up.v, api.version)) return [];
   return [{ id: 'versie-' + up.v, tone: 'calm', icon: I.Download, title: `Versie ${up.v} staat klaar`, text: lines(up.news || []), act: { t: 'Bekijken', run: () => go('/instellingen/nieuw') } }];
 }
 
@@ -28,6 +28,11 @@ export function Versions({ open }) {
       else if (!newer(s.v, api.version)) toast('Je hebt de nieuwste versie'); else if (is) toast(`Versie ${s.v} zit nog niet volledig in de map`);
     } finally { setBusy(false); }
   };
+  if (__STORE__) return (
+    <section ref={el}><div class="sec"><h2>Nieuwe versies</h2></div><div class="opts"><Opt t={`Je hebt versie ${api.version}`} s="Chrome zet nieuwe versies er vanzelf in." /></div>
+      <Explain title="Wat is er nieuw?" open={open}><News list={NEWS.slice(0, 1)} /></Explain>
+    </section>
+  );
   return (
     <section ref={el}><div class="sec"><h2>Nieuwe versies</h2></div><div class="opts">
       <Opt t={is ? `Versie ${up.v} staat klaar` : `Je hebt versie ${api.version}`} s={is ? lines(up.news || []) : up.ts ? `Dat is de nieuwste. Nagekeken ${relDay(up.ts)} om ${hm(up.ts)}.` : 'Nog niet nagekeken of er een nieuwere is.'}>

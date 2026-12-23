@@ -1,5 +1,7 @@
 /* node build.mjs           the extension, in dist/ (add --readonly for a version that never writes to Toledo,
                             and --main for the version for everyone, which looks for updates in another place)
+   node build.mjs --store   the one for the Chrome Web Store, in dist-store/: Chrome updates it, and recordings of the video
+                            service cannot be downloaded, because the store forbids that without permission of the maker
    node build.mjs --demo    the interface on invented data as one HTML file, in dist-demo/
 
    Our own files sit in a folder with the number of the version, and what comes from others in lib/<name>-<hash>/. So a file
@@ -10,7 +12,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { NEWS } from './src/news.js';
 
 const has = (f) => process.argv.includes('--' + f), kb = (n) => Math.round(n / 1024) + ' kB';
-const VERSION = process.env.MOCK_VERSION || JSON.parse(readFileSync('package.json', 'utf8')).version, CHANNEL = has('main') ? 'main' : 'beta';
+const VERSION = process.env.MOCK_VERSION || JSON.parse(readFileSync('package.json', 'utf8')).version, CHANNEL = has('main') ? 'main' : 'beta', STORE = has('store');
 const sum = (...l) => { const h = createHash('sha256'); l.forEach((b) => h.update(b)); return h.digest('hex'); };
 // parts made by others: [name, files]
 const PARTS = [['ort', ['mjs', 'wasm'].map((f) => `node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.${f}`)], ['speech', readdirSync('src/transcribe/earshot/assets').map((f) => 'src/transcribe/earshot/assets/' + f)]]
@@ -23,7 +25,7 @@ const pretend = { name: 'pretend', setup(b) {
   b.onLoad({ filter: /transcribe\/files\.js$/ }, (a) => ({ contents: `${readFileSync(a.path, 'utf8')};MODEL.files = ${readFileSync(dir + '/files.json', 'utf8')};` }));
   if (n) b.onLoad({ filter: /transcribe\/lines\.js$/ }, (a) => ({ contents: 'let nth = 0;' + readFileSync(a.path, 'utf8').replace(/(export function toLines.*)/, `$1 if (++nth === ${n}) throw new Error('kapot');`) }));
 } };
-const base = { bundle: true, minify: !has('debug'), target: 'chrome120', jsx: 'automatic', jsxImportSource: 'preact', legalComments: 'none', logLevel: 'warning', charset: 'utf8', format: 'iife', plugins: [styles, pretend], define: { __READONLY__: String(has('readonly')), __CHANNEL__: JSON.stringify(CHANNEL), __LIBS__: JSON.stringify(PARTS.map((p) => p[0])), __ORT__: JSON.stringify(`/${PARTS[0][0]}/`), __SPEECH__: JSON.stringify(`/${PARTS[1][0]}/`) } };
+const base = { bundle: true, minify: !has('debug'), target: 'chrome120', jsx: 'automatic', jsxImportSource: 'preact', legalComments: 'none', logLevel: 'warning', charset: 'utf8', format: 'iife', plugins: [styles, pretend], define: { __READONLY__: String(has('readonly')), __CHANNEL__: JSON.stringify(CHANNEL), __STORE__: String(STORE), __LIBS__: JSON.stringify(PARTS.map((p) => p[0])), __ORT__: JSON.stringify(`/${PARTS[0][0]}/`), __SPEECH__: JSON.stringify(`/${PARTS[1][0]}/`) } };
 
 if (has('demo')) {
   const r = await build({ ...base, entryPoints: ['src/demo.jsx'], write: false, loader: { '.woff2': 'dataurl', '.svg': 'text' } });
@@ -32,7 +34,7 @@ if (has('demo')) {
   writeFileSync('dist-demo/index.html', `<!DOCTYPE html>\n<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voorbeeld Toledo-extensie</title><meta name="claude:search" content="Klikbaar ontwerp van een Chrome-extensie die Toledo een nieuwe vorm geeft op de computer, met verzonnen gegevens van een studente. Je bladert door startpagina, agenda, vakken met alle tabbladen, ISP in stappen, examens, studievoortgang en weblectures met downloadknop en transcript. Rustige petrolkleur, zijbalk links, zoekbalk en appmenu bovenaan."><style>html,body{margin:0;height:100%;background:#e8f0f3}@media (prefers-color-scheme:dark){html,body{background:#0c1418}}</style></head><body><div id="app"></div><script>${js}</script></body></html>`);
   console.log('dist-demo/index.html', kb(js.length));
 } else {
-  const all = process.env.OUT || 'dist', out = `${all}/${VERSION}`;
+  const all = process.env.OUT || (STORE ? 'dist-store' : 'dist'), out = `${all}/${VERSION}`;
   rmSync(all, { recursive: true, force: true }); mkdirSync(out + '/icons', { recursive: true });
   const r = await build({ ...base, outdir: out, metafile: true, loader: { '.woff2': 'binary', '.svg': 'text' }, entryPoints: { up: 'src/ext/up.js', main: 'src/ext/sw.js', boot: 'src/ext/boot.js', loket: 'src/ext/frame-loket.js', video: 'src/ext/frame-video.js', popup: 'src/ext/popup.js', desk: 'src/transcribe/desk-page.js' } });
   // the speech recogniser is a module of its own, because ONNX Runtime loads the rest of itself next to it
@@ -56,9 +58,9 @@ if (has('demo')) {
   const icons = Object.fromEntries([16, 32, 48, 128].map((n) => [n, `${VERSION}/icons/on-${n}.png`]));
   const manifest = {
     manifest_version: 3, name: 'Toledo Desktop (niet officieel)', short_name: 'Toledo Desktop', version: VERSION, minimum_chrome_version: '124',
-    description: 'Toledo in een rustige vorm die voor de computer gemaakt is, met weblectures die je kan downloaden en uitschrijven.',
-    // a fixed key gives every computer the same extension id, also when the folder moves
-    key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApbaPoT0rK1YjDB9iafiSmeIPvK9eFUAOklmdlpbGR6Jx116y8dU49YTdCXmYESf33YzbtELAbMLGRJvAAPS/yt7qiZU119zaIhPv0IiFFt8PDY+Mv3kXaWO6uMpW8sMcN4NzyKTwov5XKF0iApABQ9Tv4bkNQz2D0Kx+HcLzg6oGKIy8FPO53dVLHp6UKAukGRg3ks0TpH98ZuZ+EvVnm8thlqf02XEmt8AXuxK9MXeis2UcVwebojQKpRuZ53LWSXNdLgVMwTOY14TPmmR9B5isHjuXmZoe7I7rjUVBlibW78ykS8BZgYqMYP+AgzKMLI5Eru9OvsmyPj2/tms0WQIDAQAB',
+    description: 'Toledo in een rustige vorm die voor de computer gemaakt is, ' + (STORE ? 'met een videospeler die weblectures uitschrijft op je eigen computer.' : 'met weblectures die je kan downloaden en uitschrijven.'),
+    // a fixed key gives every computer the same extension id, also when the folder moves. The store gives its own.
+    key: STORE ? undefined : 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApbaPoT0rK1YjDB9iafiSmeIPvK9eFUAOklmdlpbGR6Jx116y8dU49YTdCXmYESf33YzbtELAbMLGRJvAAPS/yt7qiZU119zaIhPv0IiFFt8PDY+Mv3kXaWO6uMpW8sMcN4NzyKTwov5XKF0iApABQ9Tv4bkNQz2D0Kx+HcLzg6oGKIy8FPO53dVLHp6UKAukGRg3ks0TpH98ZuZ+EvVnm8thlqf02XEmt8AXuxK9MXeis2UcVwebojQKpRuZ53LWSXNdLgVMwTOY14TPmmR9B5isHjuXmZoe7I7rjUVBlibW78ykS8BZgYqMYP+AgzKMLI5Eru9OvsmyPj2/tms0WQIDAQAB',
     icons, action: { default_popup: VERSION + '/popup.html', default_title: 'Toledo Desktop', default_icon: icons },
     background: { service_worker: VERSION + '/sw.js' },
     permissions: ['storage', 'unlimitedStorage', 'scripting', 'downloads', 'offscreen', 'alarms', 'cookies', 'declarativeNetRequestWithHostAccess'],
@@ -70,6 +72,6 @@ if (has('demo')) {
   // what an installed version reads on GitHub: every file with its size and hash, and the manifest that switches to them
   const files = readdirSync(all, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`).sort().map((p) => { const b = readFileSync(p); return [p.slice(all.length + 1), b.length, sum(b)]; });
   writeFileSync(all + '/manifest.json', JSON.stringify(manifest, null, 2));
-  writeFileSync(all + '/update.json', JSON.stringify({ version: VERSION, news: NEWS.slice(0, 12), files, manifest }, null, 1));
+  if (!STORE) writeFileSync(all + '/update.json', JSON.stringify({ version: VERSION, news: NEWS.slice(0, 12), files, manifest }, null, 1));
   for (const [f, o] of Object.entries({ ...r.metafile.outputs, ...w.metafile.outputs })) console.log(f, kb(o.bytes));
 }
