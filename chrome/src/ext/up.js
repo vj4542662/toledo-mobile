@@ -106,22 +106,31 @@ chrome.alarms.onAlarm.addListener(() => tick());
 chrome.alarms.get('up').then((a) => a || plan());
 chrome.tabs.onRemoved.addListener(async () => { if ((await state()).v) { await wait(1500); tick(); } }); // perhaps that was the last page of Toledo
 
+/** the page where you point out the folder, once: a second one next to it would keep a permission alive that does not last */
+async function show() {
+  const [t] = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).then((l) => l.filter((x) => (x.documentUrl || '').startsWith(PAGE)));
+  if (!t) return chrome.tabs.create({ url: PAGE });
+  await chrome.windows.update(t.windowId, { focused: true }).catch(() => {}); return chrome.tabs.update(t.tabId, { active: true });
+}
+
 const OPS = {
   upLook: async (_, s) => ((await replaced(s.tab ? s.tab.id : 0)) ? state() : look(true)),
   async upNow({ tab }, s) {
     const mine = s.tab ? s.tab.id : tab || 0, own = (s.url || '').startsWith(PAGE);
-    if (!(await able(await folder()))) { if (!own) await chrome.tabs.create({ url: PAGE }); return { why: 'folder' }; }
+    if (!(await able(await folder()))) { if (!own) await show(); return { why: 'folder' }; }
     const tabs = await quiet(mine); if (!tabs) return { why: 'busy' };
-    return install({ tabs, page: own });
+    const r = await install({ tabs, page: own }); if (r.why === 'folder' && !own) await show(); return r;
   },
-  upPage: async () => { await chrome.tabs.create({ url: PAGE }); return {}; },
+  upPage: async () => { await show(); return {}; },
   /** Chrome only offers "every visit" when a page comes back to a folder it had before. So the page leaves for a moment (about:blank would still count as ours).
-      While it is away, only a permission that lasts is still there. */
+      While it is away, only a permission that lasts is still there, unless another page of ours is open: then it proves nothing, and Chrome has to ask again. */
   async upHop({ next }, s) {
     if (!s.tab || !(s.url || '').startsWith(PAGE)) return {};
     const id = s.tab.id, gone = new Promise((r) => { const f = (t, c) => { if (t === id && c.status === 'complete') { chrome.tabs.onUpdated.removeListener(f); r(); } }; chrome.tabs.onUpdated.addListener(f); });
+    const rest = async () => (await chrome.runtime.getContexts({ contextTypes: ['TAB', 'POPUP', 'OFFSCREEN_DOCUMENT'] })).filter((x) => x.tabId !== id);
+    await chrome.tabs.remove((await rest()).filter((x) => x.contextType === 'TAB').map((x) => x.tabId)).catch(() => {});
     await chrome.tabs.update(id, { url: 'chrome://newtab/' }); await Promise.race([gone, wait(3000)]);
-    let lasts = true; for (let i = 0; lasts && i < 6; i++) { await wait(250); lasts = await may(await folder()); }
+    let lasts = next === 'nog' || !(await rest()).length; for (let i = 0; lasts && i < 6; i++) { await wait(250); lasts = await may(await folder()); }
     await put({ can: lasts }); if (lasts) await store.set({ 'p:upAuto': true });
     await chrome.tabs.update(id, { url: `${PAGE}#${lasts ? 'klaar' : next}` });
     return {};

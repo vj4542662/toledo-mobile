@@ -1,6 +1,7 @@
 /* Pieces that several pages share. */
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
+import { openFile } from '../data/file.js';
 import { clean } from './clean.js';
 import { Cover } from './cover.jsx';
 import { Btn, Dot, Empty, I, IconBtn, KindIcon, Note, Tag, extKind } from './kit.jsx';

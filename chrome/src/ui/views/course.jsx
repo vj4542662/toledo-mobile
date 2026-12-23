@@ -60,10 +60,10 @@ export function Course({ pk, tab = 'inhoud', id }) {
         <div class="crs-a">
           <IconBtn icon={I.Star} label={c.fav ? 'Uit favorieten halen' : 'Bij je favorieten zetten'} on={c.fav} onClick={() => toggleFav(c)} />
           {(c.staff || []).length ? <Btn kind="card" icon={I.Mail} href={mailto(c.staff, c.title)} newTab>{say(c, 'Mail docent')}</Btn> : null}
+          {c.code ? <Btn kind="card" icon={I.ScrollText} href={H(`/vak/${pk}/inhoud/ects`)}>ECTS-fiche</Btn> : null}
           <Pop width={290} button={({ toggle }) => <Btn kind="card" icon={I.EllipsisVertical} title={say(c, 'Meer over dit vak')} onClick={toggle} />}>
             {(close) => (
               <>
-                {c.code ? <MenuItem icon={I.ScrollText} sub="Wat je leert, lessen en examen" onClick={() => { close(); go(`/vak/${pk}/inhoud/ects`); }}>ECTS-fiche</MenuItem> : null}
                 <MenuItem icon={I.Video} sub="Online les of vergadering" onClick={() => { close(); go(`/vak/${pk}/inhoud/collaborate`); }}>Class Collaborate</MenuItem>
                 <MenuItem icon={I.ListChecks} onClick={() => { close(); go(`/vak/${pk}/inhoud/aanwezigheid`); }}>Aanwezigheden</MenuItem>
                 <MenuItem icon={I.Puzzle} onClick={() => { close(); go(`/vak/${pk}/inhoud/tools`); }}>Boeken en tools</MenuItem>
