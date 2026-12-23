@@ -13,7 +13,7 @@ import { newer } from './version.js';
 
 const VERSION = chrome.runtime.getManifest().version, NL = /^nl/.test(chrome.i18n.getUILanguage());
 // what Chrome calls its own buttons
-const T = NL ? { yes: 'Toestaan', always: 'Toestaan bij elk bezoek', from: 'Geladen via' } : { yes: 'Allow', always: 'Allow on every visit', from: 'Loaded from' };
+const T = NL ? { yes: 'Toestaan', always: 'Toestaan bij elk bezoek', from: 'Geladen via', load: 'Uitgepakte extensie laden' } : { yes: 'Allow', always: 'Allow on every visit', from: 'Loaded from', load: 'Load unpacked' };
 const say = (m) => chrome.runtime.sendMessage(m), state = async () => (await chrome.storage.local.get('p:up'))['p:up'] || {};
 const Key = ({ children }) => <span class="up-c">{children}</span>;
 const where = () => chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id });
@@ -45,7 +45,7 @@ function Page() {
       setMsg({ t: `Er is nog niets ingesteld. Kies de map en klik daarna op "${T.yes}".` }); return;
     }
     if (!(await may(dir))) { setMsg({ t: `Chrome kreeg geen toestemming. Probeer het opnieuw en klik daarna op "${T.yes}".` }); return; }
-    if (!(await isOurs(dir))) { const n = await inner(dir); setMsg(n ? { t: `Je koos de map erboven. Kies "${n}", die zit erin.` } : { t: `Uit "${dir.name}" laadt Chrome de extensie niet. Kijk na welke map het wel is.`, where: true }); return; }
+    if (!(await isOurs(dir))) { const n = await inner(dir); setMsg(n ? { t: `Je koos de map erboven. Kies "${n}", die zit erin.` } : { t: `Chrome gebruikt nu een andere map dan "${dir.name}". Welke, staat bij Nakijken helemaal onderaan. Wil je liever "${dir.name}" gebruiken, kies ze daar dan bovenaan via "${T.load}".`, where: true }); return; }
     await keep(dir); await say({ op: 'upHop', next: 'altijd' });
   });
   const always = run(async () => {
