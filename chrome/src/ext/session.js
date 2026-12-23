@@ -1,7 +1,8 @@
 /* Signing in again without being asked, as long as you are still signed in at KU Leuven itself.
    Every site keeps its own session: the portal, Blackboard and KU Loket. */
-import { ask, BIZZ, DOOR, LOKET, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
+import { ask, BIZZ, DOOR, KURT, LOKET, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
 import { anyLu, luOf } from '../data/live.js';
+import { balance } from '../data/print.js';
 import { flushDisk, pref } from './disk.js';
 import { ultraLink, WANT } from './routes.js';
 
@@ -19,6 +20,8 @@ const TRY = {
   zoeken: () => ask(SEARCH + '/index/_search?size=0&from=0', { method: 'POST', json: { query: { match_all: {} } } }),
   valvas: () => ask(VALVAS + '/student/messages', { as: 'html' }),
   inschrijven: () => ask(BIZZ + '/learningUnits/unenroll', { as: 'html' }),
+  kurt: () => ask(KURT + '/api/information'),
+  print: balance,
 };
 const inside = async (at) => { try { await TRY[at](); return true; } catch (e) { return !e.auth && e.status > 0; } };
 async function frame(at) {

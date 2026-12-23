@@ -9,10 +9,12 @@ export const VALVAS = 'https://icts-p-toledo-valvas.cloud.icts.kuleuven.be';
 export const SEARCH = 'https://icts-p-toledo-bbsearch.cloud.icts.kuleuven.be';
 export const KALTURA = 'https://kaltura-kaf.edu.kuleuven.cloud';
 export const MEDIA = 'https://cfvod.kaltura.com';
+export const KURT = 'https://kurt3.ghum.kuleuven.be';
+export const PRINT = 'https://print.kuleuven.be';
 
 const C = String.raw`courses\/_\d+_\d+`, ID = String.raw`_\d+_\d+`;
 const SAP = 'ZC_EP_SCHEDULE_SRV/Events|ZC_IER_SRV/EvaluationSet|ZC_ES_SVD_HOME_SRV/StudySet|ZC_ES_SVD_AW_SRV/StudySet|ZC_ISP_ST_OPO_SRV/(RegistrationSet|IndividualStudyProgrammeSet|[A-Za-z]*(Module|Rk|Series)[A-Za-z]*Set)|ZL_RE_LOK_FICHE_SRV/roomSet'.replace(/\//g, '\\/');
-/** [method, site, path]. Reading is wide where a site only shows your own data; writing is one line per action. */
+/** [method, site, path, what it changes, query]. Reading is wide where a site only shows your own data; writing is one line per action. */
 const RULES = [
   ['GET', PORTAL, /^\/portal\/api\/(user|enrollments|events|links|info|activities|emails\/unread|enrollments\/[\w-]+\/nl)$/],
   ['PATCH', PORTAL, /^\/portal\/api\/batch\/events$/, 'updates gelezen'],
@@ -36,8 +38,21 @@ const RULES = [
   ['GET', JOURNEY, /^\/learningUnits\/(enroll|unenroll)$/],
   ['POST', BIZZ, /^\/learningUnits\/(enroll|unenroll)$/, 'in- of uitschrijven'],
   ['POST', SEARCH, /^\/index\/_search$/],
+  ['GET', KURT, /^\/api\/(information|tiles|resourcetypes|parameters|zoneavailabilities|resourceavailabilities|resourcetypeavailabilities|reservations|(locations|occupancies|resources)\/\d+|(reservations|participants)\/[^/]+)$/],
+  ['POST', KURT, /^\/api\/reservations\/$/, 'reserveren'],
+  ['PUT', KURT, /^\/api\/reservations\/$/, 'reservatie aanpassen'],
+  ['DELETE', KURT, /^\/api\/reservations\/[^/]+\/$/, 'reservatie verwijderen'],
+  ['POST', KURT, /^\/api\/validations\/$/, 'in- of uitchecken'],
+  // KU Leuven Print has everything on one address, so what is asked there decides
+  ['GET', PRINT, /^\/app$/, '', /^\?service=page\/User(Summary|ReleaseJobs|PrintLogs|Transactions|Transfer|TopUpCards)$/],
+  ['GET', PRINT, /^\/app$/, '', /^\?service=action\/1\/UserWebPrint\/0\/\$ActionLink$/],
+  ['GET', PRINT, /^\/app$/, 'uit de wachtrij', /^\?service=[^&]*ReleaseStationJobs\.cancel(&sp=\w+)+$/],
+  ['GET', PRINT, /^\/rpc\/web-print\/job-status\/[\w-]+\.json$/],
+  ['POST', PRINT, /^\/app$/, 'printen of saldo'],
+  ['POST', PRINT, /^\/upload\/[\w-]+$/, 'printen'],
 ];
-const rule = (method, url) => { let u; try { u = new URL(url); } catch { return null; } return /submit/i.test(u.pathname) ? null : RULES.find((r) => r[0] === method && r[1] === u.origin && r[2].test(u.pathname)) || null; };
+const unq = (q) => { try { return decodeURIComponent(q); } catch { return q; } };
+const rule = (method, url) => { let u; try { u = new URL(url); } catch { return null; } return /submit/i.test(u.pathname) ? null : RULES.find((r) => r[0] === method && r[1] === u.origin && r[2].test(u.pathname) && (!r[4] || r[4].test(unq(u.search)))) || null; };
 export const allowed = (method, url) => !!rule(method, url);
 /** what an action changes on the account, or '' when it only reads */
 export const changes = (method, url) => (rule(method, url) || [])[3] || '';
@@ -45,14 +60,16 @@ export const changes = (method, url) => (rule(method, url) || [])[3] || '';
 export class NetError extends Error { constructor(m, x) { super(m); this.name = 'NetError'; Object.assign(this, x); } }
 
 /** a page that changes nothing and needs you to be signed in, to find out why something else failed */
-const CALM = { [PORTAL]: PORTAL + '/portal/api/user', [BIZZ]: BIZZ + '/learningUnits/unenroll', [SEARCH]: SEARCH + '/' };
+const CALM = { [PORTAL]: PORTAL + '/portal/api/user', [BIZZ]: BIZZ + '/learningUnits/unenroll', [SEARCH]: SEARCH + '/', [KURT]: KURT + '/api/information' };
 /** the request itself, used on the page for its own site and in the service worker for the others */
-export async function direct({ url, method = 'GET', headers, body }) {
+export async function direct({ url, method = 'GET', headers, body, limit = 3e4 }) {
   if (!allowed(method, url)) return { status: 0, err: 'niet op de lijst' };
   if (__READONLY__ && changes(method, url)) return { status: 0, err: 'alleen lezen' };
-  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 3e4);
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), limit);
   try {
-    const r = await fetch(url, { method, headers, body, credentials: 'include', signal: stop.signal, cache: 'no-store' });
+    const r = await fetch(url, { method, headers, body, credentials: 'include', signal: stop.signal, cache: 'no-store', redirect: new URL(url).origin === PRINT ? 'manual' : 'follow' });
+    // without a session Print sends you on to an address that signs you out everywhere: never go there
+    if (r.type === 'opaqueredirect') return { status: 401 };
     return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', text: r.status === 204 ? '' : await r.text() };
   } catch (e) {
     // without a session a site sends you to the sign-in page of KU Leuven. A script can't follow there and only hears that it failed
@@ -62,7 +79,7 @@ export async function direct({ url, method = 'GET', headers, body }) {
   } finally { clearTimeout(t); }
 }
 
-export const site = (u) => ({ [PORTAL]: 'portal', [ULTRA]: 'ultra', [LOKET]: 'loket', [VALVAS]: 'valvas', [BIZZ]: 'inschrijven', [JOURNEY]: 'inschrijven', [SEARCH]: 'zoeken' })[new URL(u).origin] || '';
+export const site = (u) => ({ [PORTAL]: 'portal', [ULTRA]: 'ultra', [LOKET]: 'loket', [VALVAS]: 'valvas', [BIZZ]: 'inschrijven', [JOURNEY]: 'inschrijven', [SEARCH]: 'zoeken', [KURT]: 'kurt', [PRINT]: 'print' })[new URL(u).origin] || '';
 const heard = new Set();
 /** called with (site, 'ok' | 'auth' | 'fail') after every request */
 export const onNet = (f) => { heard.add(f); return () => heard.delete(f); };
@@ -94,7 +111,7 @@ export async function ask(url, { method = 'GET', headers, json, form, as = 'json
 }
 
 /** the page of a service that signs you in without a question, as long as you are signed in at KU Leuven itself */
-export const DOOR = { loket: LOKET + '/sap/bc/ui2/start_up?so=%2A&action=%2A&sap-language=NL', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll' };
+export const DOOR = { loket: LOKET + '/sap/bc/ui2/start_up?so=%2A&action=%2A&sap-language=NL', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll', kurt: KURT + '/login?returnUrl=%2F', print: PRINT + '/' };
 
 /** at most n at the same time */
 export function pool(n) {

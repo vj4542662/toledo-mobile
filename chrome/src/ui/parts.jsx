@@ -29,7 +29,7 @@ export const Sec = ({ title, more, href, onMore, children, class: c }) => (
 );
 
 /* ---- when something does not load: what is wrong and what you can do */
-const WHO = { portal: 'Toledo', ultra: 'Toledo', loket: 'KU Loket', valvas: 'Ad Valvas', zoeken: 'De zoekfunctie van Toledo', inschrijven: 'De inschrijflijst van Toledo' };
+const WHO = { portal: 'Toledo', ultra: 'Toledo', loket: 'KU Loket', valvas: 'Ad Valvas', zoeken: 'De zoekfunctie van Toledo', inschrijven: 'De inschrijflijst van Toledo', kurt: 'KURT', print: 'KU Leuven Print' };
 /** another service that wants you to sign in again: its page, or '' when it is this site itself */
 const doorOf = (e) => (e && e.auth && api.door && api.door(e.at)) || '';
 export const why = (e) => (e && e.nl) || (doorOf(e) ? `${WHO[e.at]} vraagt dat je je opnieuw aanmeldt. Doe dat in een nieuw tabblad en kom dan terug.` : e && e.auth ? 'Je bent afgemeld. Meld je opnieuw aan, je komt daarna terug op deze pagina.' : e && (e.status === 403 || e.status === 404) ? `${WHO[e.at] || 'Toledo'} geeft dit niet vrij voor jou.` : `${WHO[e && e.at] || 'Toledo'} antwoordt nu niet. Probeer het straks opnieuw.`);

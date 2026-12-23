@@ -1,7 +1,7 @@
 /* The service worker, apart from the updates (up.js). It asks other sites on behalf of our pages, switches the extension
    on and off, saves files, and passes work to the page that writes out weblectures. Apart from opening Toledo right after it
    is installed, it never starts anything on its own. */
-import { allowed, BIZZ, direct, DOOR, KALTURA, LOKET, MEDIA, PORTAL, SEARCH, ULTRA } from '../net.js';
+import { allowed, BIZZ, direct, DOOR, KALTURA, KURT, LOKET, MEDIA, PORTAL, PRINT, SEARCH, ULTRA } from '../net.js';
 import { transcribe } from '../transcribe/desk.js';
 
 const HOSTS = [PORTAL, ULTRA];
@@ -41,7 +41,7 @@ const ours = (u) => { try { return HOSTS.includes(new URL(u).origin); } catch { 
 
 /* ---- a request that starts here carries the address of the extension as its origin, and a site may refuse its own form for that */
 const own = (o, id) => ({ id, action: { type: 'modifyHeaders', requestHeaders: [{ header: 'origin', operation: 'set', value: o }] }, condition: { initiatorDomains: [chrome.runtime.id], requestDomains: [new URL(o).hostname], requestMethods: ['post', 'put', 'patch', 'delete'], resourceTypes: ['xmlhttprequest', 'other'] } });
-const headers = [PORTAL, ULTRA, BIZZ, SEARCH].map((o, i) => own(o, i + 1));
+const headers = [PORTAL, ULTRA, BIZZ, SEARCH, KURT, PRINT].map((o, i) => own(o, i + 1));
 const ready = chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: headers.map((r) => r.id), addRules: headers }).catch((e) => console.warn('origin', e));
 
 /* ---- files */
@@ -59,6 +59,16 @@ async function size({ url }) {
   const stop = new AbortController(), r = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: stop.signal });
   const n = Number((/\/(\d+)$/.exec(r.headers.get('content-range') || '') || [])[1]) || (r.status === 200 ? Number(r.headers.get('content-length')) || 0 : 0);
   stop.abort(); return { size: n };
+}
+
+/* ---- a document for the printer. A message can't hold a big file, so it comes in pieces. */
+const parcels = new Map();
+async function piece({ id, n, data }, s) { if (!s.tab || !ours(s.url)) return {}; if (!n) { parcels.clear(); parcels.set(id, []); } const p = parcels.get(id); if (!p || p.length !== n) throw new Error('stuk kwijt'); p.push(Uint8Array.from(atob(data), (c) => c.charCodeAt(0))); return { n }; }
+async function upload({ id, url, name, type }, s) {
+  const p = parcels.get(id); parcels.delete(id); if (!p || !s.tab || !ours(s.url) || new URL(url).origin !== PRINT) throw new Error('stuk kwijt');
+  await ready; const f = new FormData(); f.append('file', new File(p, name, { type: type || 'application/octet-stream' }), name);
+  const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 2e4); // Chrome stops us after half a minute without a call
+  try { return await direct({ url, method: 'POST', body: f, limit: 5 * 6e4 }); } finally { clearInterval(awake); }
 }
 
 /* ---- signing in at a service: its start page in a tab you don't have to look at, closed again as soon as it has arrived */
@@ -79,7 +89,7 @@ async function visit({ at }, s) {
 
 const OPS = {
   net: async ({ url, method, headers: h, body }, s) => { if (!s.tab || !ours(s.url) || !allowed(method || 'GET', url)) return { status: 0, err: 'niet op de lijst' }; await ready; return direct({ url, method, headers: h, body }); },
-  power, save, size, visit, state: async () => ({ on: await isOn(), version: chrome.runtime.getManifest().version }), ...transcribe,
+  power, save, size, piece, upload, visit, state: async () => ({ on: await isOn(), version: chrome.runtime.getManifest().version }), ...transcribe,
 };
 chrome.runtime.onMessage.addListener((m, sender, answer) => {
   const f = sender.id === chrome.runtime.id && m && !m.to && OPS[m.op]; if (!f) return undefined;

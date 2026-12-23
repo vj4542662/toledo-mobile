@@ -3,10 +3,12 @@ import * as live from '../data/live.js';
 import * as P from '../data/portal.js';
 import * as U from '../data/ultra.js';
 import * as X from '../data/services.js';
+import * as KU from '../data/kurt.js';
+import * as PR from '../data/print.js';
 import { ask, DOOR, KALTURA, LOKET, NetError, PORTAL, ULTRA, VALVAS } from '../net.js';
 import { toHtml } from '../ui/clean.js';
 import { go, S, toast } from '../ui/store.js';
-import { flushDisk, forget, pref } from './disk.js';
+import { data, flushDisk, forget, pref } from './disk.js';
 import { original, toPath, toUrl } from './routes.js';
 import { bytes, needs } from '../transcribe/files.js';
 import { fresh, HERE, signIn, within } from './session.js';
@@ -71,6 +73,19 @@ const said = async (ids) => { const o = await T.get(ids.map((i) => 't:' + i)); r
 // says so when a lecture is ready while you are doing something else
 chrome.storage.onChanged.addListener((c, a) => { if (a !== 'local' || document.hidden) return; for (const k in c) { const was = c[k].oldValue, t = c[k].newValue; if (k.startsWith('t:') && was && t && was.state === 'busy' && t.state === 'done') { if (t.path === S.path) toast('De les is uitgeschreven'); else toast(`Uitgeschreven: ${t.name}`, { t: 'Openen', run: () => go(t.path) }); } } });
 
+/* ---- KURT and KU Leuven Print: each signs you in through its own start page when that is needed */
+const through = (at, m) => Object.fromEntries(Object.entries(m).map(([k, f]) => [k, (...a) => within(at, true)(() => f(...a))]));
+const { libs, days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck } = KU;
+const kurt = through('kurt', { libs: () => libs((data.get('kurt:libs') || {}).v), days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck });
+const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+const PIECE = 3 * 1024 * 1024;
+async function toPrinter(to, file, f) {
+  const id = Math.random().toString(36).slice(2), n = Math.max(1, Math.ceil(file.size / PIECE));
+  for (let i = 0; i < n; i++) { await say({ op: 'piece', id, n: i, data: await b64(file.slice(i * PIECE, (i + 1) * PIECE)) }); f((i + 1) / (n + 1)); }
+  const r = await say({ op: 'upload', id, url: to, name: file.name, type: file.type }); if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'print', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : `${file.name} kon niet opgeladen worden.` }); f(1);
+}
+const printer = { ...through('print', { balance: PR.balance, held: PR.held, history: PR.history, payments: PR.payments, drop: PR.drop, give: PR.give, redeem: PR.redeem }), print: async (files, o, step) => { await within('print', true)(PR.balance); return PR.print(files, o, toPrinter, step); } };
+
 /* ---- back to the original */
 export function leave(p = S.path) {
   const to = original(p); flushDisk();
@@ -88,7 +103,7 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), now: () => say({ op: 'upNow' }), page: () => say({ op: 'upPage' }) };
 
 export const api = {
-  ...live, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, toHtml, download, player, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: (v, q, name) => say({ op: 'save', url: q.url, name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),
