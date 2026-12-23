@@ -1,7 +1,7 @@
 /* Studievoortgang: how far you are in your programme, and every result with where you stand. */
 import { useState } from 'preact/hooks';
 import { Btn, Chip, Empty, I, Modal, Note, Skel, Tag } from '../kit.jsx';
-import { Page } from '../parts.jsx';
+import { Oops, Page } from '../parts.jsx';
 import { api, H, useData } from '../store.js';
 import { clamp, cx, nf, plural } from '../util.js';
 
@@ -36,7 +36,8 @@ export function Study() {
   const { data, loading, err, reload } = useStudy();
   const [i, setI] = useState(0), [open, setOpen] = useState(null);
   if (loading) return <Page title="Studievoortgang"><Skel n={6} h={70} /></Page>;
-  if (err || !data || !data.length) return <Empty icon={I.TrendingUp} title={err ? 'Je resultaten laden niet' : 'Nog geen resultaten'} action={err ? <Btn icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn> : null}>{err ? 'KU Loket antwoordt niet. Misschien moet je je opnieuw aanmelden.' : 'Na je eerste examenperiode zie je hier je punten.'}</Empty>;
+  if (err && !data) return <Oops title="Je resultaten laden niet" err={err} reload={reload} />;
+  if (!data || !data.length) return <Empty icon={I.TrendingUp} title="Nog geen resultaten">Na je eerste examenperiode zie je hier je punten.</Empty>;
   const s = data[i] || data[0], rest = Math.max(0, s.total - s.got - s.now), all = s.years.flatMap((y) => y.c), a = avg(all);
   return (
     <Page title="Studievoortgang" sub={s.name} acts={<Btn icon={I.ExternalLink} href={H('/loket/zr_1017')}>Openen in KU Loket</Btn>}>
