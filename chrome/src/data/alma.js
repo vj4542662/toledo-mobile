@@ -65,7 +65,7 @@ const t2 = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, spans = (l) => l.
 export function status(h, day, at = now()) {
   if (!h) return null;
   const warm = h.warm || [], snack = h.snack || []; if (!warm.length && !snack.length) return { s: 'shut', t: 'Gesloten' };
-  const every = [warm.length ? `Warm eten ${spans(warm)}` : '', snack.length ? `broodjes en snacks ${spans(snack)}` : ''].filter(Boolean).join(', ');
+  const every = [warm.length ? `Warm eten ${spans(warm)}` : '', snack.length ? `${warm.length ? 'b' : 'B'}roodjes en snacks ${spans(snack)}` : ''].filter(Boolean).join(', ');
   if (day !== ymd(at)) return { s: '', t: every, all: every };
   const n = Math.floor((at - fromYmd(day)) / 6e4), inn = (l) => l.find(([a, b]) => n >= a && n < b), next = (l) => l.filter(([a]) => a > n).sort((a, b) => a[0] - b[0])[0], w = inn(warm), s = inn(snack), nw = next(warm), nx = next([...warm, ...snack]);
   if (w) return { s: 'open', t: `Warm eten tot ${t2(w[1])}`, all: every };

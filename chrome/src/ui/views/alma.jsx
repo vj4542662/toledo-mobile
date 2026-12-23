@@ -27,10 +27,12 @@ function Dish({ x, group, onClose, url }) {
 export function Alma({ slug }) {
   useTick();
   const st = useS(), favs = st.almas || prefs.get('almas') || [], flt = { diet: '', no: [], cheap: false, ...(st.almaf || prefs.get('almaf')) }, group = st.almap || prefs.get('almap') || 'kul', setF = (p) => savePref('almaf', { ...flt, ...p });
-  const cur = ALMAS.find((a) => a.s === slug) || ALMAS.find((a) => a.s === (favs[0] || prefs.get('last:alma'))) || ALMAS[1], today = ymd(now()), [pick, setDay] = useState(today), [open, setOpen] = useState([]), [dish, setDish] = useState(null);
+  const { data: where } = useData('alma:places', () => api.alma.places(), 6 * 36e5), today = ymd(now()), serves = (s, d) => { const h = ((where && where[s] && where[s].hours) || {})[d]; return !!h && ((h.warm || []).length > 0 || (h.snack || []).length > 0); };
+  // nothing chosen yet: one that is open today, not a closed one
+  const cur = ALMAS.find((a) => a.s === slug) || ALMAS.find((a) => a.s === (favs[0] || prefs.get('last:alma'))) || (serves(ALMAS[1].s, today) ? null : ALMAS.find((a) => serves(a.s, today))) || ALMAS[1], [pick, setDay] = useState(''), [open, setOpen] = useState([]), [dish, setDish] = useState(null);
   if (slug && prefs.get('last:alma') !== cur.s) prefs.set('last:alma', cur.s);
-  const { data: where } = useData('alma:places', () => api.alma.places(), 6 * 36e5), hours = (where && where[cur.s] && where[cur.s].hours) || {};
-  const days = [...new Set([today, ...Object.keys(hours).filter((d) => d > today && ((hours[d].warm || []).length || (hours[d].snack || []).length)).sort()])].slice(0, 7), day = days.includes(pick) || !where ? pick : today;
+  const hours = (where && where[cur.s] && where[cur.s].hours) || {};
+  const days = [...new Set([today, ...Object.keys(hours).filter((d) => d > today && serves(cur.s, d)).sort()])].slice(0, 7), day = days.includes(pick) ? pick : serves(cur.s, today) ? today : days[1] || today;
   const { data: m, err, reload } = useData(`~alma:${cur.s}:${day}:${flt.no.join('.')}`, () => api.alma.menu(cur.s, day, flt.no), 15 * 6e4), s = status(hours[day], day), addr = where && where[cur.s] && where[cur.s].addr;
   const cats = useMemo(() => ((m && m.cats) || []).map((c) => ({ n: c.n, l: c.l.filter((x) => !flt.diet || !told(x) || (flt.diet === 'vegan' ? vegan(x) : veggie(x))) })).filter((c) => c.l.length).sort((a, b) => rank(a.n) - rank(b.n)).map((c) => (flt.cheap ? { ...c, l: [...c.l].sort((a, b) => (a.p[group] ?? 99) - (b.p[group] ?? 99)) } : c)), [m, flt.diet, flt.cheap, group]);
   const star = (x) => savePref('almas', favs.includes(x) ? favs.filter((y) => y !== x) : [...favs, x]), warm = ((m && m.cats) || []).some((c) => /warm|soep/i.test(c.n));

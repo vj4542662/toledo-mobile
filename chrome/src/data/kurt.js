@@ -14,15 +14,15 @@ export const dayWord = (d) => { const t = fromYmd(d), n = dayDiff(t, now()); ret
 /* ---- KURT's English names in plain Dutch */
 export const SEAT = [302, 303], ROOM = 1;
 export const TYPES = { 302: 'Studieplek', 303: 'Collectieplek', 1: 'Groepsruimte', 307: 'Videocallplek', 55: 'Mediaruimte', 12: 'Laptop', 11: 'Audiokit', 22: 'Pentablet', 48: 'Podcastset', 13: 'Projectorkit', 14: 'Videokit', 15: 'Webconferentiekit', 101: 'Databank-pc', 52: 'Bibliotheekspel', 56: 'Studio', 21: 'Camerakit' };
-const TAGS = { 'power socket nearby': 'Stopcontact', silence: 'Stilte', 'adjustable desk': 'Verstelbaar bureau', 'desk lamp': 'Bureaulamp', window: 'Aan het raam', screen: 'Scherm' };
+const TAGS = { 'power socket nearby': 'Stopcontact', silence: 'Stilte', 'adjustable desk': 'Verstelbaar bureau', 'desk lamp': 'Bureaulamp', window: 'Aan het raam', screen: 'Scherm', projection: 'Projector' };
 const CITY = { Antwerp: 'Antwerpen', Bruges: 'Brugge', Brussels: 'Brussel' };
 const tags = (l) => list(l).map((g) => TAGS[str(g.id).toLowerCase()] || TAGS[str(g.name).toLowerCase()] || str(g.name)).filter(Boolean);
-/** "Agora - Silent Study Seat 111" -> "Plaats 111" */
-export const nameOf = (s) => str(s).replace(/^.*? - /, '').replace(/\b(Silent )?(Study )?Seat\b/i, 'Plaats').trim() || str(s);
-export const isRoom = (s) => !/\d\s*$/.test(str(s));
+/** "Agora - Silent Study Seat 111" -> "Plaats 111", "Erasmushuis Groepswerklokaal 3" -> "Groepslokaal 3" */
+export const nameOf = (s) => str(s).replace(/^.*? - /, '').replace(/^(\S+ )?groepswerklokaal\b/i, 'Groepslokaal').replace(/\b(Silent )?(Study )?Seat\b/i, 'Plaats').trim() || str(s);
+export const isRoom = (s) => !/\bseat\b/i.test(str(s)) && (/lokaal|\bbibsem/i.test(str(s)) || !/\d\s*$/.test(str(s)));
 export const seatNo = (s) => (/(\d+[A-Za-z]?)\s*$/.exec(str(s)) || [])[1] || '';
 /** the code of a room: "Agora 02.14 - Tulp" -> "02.14" */
-export const roomCode = (s) => (/ - /.test(str(s)) ? str(s).split(' - ')[0].replace(/^\S+\s*/, '') : '');
+export const roomCode = (s) => (/ - /.test(str(s)) ? str(s).split(' - ')[0].replace(/^\S+\s*/, '').replace(/^groepswerklokaal\s+/i, '') : '');
 
 /** how the opening hours of today stand at this moment */
 export function openAt(l, t = now()) {

@@ -6,6 +6,8 @@ const K = await import('../src/data/kurt.js'), R = await import('../src/data/pri
 test('KURT names in Dutch', () => {
   assert.equal(K.nameOf('Agora - Silent Study Seat 111'), 'Plaats 111'); assert.equal(K.seatNo('CBA - Boekenzaal Seat 109'), '109');
   assert.equal(K.isRoom('Agora 02.14 - Tulp'), true); assert.equal(K.roomCode('Agora 02.14 - Tulp'), '02.14'); assert.equal(K.isRoom('Agora - Study Seat 4'), false);
+  for (const [raw, name] of [['Erasmushuis Groepswerklokaal 3', 'Groepslokaal 3'], ['FBIB Groepswerklokaal 1', 'Groepslokaal 1'], ['EBIB BIBSEM7', 'EBIB BIBSEM7']]) { assert.equal(K.nameOf(raw), name); assert.equal(K.isRoom(raw), true); }
+  assert.equal(K.roomCode('2Bergen groepswerklokaal 04.C1 - Pons'), '04.C1');
 });
 test('a booking until midnight ends on the next day', () => {
   setClock(() => new Date(2026, 11, 23, 14, 0).getTime());
