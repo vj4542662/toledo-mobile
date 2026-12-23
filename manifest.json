@@ -2,28 +2,28 @@
   "manifest_version": 3,
   "name": "Toledo Desktop (niet officieel)",
   "short_name": "Toledo Desktop",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "minimum_chrome_version": "124",
   "description": "Toledo in een rustige vorm die voor de computer gemaakt is, met weblectures die je kan downloaden en uitschrijven.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApbaPoT0rK1YjDB9iafiSmeIPvK9eFUAOklmdlpbGR6Jx116y8dU49YTdCXmYESf33YzbtELAbMLGRJvAAPS/yt7qiZU119zaIhPv0IiFFt8PDY+Mv3kXaWO6uMpW8sMcN4NzyKTwov5XKF0iApABQ9Tv4bkNQz2D0Kx+HcLzg6oGKIy8FPO53dVLHp6UKAukGRg3ks0TpH98ZuZ+EvVnm8thlqf02XEmt8AXuxK9MXeis2UcVwebojQKpRuZ53LWSXNdLgVMwTOY14TPmmR9B5isHjuXmZoe7I7rjUVBlibW78ykS8BZgYqMYP+AgzKMLI5Eru9OvsmyPj2/tms0WQIDAQAB",
   "icons": {
-    "16": "0.6.0/icons/on-16.png",
-    "32": "0.6.0/icons/on-32.png",
-    "48": "0.6.0/icons/on-48.png",
-    "128": "0.6.0/icons/on-128.png"
+    "16": "0.6.1/icons/on-16.png",
+    "32": "0.6.1/icons/on-32.png",
+    "48": "0.6.1/icons/on-48.png",
+    "128": "0.6.1/icons/on-128.png"
   },
   "action": {
-    "default_popup": "0.6.0/popup.html",
+    "default_popup": "0.6.1/popup.html",
     "default_title": "Toledo Desktop",
     "default_icon": {
-      "16": "0.6.0/icons/on-16.png",
-      "32": "0.6.0/icons/on-32.png",
-      "48": "0.6.0/icons/on-48.png",
-      "128": "0.6.0/icons/on-128.png"
+      "16": "0.6.1/icons/on-16.png",
+      "32": "0.6.1/icons/on-32.png",
+      "48": "0.6.1/icons/on-48.png",
+      "128": "0.6.1/icons/on-128.png"
     }
   },
   "background": {
-    "service_worker": "0.6.0/sw.js"
+    "service_worker": "0.6.1/sw.js"
   },
   "permissions": [
     "storage",
