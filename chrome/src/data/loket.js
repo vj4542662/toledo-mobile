@@ -18,9 +18,9 @@ export async function key(svc) {
   if (!t || /required/i.test(t)) throw new NetError('geen sleutel', { at: 'loket', auth: true, status: 401 });
   return { 'X-CSRF-Token': t, 'sap-language': 'NL' };
 }
-/** one change. how: POST makes something new, MERGE changes the fields you give, DELETE removes */
-export async function put(svc, how, path, json) {
-  const h = await key(svc), r = await ask(ROOT + svc + '/' + at200(path), { method: 'POST', as: 'all', headers: { Accept: 'application/json', ...h, ...(how === 'POST' ? {} : { 'X-HTTP-Method': how }) }, ...(json ? { json } : {}) });
+/** one change. how: POST makes something new, MERGE changes the fields you give, DELETE removes; extra: headers that say something about it */
+export async function put(svc, how, path, json, extra) {
+  const h = { ...(await key(svc)), ...extra }, r = await ask(ROOT + svc + '/' + at200(path), { method: 'POST', as: 'all', headers: { Accept: 'application/json', ...h, ...(how === 'POST' ? {} : { 'X-HTTP-Method': how }) }, ...(json ? { json } : {}) });
   try { return (JSON.parse(r.text) || {}).d || null; } catch { return null; }
 }
 /** several changes that KU Loket takes together or not at all: [[how, path, fields]] */

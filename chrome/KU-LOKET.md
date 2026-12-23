@@ -19,7 +19,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1001 Stuvo | ZF_STUDIEFINANCIERING_SRV | |
 | 0187 statutes | ZC_STATUUT_SRV | |
 | 0358 using facilities | ZC_FAC_INZ_SRV | |
-| 1010 MOBIB | ZC_MOBIB_SRV | |
+| 1010 MOBIB | ZC_MOBIB_SRV | yes |
 | 1013 personal data | ZC_MI_ADRES_SRV, ZA_ADDRESS_SRV | yes |
 | 1006 finances | ZC_MY_FIN_SRV | yes |
 | 1012 privacy | ZC_INSCH_STUDENT_SRV | yes |
@@ -27,10 +27,10 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1014 calendar link | ZC_EP_ICAL_SRV | yes |
 | 1015 rooms | ZL_RE_LOK_BEZ_SRV | yes, looking for a room; not asking for one, which is another screen KU Loket does not give to students |
 | 1005 report a defect | ZL_PM_MELDING_SRV | |
-| 0275 medical certificate | ZL_VGM_STUDENT_SRV | |
+| 0275 medical certificate | ZL_VGM_STUDENT_SRV | yes |
 | 0097 dangerous substances | ZL_BIG_ETIKET_SI_SRV | |
 | 0171 student survey | ZC_EO_STUDEVAL_SRV | |
-| 0184 StudyTracker | ZC_TIJDSCHRIJVEN_SRV | |
+| 0184 StudyTracker | ZC_TIJDSCHRIJVEN_SRV | yes |
 
 ## How a change is sent (`put` and `batch` in `src/data/loket.js`)
 
@@ -126,7 +126,11 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   PriorCourseOfStudySet ModuleSet LongTextSet; creates ModuleRequestSet, attachments.
 - 0292: zipSet ThesisSupervisorLinkSet thesises attachments supervisors coSupervisors evaluators files voorzitterSet verslaggeverSet assessorSet
   begeleiderSet, PersoonSet; creates, changes and removes; CreateZip.
-- 1009: StudentSet(0) InstitutionSet ApplicationSet ApplicationStatusSet RubriekSet LongTextSet CommunicationSet; creates and changes ApplicationSet.
+- 1009: `ApplicationSet(institution='..',academicYear='..')`: 404 = not started (KU Loket's own page then makes one at once, with a POST; ours must ask first),
+  400 "Op dit moment van het jaar kan je je niet herinschrijven." outside the season (read on 23/12/2026). ApplicationStatusSet?$expand=toProgressState are the
+  steps, RubriekSet the parts with status 1 nothing, 2 incomplete, 3 complete and `rubrieklink`: persInf is our own page of 1013, stud is another app
+  (zc_hi_stud), the rest are zc_oi_appl_<link> (priv, chat, ..). Handing in = PUT of the Application with status 005 made 010, or 030 made 035, only when every part but 007 is
+  complete. OverviewSet(..)?$expand is what you sign for. LongTextSet with rubriek OVERZICHT: statusText and statusTextOverzicht.
 - 1001: creates mijnFormulierenSet gezinSet studiesSet, removes DocumentSet, many changesets; checkToelageStudent checkTussenkomsten
   controleBijlagen controleCampus controleRekening controleTelnr versturenMail verwijderAanvraag.
 - 0216: Users AcademicCals Events, and a Pdf.
@@ -137,8 +141,13 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
   dayOf() asks "free from .. to .." 28 times for a building, with $select=roomId. ReservationSet (POST, RoomSet inside) books nothing, it gives the address
   of a page with what is planned. Asking for a room (RequestSet) belongs to the same app opened with param=AR, which students do not get.
 - 1005: prefBuildings notifs attachments contactPersons funcLocations spaces configs messages.
-- 1010: StudentSet(0) DossierSet TrajectSet, RegistreerMobibnummer?Mobibnummer=… 0275: types diplomas documents pdfs. 0184: PeriodeSet BoekingSet
-  CategorieSet StudentSet.
+- 1010: `StudentSet('0')` has Status: 0 no bus pass asked for, 1 handed on to De Lijn, 2 your number is missing, 3 not at your school. DossierSet is the list for
+  2. RegistreerMobibnummer (a GET that changes) hands your number on. Numbers of De Lijn start with 629852; another card has to be registered in a shop first.
+- 0275: `types?$expand=documents`; "there is none" is a document without a url.
+- 0184: BoekingSet without headers is every course of yours, Uitstappen X = you do not follow it. With the headers begda and endda (yyyymmdd, monday and sunday)
+  and `$expand=NPBoeking2Categorie` it is one week with the hours per kind of work. POST CategorieSet adds Tijd "00:30" or takes "-00:30" away; the same with
+  Compleet closes a course, and with the header `week: X` the whole week. POST BoekingSet {OpoObjid, Uitstappen}, POST StudentSet {interval}. Its graphs are
+  another app (zr_0439), which we link to. On 23/12/2026 the real account followed no course, so the real names of the kinds of work were not seen.
 - 0187: StatuteApplicationSet AttachmentSet ChatlineSet ChatboxSet RegistrationSet TextSet AllStatutesSet FaciliteitStatuutSet,
   ReadApplicationSettings CheckChangeStatuteApplication CheckAutorisatie LopendeStatuutAanvragen. 0358: FaciliteitInzetAanvraagSet
   InzetbaarMomentSet FaciliteitSet RegistratieSet BoekingSet, GeattesteerdeFaciliteiten InzetbareMomenten NietInzetbareMomenten

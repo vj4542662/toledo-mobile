@@ -9,6 +9,8 @@ import * as AT from '../data/attest.js';
 import { key } from '../data/loket.js';
 import * as MI from '../data/mine.js';
 import * as RM from '../data/rooms.js';
+import * as SM from '../data/small.js';
+import * as TK from '../data/tracker.js';
 import * as SP from '../data/sport.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
@@ -129,7 +131,7 @@ async function toLoket(svc, set, file, slug) {
 }
 const mine = { ...through('loket', MI), saveFace: async (at, photo) => { await toLoket('ZC_MI_ADRES_SRV', 'StudentFotoSet', photo, `${at.id}|STU`); await live.newFace().catch(() => {}); } };
 
-const rooms1 = through('loket', { options: RM.options, find: RM.find, dayOf: RM.dayOf, planned: RM.planned });
+const own = Object.fromEntries(Object.entries({ rooms: RM, small: SM, tracker: TK }).map(([k, m]) => [k, through('loket', m)]));
 
 /* ---- back to the original */
 export function leave(p = S.path) {
@@ -148,7 +150,7 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), open: () => say({ op: 'upOpen' }) };
 
 export const api = {
-  ...live, kurt, printer, alma: AL, sport: SP, attest, mine, rooms: rooms1, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, alma: AL, sport: SP, attest, mine, ...own, beforeLoket: () => say({ op: 'tidy' }), toHtml, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: async (v, q, name) => say({ op: 'save', url: await signed(q.url), name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),
