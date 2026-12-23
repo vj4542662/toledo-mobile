@@ -36,3 +36,14 @@ test('a substance: finding it by any name or number, its dangers, its chapters a
   assert.deepEqual(U.pages([{ ...l, n: 17 }], U.SIZES[0]).map((y) => y.length), [15, 2]); assert.equal((await U.sentences('h')).at(-1).c, 'H350'); assert.deepEqual(await U.kept(), { id: 'L1', n: 1 });
   assert.ok(asked.every(([how]) => how === 'GET'));
 });
+
+const E = await import('../src/data/survey.js');
+test('the survey: what waits, the questions, what is sent, and "not for me"', async () => {
+  const l = await E.all(); assert.deepEqual(l.map((x) => [x.id, x.who, x.done]), [['A1', '', false], ['A2', 'Jan Peeters', false], ['A3', 'Sofie Claes', false], ['A4', '', true], ['A5', 'Tom Wouters', false]]);
+  assert.deepEqual([l[0].t, l[0].sp, l[0].kind, l[0].about.length, l[1].about.length], ['Micro-economie', 6, 'Hoorcollege', 2, 1]);
+  const { l: q } = await E.questions('A2'); assert.deepEqual(q.map((x) => x.kind), ['scale', 'scale', 'mine', 'scale', 'text', 'text']); assert.equal(q[0].opts[4].t, 'helemaal akkoord');
+  await E.send('A2', q, { [q[0].id]: 5, [q[4].id]: ' Goed ' }); const [how, path, f] = asked.at(-1); assert.deepEqual([how, path, f.appraisalid], ['POST', 'ZC_EO_STUDEVAL_SRV/Answers', 'A2']);
+  assert.deepEqual(f.AnswerContentSet.map((x) => [x.objid_9v, x.answer]), [['90000001', '5'], ['90000001', '0'], ['00000000', '1'], ['00000000', '0'], ['00000000', 'Goed'], ['00000000', '']]);
+  await E.skip('A3', (await E.questions('A3')).l); assert.deepEqual(asked.at(-1)[2], { appraisalid: 'A3', AnswerContentSet: [{ element_id: '20000001', objid_9v: '90000009', answer: '0' }] });
+  assert.deepEqual((await E.all()).filter((x) => x.done).map((x) => x.id), ['A2', 'A3', 'A4']); await assert.rejects(E.send('A2', q, {})); assert.equal(await E.help('50000001'), 'onderwijsbevraging@example.org');
+});

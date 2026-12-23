@@ -29,7 +29,7 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 | 1005 report a defect | ZL_PM_MELDING_SRV | yes |
 | 0275 medical certificate | ZL_VGM_STUDENT_SRV | yes |
 | 0097 dangerous substances | ZL_BIG_ETIKET_SI_SRV | yes, the labels are made and printed by us |
-| 0171 student survey | ZC_EO_STUDEVAL_SRV | |
+| 0171 student survey | ZC_EO_STUDEVAL_SRV | yes, never seen with a questionnaire in it |
 | 0184 StudyTracker | ZC_TIJDSCHRIJVEN_SRV | yes |
 
 ## How a change is sent (`put` and `batch` in `src/data/loket.js`)
@@ -188,3 +188,13 @@ the real ones and also feeds the demo, so a new screen runs its real code there:
 - Labels at KU Loket: `labels` (one per student), `labelUnits`, `link_Phrases`, pdf at `labels('id')/labelPdfs/$value`. The core does not let us
   change labels, and that is not needed: ours stay in the settings (`labels`) and go to the printer from the browser. At most 12 H, 6 P and 5
   symbols, as at KU Loket. Small 70 x 50 mm (15 on a page), big 105 x 74 (8).
+
+## The survey about courses (0171, `views/survey.jsx`, `data/survey.js`)
+
+On 23/12/2026 there was no questionnaire to look at (the list was empty), so all of this comes from the code of the screen.
+
+- `QuestionnaireMasters?$expand=CourseSet,ActivitySet,TeacherSet,FormatSet`: one per course, and one per teacher. `status_document` 4 = to fill in,
+  5 = sent. `anonymous` X = about all teachers. Of the activities only those of that teacher (`objid_cp`) count.
+- `QuestionnaireDetails('id')?$expand=QuestionFixedSet/AnswerOptionSet,QuestionVariableSet/AnswerOptionSet`. `layout_text` X = you write
+  (1000 characters). A fixed question with one answer is not shown: it is sent as 1, or as 0 when the questionnaire was not for you.
+- `Answers` with `AnswerContentSet` [element_id, objid_9v, answer]: the number of the answer, 0 = no opinion. It cannot be changed afterwards.
