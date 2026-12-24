@@ -157,10 +157,12 @@ const GROUPS = {
     { id: 'g3', title: 'Groep 5', set: 'Merkanalyse', mine: false, canJoin: true, swap: true, until: fromYmd('2026-10-02'), max: 5, n: 1, members: [mate('Tuur Mertens')] },
     { id: 'g4', title: 'Groep 6', set: 'Merkanalyse', mine: false, canJoin: false, until: fromYmd('2026-10-02'), max: 5, n: 5, members: [] },
   ],
+  // n is null: a group that keeps its members hidden
+  _90202_1: ['Economie', 'Handelswetenschappen'].map((title, i) => ({ id: 'g' + (5 + i), title, set: 'Kies je opleiding', mine: false, canJoin: true, swap: true, until: fromYmd('2027-09-14'), max: 2999, n: null, members: [] })),
 };
 
 /** the demo: you in this group, and out of the others of the same kind */
-const sit = (pk, to) => { const set = GROUPS[pk].filter((g) => g.set === to.set); GROUPS[pk] = GROUPS[pk].map((g) => { if (!set.includes(g)) return g; const was = g.mine, now = g.id === to.id, members = g.members.filter((m) => !m.me); return { ...g, mine: now, canJoin: false, canSwap: !now, n: g.n - (was ? 1 : 0) + (now ? 1 : 0), members: now ? [...members, { ...ME, me: true }] : members }; }); };
+const sit = (pk, to) => { const set = GROUPS[pk].filter((g) => g.set === to.set); GROUPS[pk] = GROUPS[pk].map((g) => { if (!set.includes(g)) return g; const was = g.mine, now = g.id === to.id, members = g.members.filter((m) => !m.me); return { ...g, mine: now, canJoin: false, canSwap: !now, n: g.n == null ? null : g.n - (was ? 1 : 0) + (now ? 1 : 0), members: now ? [...members, { ...ME, me: true }] : members }; }); };
 
 /* ---- ISP, study progress */
 const isp = {

@@ -24,6 +24,11 @@ test('which groups you may choose and change to', async () => {
   const by = Object.fromEntries((await groups('_1_1', '_9_1')).map((x) => [x.id, [x.mine, x.canJoin, x.canSwap]]));
   assert.deepEqual(by.a, [true, false, false]); assert.deepEqual(by.b, [false, false, true]); assert.deepEqual(by.c, [true, false, false]); assert.deepEqual(by.d, [false, false, false]); assert.deepEqual(by.e, [false, true, false]); assert.equal(by.f, undefined);
 });
+test('a group that hides its members never says that it is empty', async () => {
+  const sheet = (isShowGroupMembers) => ({ enrollmentStartDate: '2020-01-01T00:00:00Z', enrollmentEndDate: '2999-01-01T00:00:00Z', isShowGroupMembers }), g = (id, set, show, who = []) => ({ id, title: id, groupSetId: set, isShowSignUp: true, maximumEnrollment: 9, memberships: who.map((userId) => ({ userId })), signUpSheet: sheet(show) });
+  globalThis.fetch = async (u) => (/\/groups\?/.test(u) ? answer(200, { results: [g('a', 's1', false), g('b', 's2', true), g('c', 's3', false, ['_9_1']), g('d', 's4', true, ['_9_1'])] }) : answer(200, { results: [] }));
+  assert.deepEqual((await groups('_1_1', '_9_1')).map((x) => x.n), [null, 0, null, 1]);
+});
 /** answers like Blackboard and keeps what was changed: [method, path, body] */
 function box(f) { const log = []; globalThis.fetch = async (u, { method = 'GET', body } = {}) => { const p = u.replace('https://ultra.edu.kuleuven.cloud', ''), j = body && JSON.parse(body); if (p === '/ultra/course') return new Response('x={"xsrf":"tok"}', { headers: { 'content-type': 'text/html' } }); if (method !== 'GET') log.push([method, p.replace('/learn/api/', ''), j]); return f(method, p, j); }; return log; }
 test('choosing a group is one request, and Toledo says in words why it refuses', async () => {

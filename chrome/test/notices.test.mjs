@@ -35,3 +35,7 @@ test('what is left to do is named, and exam moments get their own notice once th
   assert.match(notices({ isp: isp(), exams: ex }, at('2026-09-22'))[0].text, /examenmoment/);
   const l = notices({ isp: isp({ status: 'IG' }), exams: ex }, at('2026-09-22')); assert.equal(l.length, 1); assert.match(l[0].title, /Statistiek II/);
 });
+test('a date far away says its year, an exam next month does not', async () => {
+  const { dLong, now, setClock } = await import('../src/ui/util.js'), was = now(); setClock(() => new Date(2026, 11, 24, 12).getTime());
+  assert.deepEqual([new Date(2027, 0, 12), new Date(2027, 8, 14), new Date(2025, 2, 3), new Date(2026, 1, 3)].map((d) => dLong(d.getTime())), ['dinsdag 12 januari', 'dinsdag 14 september 2027', 'maandag 3 maart 2025', 'dinsdag 3 februari']); setClock(() => was);
+});

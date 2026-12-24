@@ -27,7 +27,8 @@ export const dowS = (t) => D[new Date(t).getDay()].slice(0, 2);
 export const dayNum = (t) => new Date(t).getDate();
 export const monthS = (t) => MS[new Date(t).getMonth()];
 export const month = (t) => M[new Date(t).getMonth()];
-export const dLong = (t) => `${dow(t)} ${dayNum(t)} ${month(t)}`;
+/** "dinsdag 14 september", with the year when it is so far away that you would think of the wrong one */
+export const dLong = (t) => { const y = new Date(t).getFullYear(), far = y !== new Date(now()).getFullYear() && Math.abs(dayDiff(t, now())) > 180; return `${dow(t)} ${dayNum(t)} ${month(t)}${far ? ' ' + y : ''}`; };
 export const dMid = (t) => `${dowS(t)} ${dayNum(t)} ${monthS(t)}`;
 export const dDate = (t) => { const d = new Date(t); return `${d.getDate()} ${month(t)}${d.getFullYear() !== new Date(now()).getFullYear() ? ' ' + d.getFullYear() : ''}`; };
 export const weekNo = (t) => { const d = new Date(sod(t)); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const w1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - w1) / DAY - 3 + ((w1.getDay() + 6) % 7)) / 7); };

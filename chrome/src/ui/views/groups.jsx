@@ -5,7 +5,7 @@ import { Sure } from '../apply.jsx';
 import { Html, Missing, Oops, Page, mailto } from '../parts.jsx';
 import { useAll } from '../shell.jsx';
 import { api, go, H, mutate, set, toast, useData } from '../store.js';
-import { cx, dLong, plural, say } from '../util.js';
+import { cap, cx, dLong, plural, say } from '../util.js';
 
 /** choosing a group, or changing to another one. Leaving without choosing another is something Toledo doesn't have.
     The list is asked again afterwards, so what you see is what Toledo has */
@@ -17,15 +17,15 @@ function Choose({ g, from, pk, onClose }) {
 
 function Card({ g, c, pk, named, from }) {
   const [ask, setAsk] = useState(false);
-  const full = g.max && g.n >= g.max, mates = g.members.filter((m) => !m.me), others = mates.filter((m) => m.email);
+  const full = g.max && g.n != null && g.n >= g.max, mates = g.members.filter((m) => !m.me), others = mates.filter((m) => m.email);
   return (
     <div class={cx('grp', g.mine && 'mine')}>
       {named ? <a class="grp-c" href={H(`/vak/${pk}/groepen`)}><Dot c={c.color} />{c.title}</a> : null}
-      <div class="grp-h"><div class="m"><b>{g.title}</b><small>{named && g.set ? g.set + ' · ' : ''}{g.max ? `${g.n} van ${g.max} plaatsen bezet` : plural(g.n || g.members.length, 'lid', 'leden')}</small></div>{g.mine ? <Tag tone="green" icon={I.Check}>Jouw groep</Tag> : full ? <Tag>Volzet</Tag> : null}</div>
+      <div class="grp-h"><div class="m"><b>{g.title}</b><small>{named && g.set ? g.set + ' · ' : ''}{g.n == null ? (g.max ? `Plaats voor ${g.max}` : 'Aantal leden onbekend') : g.max ? `${g.n} van ${g.max} plaatsen bezet` : plural(g.n || g.members.length, 'lid', 'leden')}</small></div>{g.mine ? <Tag tone="green" icon={I.Check}>Jouw groep</Tag> : full ? <Tag>Volzet</Tag> : null}</div>
       {g.text ? <Html html={g.text} class="sm" /> : null}
-      {g.members.length ? <ul class="mem">{g.members.slice(0, 8).map((m) => <li key={m.name}><Avatar name={m.name} size={30} me={m.me} color={m.me ? 0 : c.color} /><span>{m.me ? 'Jij' : m.name}</span></li>)}{g.members.length > 8 ? <li class="sub">en {g.members.length - 8} anderen</li> : null}</ul> : <p class="sub small">{g.n ? 'Wie erin zit, zie je pas als je lid bent.' : 'Nog niemand zit in deze groep.'}</p>}
+      {g.members.length ? <ul class="mem">{g.members.slice(0, 8).map((m) => <li key={m.name}><Avatar name={m.name} size={30} me={m.me} color={m.me ? 0 : c.color} /><span>{m.me ? 'Jij' : m.name}</span></li>)}{g.members.length > 8 ? <li class="sub">en {g.members.length - 8} anderen</li> : null}{g.n == null ? <li class="sub">Wie er nog in zit, toont Toledo hier niet.</li> : null}</ul> : <p class="sub small">{g.n == null ? 'Toledo toont hier niet wie erin zit.' : g.n ? 'Wie erin zit, zie je pas als je lid bent.' : 'Nog niemand zit in deze groep.'}</p>}
       <div class="grp-f">
-        {g.mine ? <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => { set({ mto: { pk, l: mates.filter((m) => m.name) } }); go(`/vak/${pk}/berichten`); }}>Bericht</Btn><Btn small icon={I.Armchair} href={H('/studieplek/groep')} onClick={() => set({ kmates: others.map((m) => ({ name: m.name, email: m.email })) })}>Groepslokaal</Btn></>
+        {g.mine ? mates.length > 0 && <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => { set({ mto: { pk, l: mates.filter((m) => m.name) } }); go(`/vak/${pk}/berichten`); }}>Bericht</Btn><Btn small icon={I.Armchair} href={H('/studieplek/groep')} onClick={() => set({ kmates: others.map((m) => ({ name: m.name, email: m.email })) })}>Groepslokaal</Btn></>
           : full || !(g.canJoin || (from && g.canSwap)) ? null : <Btn small kind={from ? 'soft' : 'pri'} icon={I.UserPlus} onClick={() => setAsk(true)}>{from ? 'Hierheen wisselen' : 'Kiezen'}</Btn>}
       </div>
       {ask ? <Choose g={g} from={from} pk={pk} onClose={() => setAsk(false)} /> : null}
@@ -65,7 +65,7 @@ export function AllGroups() {
   return (
     <Page title="Groepswerken" sub="Jouw groepen uit al je vakken en communities, met wie erin zit">
       <Missing what="De groepen" miss={miss} reload={reload} />
-      {todo.map((x) => <Note key={x.c.pk + x.s} icon={I.UserPlus} action={<Btn small kind="pri" href={H(`/vak/${x.c.pk}/groepen`)}>Groep kiezen</Btn>}><b>Kies nog een groep voor {x.s || x.c.title}.</b> {x.c.title}{x.until ? `, tot en met ${dLong(x.until)}` : ''}.</Note>)}
+      {todo.map((x) => <Note key={x.c.pk + x.s} icon={I.UserPlus} action={<Btn small kind="pri" href={H(`/vak/${x.c.pk}/groepen`)}>Groep kiezen</Btn>}><b>Kies nog een groep in {x.c.title}.</b>{x.s || x.until ? ` ${cap([x.s, x.until ? `tot en met ${dLong(x.until)}` : ''].filter(Boolean).join(', '))}.` : ''}</Note>)}
       {err ? <Oops icon={I.Users} title="Je groepen laden niet" err={err} reload={reload} /> : !data ? <Skel n={3} h={150} /> : mine.length ? <div class="grps">{mine.map(({ g, c }) => <Card g={g} c={c} pk={c.pk} named key={g.id} />)}</div> : <Empty icon={I.Users} title="Je zit nog in geen enkele groep">Zodra een docent je in een groep zet, of je er zelf een kiest, staat die hier.</Empty>}
     </Page>
   );

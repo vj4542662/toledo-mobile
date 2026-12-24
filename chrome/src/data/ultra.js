@@ -277,7 +277,9 @@ export async function groups(pk, meId) {
   const out = await Promise.all(ok.map(async (g) => {
     const s = g.signUpSheet || (T.get(g.groupSetId) || {}).signUpSheet, ids = (g.memberships || []).map((m) => m.userId), mine = ids.includes(meId), a = s ? ms(s.enrollmentStartDate) : 0, b = s ? ms(s.enrollmentEndDate) : 0, openNow = !!s && t >= a && (!b || t <= b) && g.isShowSignUp !== false;
     const show = mine || (s && s.isShowGroupMembers), members = show ? await Promise.all(ids.slice(0, 40).map(async (i) => ({ ...(await userOf(i)), me: i === meId }))) : [];
-    return { id: g.id, title: String(g.title || 'Groep').trim(), set: (T.get(g.groupSetId) || {}).title || (s && s.name) || '', text: text(g.description), mine, canJoin: !mine && openNow && !inSet.has(g.groupSetId), swap: !!s && !!s.allowMembersToChangeGroups, canSwap: !mine && openNow && inSet.has(g.groupSetId) && !!s.allowMembersToChangeGroups, until: b, max: Number(g.maximumEnrollment) || 0, n: ids.length, members: members.filter((m) => m.name || m.me) };
+    return { id: g.id, title: String(g.title || 'Groep').trim(), set: (T.get(g.groupSetId) || {}).title || (s && s.name) || '', text: text(g.description), mine, canJoin: !mine && openNow && !inSet.has(g.groupSetId), swap: !!s && !!s.allowMembersToChangeGroups, canSwap: !mine && openNow && inSet.has(g.groupSetId) && !!s.allowMembersToChangeGroups, until: b, max: Number(g.maximumEnrollment) || 0,
+      // null: the members are kept hidden. Toledo then gives an empty list, or one with only you in it
+      n: s && !s.isShowGroupMembers && ids.length === (mine ? 1 : 0) ? null : ids.length, members: members.filter((m) => m.name || m.me) };
   }));
   return out.filter((g) => g.mine || g.canJoin || (g.set && ok.some((x) => x.id === g.id && x.isShowSignUp)));
 }

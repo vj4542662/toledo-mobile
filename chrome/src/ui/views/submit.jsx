@@ -6,7 +6,7 @@ import { Copy } from '../form.jsx';
 import { Btn, I, IconBtn, Note, Skel } from '../kit.jsx';
 import { Html } from '../parts.jsx';
 import { api, mutate, refresh, toast, useData } from '../store.js';
-import { cap, cx, dLong, fsize, hm, now, plural, words } from '../util.js';
+import { cap, cx, dayNum, dow, fsize, hm, month, now, plural, words } from '../util.js';
 import { saveText } from './agenda.jsx';
 
 /** why an assignment has to be handed in on Toledo's own page */
@@ -14,7 +14,7 @@ const THERE = {
   vragen: 'Deze opdracht heeft vragen die je op het scherm van Toledo zelf beantwoordt.', groep: 'Een groepsopdracht dien je in op het scherm van Toledo zelf.', tijd: 'Voor deze opdracht loopt de tijd zodra je begint. Je maakt ze daarom op het scherm van Toledo zelf.',
   beveiligd: 'Deze opdracht vraagt een wachtwoord of een beveiligde browser. Dat kan alleen op het scherm van Toledo zelf.', opmaak: 'Je bent op Toledo al aan een tekst met opmaak begonnen. Werk die daar af, dan gaat er niets verloren.',
 };
-const when = (t) => `${dLong(t)} ${new Date(t).getFullYear()} om ${hm(t)}`;
+const when = (t) => `${dow(t)} ${dayNum(t)} ${month(t)} ${new Date(t).getFullYear()} om ${hm(t)}`;
 /** what you had chosen, for when you close the assignment and come back */
 const held = new Map();
 
