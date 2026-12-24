@@ -15,6 +15,8 @@ export const KURT = 'https://kurt3.ghum.kuleuven.be';
 export const PRINT = 'https://print.kuleuven.be';
 export const ALMA = 'https://www.alma.be';
 export const SPORT = 'https://backbone-web-api.production.leuven.delcom.nl';
+/** where you sign in for it. What is public about Sport needs no sign-in */
+export const USC = 'https://usc.kuleuven.cloud';
 /** sites that show everyone the same: asked without your cookies */
 const PUBLIC = [ALMA, SPORT];
 
@@ -98,6 +100,10 @@ const RULES = [
   ['POST', KURT, /^\/api\/validations\/$/, 'in- of uitchecken'],
   ['GET', ALMA, /^\/nl\/restaurants(\/[a-z0-9-]+)?$/],
   ['GET', SPORT, /^\/(bookings(\/schedule-bookings)?|public\/tags|tags\/query\/availableActivityTagsAndProductIds|products(\/bookable-slots)?)$/],
+  // your own part of Sport: the service worker puts your key on these
+  ['GET', SPORT, /^\/(participations|subscribers)$/],
+  ['POST', SPORT, /^\/participations$/, 'inschrijven voor een sportsessie'],
+  ['DELETE', SPORT, /^\/participations\/\d+$/, 'uitschrijven voor een sportsessie'],
   // KU Leuven Print has everything on one address, so what is asked there decides
   ['GET', PRINT, /^\/app$/, '', /^\?service=page\/User(Summary|ReleaseJobs|PrintLogs|Transactions|Transfer|TopUpCards)$/],
   ['GET', PRINT, /^\/app$/, '', /^\?service=action\/1\/UserWebPrint\/0\/\$ActionLink$/],
@@ -109,6 +115,8 @@ const RULES = [
 const unq = (q) => { try { return decodeURIComponent(q); } catch { return q; } };
 const rule = (method, url) => { let u; try { u = new URL(url); } catch { return null; } return RULES.find((r) => r[0] === method && r[1] === u.origin && r[2].test(u.pathname) && (!r[4] || r[4].test(unq(u.search)))) || null; };
 export const allowed = (method, url) => !!rule(method, url);
+/** asks something that is yours at KU Leuven Sport */
+export const keyed = (url) => url.startsWith(SPORT) && /^\/(participations|subscribers)(\/|$)/.test(new URL(url).pathname);
 /** what an action changes on the account, or '' when it only reads */
 export const changes = (method, url) => (rule(method, url) || [])[3] || '';
 
@@ -152,6 +160,13 @@ export function sendFile(url, form, headers, tell = () => {}) {
 }
 
 export const site = (u) => ({ [PORTAL]: 'portal', [ULTRA]: 'ultra', [LOKET]: 'loket', [VALVAS]: 'valvas', [BIZZ]: 'inschrijven', [JOURNEY]: 'inschrijven', [SEARCH]: 'zoeken', [KURT]: 'kurt', [PRINT]: 'print', [ALMA]: 'alma', [SPORT]: 'sport' })[new URL(u).origin] || '';
+/** who you are at KU Leuven Sport, or that you have to sign in there. A core from before 0.22.0 doesn't know the question */
+export async function sportMe() {
+  const r = await chrome.runtime.sendMessage({ op: 'sportme' }).catch(() => null);
+  if (!r || r.id === undefined) throw new NetError('oude kern', { at: 'sport', old: true });
+  if (!r.id) throw new NetError('aanmelden nodig', { auth: true, status: 401, at: 'sport' });
+  return r.id;
+}
 const heard = new Set();
 /** called with (site, 'ok' | 'auth' | 'fail') after every request */
 export const onNet = (f) => { heard.add(f); return () => heard.delete(f); };
@@ -194,7 +209,7 @@ export const ENTER = PORTAL + '/portal/Shibboleth.sso/Login?target=' + encodeURI
 
 /** the page of a service that signs you in without a question, as long as you are signed in at KU Leuven itself. For KU Loket that is its own
     start page: when signing in fails, its data services (/odata/) make Chrome ask for a name and a password, which nobody has there */
-export const DOOR = { loket: LOKET + '/sap/bc/ui2/flp/index.html?sap-client=200&sap-language=NL', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll', kurt: KURT + '/login?returnUrl=%2F', print: PRINT + '/' };
+export const DOOR = { loket: LOKET + '/sap/bc/ui2/flp/index.html?sap-client=200&sap-language=NL', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll', kurt: KURT + '/login?returnUrl=%2F', print: PRINT + '/', sport: USC + '/' };
 
 /** at most n at the same time */
 export function pool(n) {

@@ -5,6 +5,7 @@ import * as U from './ultra.js';
 import * as K from './loket.js';
 import * as HI from './submit.js';
 import { bookings } from './kurt.js';
+import { mine as sportMine } from './sport.js';
 import * as Y from './isp.js';
 import * as X from './services.js';
 import { sheet } from './guide.js';
@@ -118,6 +119,8 @@ export const exams = async () => give(await myExams());
 const span = () => { const y = acYear(); return [new Date(y, 8, 14).getTime(), new Date(y + 1, 8, 20).getTime()]; };
 /** your study places and group rooms, as KURT gave them the last time */
 const seats = () => (kept('kurt:mine') || []).map((b) => ({ id: 'plek-' + b.id, bk: b.id, kind: 'plek', start: b.start, end: b.end, title: `${b.room ? 'Groepsruimte' : 'Studieplek'} in ${b.unit || 'de bibliotheek'}`, form: b.name, place: '', pk: '', code: '', color: 0 }));
+/** the sessions of Sport you are in, as it gave them the last time. Only once you looked at them yourself on the page Sport */
+const sports = () => ((kept('sport:mijn') || {}).l || []).map((x) => ({ id: 'sport-' + x.id, kind: 'sport', start: x.start, end: x.end, title: x.name, form: x.level ? `Sport, ${x.level}` : 'Sport', place: x.room, pk: '', code: '', color: 0 }));
 function compose() {
   const near = kept('ag-near'), all = kept('ag-all'), ex = whole(kept('ex')).filter((x) => !x.gone), cal = kept('ag-bb') || [], ev = kept('ev') || [], N = nums();
   const les = [...((near && near.l) || []), ...((all || []).filter((x) => !near || x.start < near.a || x.start >= near.b))], days = new Set(ex.filter((x) => x.start).map((x) => x.code + new Date(x.start).toDateString()));
@@ -126,7 +129,7 @@ function compose() {
   cal.forEach((x) => { if (x.kind !== 'deadline') { out.push(x.pk ? { ...give([x])[0], form: x.form } : { color: 0, code: '', ...x }); return; } const g = (kept('gr:' + x.pk) || []).find((y) => y.id === x.col); dl.set(key(x.pk, x.start) + x.title, { ...give([x])[0], title: x.title, cid: (g && g.cid) || '', done: !!g && (g.status !== 'open'), what: g && g.cat === 'Test' ? 'quiz' : x.what }); });
   // the portal names the same deadlines; it also knows them while Blackboard is signed out
   ev.filter((e) => e.kind === 'due').forEach((e) => { const pk = e.pk || N[e.lu] || '', same = [...dl.values()].find((d) => d.pk === pk && Math.abs(d.start - e.date) < 6e4 && (d.title === e.title || e.title.includes(d.title) || d.title.includes(e.title))); if (same) { if (!same.cid) same.cid = e.cid; } else if (pk || e.lu) dl.set(e.id, { ...give([{ id: 'due-' + e.id, kind: 'deadline', what: 'task', start: e.date, end: e.date, title: e.title, form: 'Deadline', pk: pk || e.lu, cid: e.cid }])[0], title: e.title }); });
-  return [...out, ...dl.values(), ...seats()].sort((a, b) => a.start - b.start || a.end - b.end);
+  return [...out, ...dl.values(), ...seats(), ...sports()].sort((a, b) => a.start - b.start || a.end - b.end);
 }
 /** what is missing from the agenda, or older than it looks. An empty day must never mean that a service didn't answer. */
 const lacks = () => mutate('~lacks', [['les', 'ag-near'], ['examen', 'ex'], ['deadline', 'ag-bb']].filter(([, k]) => bad.has(k)).map(([what, k]) => ({ what, ...bad.get(k) })));
@@ -135,6 +138,7 @@ export async function agenda() {
   await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await withLoket(() => K.lessons(a, addDays(b, -1))) })), ok(myExams()), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));
   lacks();
   ok(part('kurt:mine', 10 * MIN, () => within('kurt')(bookings))).then(redo); // KURT is slower to let you in, so nothing waits for it
+  if (kept('sport:mijn')) ok(part('sport:mijn', 6 * HOUR, () => within('sport')(sportMine))).then(redo);
   setTimeout(async () => {
     const cal = kept('ag-bb') || [], pks = [...new Set(cal.filter((x) => x.kind === 'deadline' && x.start > t - 7 * DAY).map((x) => x.pk))].slice(0, 12);
     await Promise.all([ok(part('ag-all', 6 * HOUR, () => withLoket(() => K.lessons(y0, y1)))), ...pks.map((pk) => ok(grades(pk, 10 * MIN)))]);

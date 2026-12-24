@@ -7,7 +7,7 @@ import { ics } from '../ics.js';
 import { api, go, H, mutate, S, savePref, set, toast, useS } from '../store.js';
 import { addDays, addMonths, cap, cvars, cx, dLong, dMid, dayDiff, dayNum, dow, dowS, fromYmd, hm, hours, left, monday, month, monthS, now, pad, sod, weekNo, ymd } from '../util.js';
 
-export const KINDS = { les: ['Lessen', 13], examen: ['Examens', 15], deadline: ['Deadlines', 4], plek: ['Studieplekken', 11], eigen: ['Eigen items', 1] };
+export const KINDS = { les: ['Lessen', 13], examen: ['Examens', 15], deadline: ['Deadlines', 4], plek: ['Studieplekken', 11], sport: ['Sport', 6], eigen: ['Eigen items', 1] };
 const colorOf = (x) => (x.color || (KINDS[x.kind] || KINDS.les)[1]);
 const isDue = (x) => x.kind === 'deadline';
 /** stands above the hours: a deadline, or an exam of which only the day is known */
@@ -148,7 +148,7 @@ export function EvCard({ x, close, onEdit }) {
       </ul>
       <div class="evc-f">
         {isDue(x) && x.what !== 'event' ? <Btn kind="pri" small href={dueHref(x)}>{!x.cid ? 'Naar je cijfers' : x.what === 'quiz' ? 'Naar de test' : 'Naar de opdracht'}</Btn> : c ? <Btn kind="pri" small href={H('/vak/' + x.pk)}>Naar het vak</Btn> : null}
-        {x.kind === 'plek' ? <Btn kind="pri" small href={H('/studieplek')} onClick={() => set({ kbk: x.bk })}>Naar je reservatie</Btn> : null}
+        {x.kind === 'plek' ? <Btn kind="pri" small href={H('/studieplek')} onClick={() => set({ kbk: x.bk })}>Naar je reservatie</Btn> : x.kind === 'sport' ? <Btn kind="pri" small href={H('/sport/mijn')}>Naar je sessies</Btn> : null}
         {own ? <><Btn small icon={I.Pencil} onClick={() => onEdit(x)}>Wijzigen</Btn><Btn small kind="danger" icon={I.Trash2} title="Verwijderen" onClick={del} /></> : <Btn small icon={I.CalendarPlus} onClick={() => saveText(x.title.replace(/[^\w -]+/g, '') + '.ics', ics(x), 'text/calendar')}>In mijn agenda</Btn>}
       </div>
     </div>
@@ -215,7 +215,7 @@ export function AgendaView({ pk, view: v0, day: d0 }) {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
   const range = view === 'maand' ? null : view === 'dag' ? [sod(at), addDays(sod(at), 1)] : [mon, addDays(mon, 7)];
-  const mine = (courses || []).filter((c) => (data || []).some((x) => x.pk === c.pk)), kinds = Object.entries(KINDS).filter(([k]) => k !== 'plek' || (data || []).some((x) => x.kind === k));
+  const mine = (courses || []).filter((c) => (data || []).some((x) => x.pk === c.pk)), kinds = Object.entries(KINDS).filter(([k]) => (k !== 'plek' && k !== 'sport') || (data || []).some((x) => x.kind === k));
   return (
     <div class={cx('ag', pk && 'one')}>
       {pk ? null : (

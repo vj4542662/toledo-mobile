@@ -130,6 +130,7 @@ const toPrinter = (to, file, f) => turn(async () => {
   const r = await say({ op: 'upload', id, url: to, name: file.name, type: file.type }); if (!(r.status >= 200 && r.status < 300)) throw new NetError('opladen', { at: 'print', auth: r.status === 401, status: r.status, nl: r.status === 401 ? undefined : `${file.name} kon niet opgeladen worden.` }); f(1);
 });
 const printer = { ...through('print', { balance: PR.balance, held: PR.held, history: PR.history, payments: PR.payments, drop: PR.drop, give: PR.give, redeem: PR.redeem }), print: async (files, o, step) => { await within('print', true)(PR.balance); return PR.print(files, o, toPrinter, step); } };
+const sport = { ...SP, ...through('sport', { mine: SP.mine, enrol: SP.enrol, quit: SP.quit }) };
 const attest = through('loket', { list: AT.list, send: AT.send });
 /** a file for KU Loket: the file itself, with its name in a header the way that service wants it (slug: that header, or headers of its own) */
 const toLoket = (svc, set, file, slug) => turn(async () => {
@@ -159,7 +160,7 @@ const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now()
 const up = { look: () => say({ op: 'upLook' }), open: () => say({ op: 'upOpen' }) };
 
 export const api = {
-  ...live, kurt, printer, alma: AL, sport: SP, attest, mine, ...own, loketFile: toLoket, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, alma: AL, sport, attest, mine, ...own, loketFile: toLoket, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: async (v, q, name) => say({ op: 'save', url: await signed(q.url), name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),

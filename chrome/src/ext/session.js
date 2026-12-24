@@ -1,6 +1,6 @@
 /* Signing in again without being asked, as long as you are still signed in at KU Leuven itself.
    Every site keeps its own session: the portal, Blackboard and KU Loket. */
-import { ask, BIZZ, DOOR, ENTER, LOKET_IN, KURT, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
+import { ask, BIZZ, DOOR, ENTER, LOKET_IN, KURT, onNet, PORTAL, SEARCH, sportMe, ULTRA, USC, VALVAS } from '../net.js';
 import { anyLu, luOf } from '../data/live.js';
 import { balance } from '../data/print.js';
 import { flushDisk, pref } from './disk.js';
@@ -21,12 +21,14 @@ const TRY = {
   valvas: () => ask(VALVAS + '/student/messages', { as: 'html' }),
   inschrijven: () => ask(BIZZ + '/learningUnits/unenroll', { as: 'html' }),
   kurt: () => ask(KURT + '/api/information'),
-  print: balance,
+  print: balance, sport: sportMe,
 };
 const inside = async (at) => { try { await TRY[at](); return true; } catch (e) { return !e.auth && e.status > 0; } };
 /** signing in goes over several pages, each sending you on to the next. As soon as one stays, we look whether you are in; no new page for 3 s: it won't work */
 async function frame(at) {
   const f = document.createElement('iframe'); f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.style.display = 'none';
+  // Sport keeps its key in the page itself, so the service worker looks into the frame
+  if (at === 'sport') { f.src = USC + '/'; document.body.appendChild(f); try { return !!(await chrome.runtime.sendMessage({ op: 'sportin' }).catch(() => null) || {}).ok; } finally { f.remove(); } }
   let n = 0, seen = 0, t = Date.now(); const end = t + 12e3;
   f.addEventListener('load', () => { n++; t = Date.now(); }); f.src = DOOR[at]; document.body.appendChild(f);
   try {
@@ -37,7 +39,7 @@ async function frame(at) {
     return await inside(at);
   } finally { f.remove(); }
 }
-const tab = (at) => chrome.runtime.sendMessage({ op: 'visit', at }).then((r) => !!(r && r.ok) && inside(at), () => false);
+const tab = (at) => chrome.runtime.sendMessage(at === 'sport' ? { op: 'sportin', tab: true } : { op: 'visit', at }).then((r) => !!(r && r.ok) && inside(at), () => false);
 /** are you still signed in on the site you are looking at? */
 const here = () => ask(HERE === 'portal' ? PORTAL + '/portal/api/user' : ULTRA + '/learn/api/v1/users/me').then(() => true, (e) => !e.auth);
 const busy = {}, shut = {}, seen = {}, NO_FRAME = 'tmx-tab:';

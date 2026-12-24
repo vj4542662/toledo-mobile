@@ -153,11 +153,14 @@ const mate = (n) => ({ name: n, email: n.toLowerCase().normalize('NFD').replace(
 const GROUPS = {
   _90101_1: [{ id: 'g1', title: 'Oefengroep C', set: 'Oefenzittingen', mine: true, members: [mate('Emma Declercq'), mate('Jonas Maes'), { ...ME, me: true }, mate('Sofie Aerts'), mate('Youssef El Amrani')], max: 24, n: 22 }],
   _90104_1: [
-    { id: 'g2', title: 'Groep 4', set: 'Merkanalyse', mine: false, canJoin: true, until: fromYmd('2026-10-02'), max: 5, n: 3, members: [mate('Jonas Maes'), mate('Emma Declercq'), mate('Sofie Aerts')] },
-    { id: 'g3', title: 'Groep 5', set: 'Merkanalyse', mine: false, canJoin: true, until: fromYmd('2026-10-02'), max: 5, n: 1, members: [mate('Tuur Mertens')] },
+    { id: 'g2', title: 'Groep 4', set: 'Merkanalyse', mine: false, canJoin: true, swap: true, until: fromYmd('2026-10-02'), max: 5, n: 3, members: [mate('Jonas Maes'), mate('Emma Declercq'), mate('Sofie Aerts')] },
+    { id: 'g3', title: 'Groep 5', set: 'Merkanalyse', mine: false, canJoin: true, swap: true, until: fromYmd('2026-10-02'), max: 5, n: 1, members: [mate('Tuur Mertens')] },
     { id: 'g4', title: 'Groep 6', set: 'Merkanalyse', mine: false, canJoin: false, until: fromYmd('2026-10-02'), max: 5, n: 5, members: [] },
   ],
 };
+
+/** the demo: you in this group, and out of the others of the same kind */
+const sit = (pk, to, out) => { const set = GROUPS[pk].filter((g) => g.set === to.set); GROUPS[pk] = GROUPS[pk].map((g) => { if (!set.includes(g)) return g; const was = g.mine, now = !out && g.id === to.id, members = g.members.filter((m) => !m.me); return { ...g, mine: now, canLeave: now, canJoin: out && g.n < g.max, canSwap: !out && !now, n: g.n - (was ? 1 : 0) + (now ? 1 : 0), members: now ? [...members, { ...ME, me: true }] : members }; }); };
 
 /* ---- ISP, study progress */
 const isp = {
@@ -254,6 +257,9 @@ export const mock = {
   tools: (pk) => wait(pk === '_90103_1' ? [{ id: 't1', name: 'Oefenplatform statistiek', text: 'Oefeningen met meteen de oplossing', url: '#' }] : [], 90),
   conversations: (pk) => wait(CONV[pk] || [], 90),
   groups: (pk) => wait(GROUPS[pk] || [], 90),
+  joinGroup: (pk, g) => { sit(pk, g); return wait(1, 400); }, leaveGroup: (pk, g) => { sit(pk, g, true); return wait(1, 400); },
+  canStart: (pk) => wait(pk === '_90101_1' || pk === '_90104_1', 60),
+  startTopic: () => wait({ id: 'n' + Date.now() }, 400),
   people: (pk) => wait([{ ...ME, me: true, role: 'Student' }, ...(C.find((c) => c.pk === pk) || C[0]).staff.map((s) => ({ ...s, staff: true })), ...['Emma Declercq', 'Jonas Maes', 'Sofie Aerts', 'Tuur Mertens', 'Youssef El Amrani'].map(mate)], 60),
   search: (q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); return wait(HITS().filter((h) => w.every((x) => (h.title + ' ' + h.course + ' ' + h.path).toLowerCase().includes(x))), 160); },
   room: (id) => { const r = Object.values(R).find((x) => x[2] === id) || R.agora; return wait({ id, code: r[0], name: r[1], building: 'Handelswetenschappen, gebouw B', floor: Number(r[0].split(' ')[1].split('.')[0]) ? `Verdieping ${Number(r[0].split(' ')[1].split('.')[0])}` : 'Gelijkvloers', address: 'Voorbeeldstraat 12, 3000 Leuven', seats: r[1].startsWith('Aula') ? 320 : 42, aula: r[1].startsWith('Aula'), examSeats: r[1].startsWith('Aula') ? 160 : 0, kit: r[1].startsWith('Aula') ? [{ t: 'Beeld en geluid', l: ['Beamer (2)', 'Microfoon', 'Opname van lessen'] }, { t: 'Toegankelijkheid', l: ['Rolstoelplaats (2)'] }] : [{ t: 'Beeld en geluid', l: ['Beamer'] }, { t: 'Meubilair', l: ['Whiteboard'] }], sign: { b: r[0].split(' ')[0], f: r[0].split(' ')[1].split('.')[0], r: r[0].split('.')[1] }, access: 'Toegankelijk voor rolstoelen', photos: [], plans: [], map: '', route: '' }, 80); },

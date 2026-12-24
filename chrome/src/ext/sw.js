@@ -1,7 +1,7 @@
 /* The service worker, apart from the updates (up.js). It asks other sites on behalf of our pages, switches the extension
    on and off, saves files, and passes work to the page that writes out weblectures. Apart from opening Toledo right after it
    is installed, it never starts anything on its own. */
-import { allowed, BIZZ, changes, direct, DOOR, KALTURA, KURT, LOKET, MEDIA, PORTAL, PRINT, SEARCH, ULTRA } from '../net.js';
+import { allowed, BIZZ, changes, direct, DOOR, KALTURA, keyed, KURT, LOKET, MEDIA, PORTAL, PRINT, SEARCH, SPORT, ULTRA, USC } from '../net.js';
 import { transcribe } from '../transcribe/desk.js';
 
 const HOSTS = [PORTAL, ULTRA];
@@ -42,8 +42,8 @@ async function power({ on }, sender) {
 const ours = (u) => { try { return HOSTS.includes(new URL(u).origin); } catch { return false; } };
 
 /* ---- a request that starts here carries the address of the extension as its origin, and a site may refuse its own form for that */
-const own = (o, id) => ({ id, action: { type: 'modifyHeaders', requestHeaders: [{ header: 'origin', operation: 'set', value: o }] }, condition: { initiatorDomains: [chrome.runtime.id], requestDomains: [new URL(o).hostname], requestMethods: ['post', 'put', 'patch', 'delete'], resourceTypes: ['xmlhttprequest', 'other'] } });
-const headers = [PORTAL, ULTRA, BIZZ, SEARCH, KURT, PRINT, LOKET].map((o, i) => own(o, i + 1));
+const own = (o, id, to = o) => ({ id, action: { type: 'modifyHeaders', requestHeaders: [{ header: 'origin', operation: 'set', value: o }] }, condition: { initiatorDomains: [chrome.runtime.id], requestDomains: [new URL(to).hostname], requestMethods: ['post', 'put', 'patch', 'delete'], resourceTypes: ['xmlhttprequest', 'other'] } });
+const headers = [...[PORTAL, ULTRA, BIZZ, SEARCH, KURT, PRINT, LOKET].map((o, i) => own(o, i + 1)), own(USC, 8, SPORT)]; // Sport's data has an address of its own
 const ready = chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: headers.map((r) => r.id), addRules: headers }).catch((e) => console.warn('origin', e));
 
 /* ---- files */
@@ -107,9 +107,43 @@ async function visit({ at }, s) {
   return { ok };
 }
 
+/* ---- KU Leuven Sport keeps the key to your own part in its page, for ten minutes at a time. It goes from there to the memory of Chrome and
+   onto the requests that need it; our screens never get to see it. */
+const pass = async () => { const k = (await chrome.storage.session.get('sport')).sport; return k && k.end > Date.now() + 15e3 ? k : null; };
+/** runs in the page of KU Leuven Sport: takes the key, or presses its own button to sign in with KU Leuven. No password goes through here */
+function look(home) {
+  if (location.origin !== home) return null;
+  let a = null; try { a = JSON.parse(localStorage.getItem('delcom_auth')); } catch { /* nothing there yet */ }
+  const t = a && a.isLoggedIn && a.tokenResponse, end = t ? ((t.issuedAt || 0) + (t.expiresIn || 0)) * 1000 : 0, login = /^\/pages\/login/.test(location.pathname);
+  if (t && t.accessToken && a.member && a.member.id && end > Date.now() + 3e4 && !login && !/^\/oidc/.test(location.pathname)) return { id: a.member.id, key: t.accessToken, end };
+  const b = login && !globalThis.tmxIn && document.querySelector('[data-test-id="oidc-login-button"]'); if (b) { globalThis.tmxIn = true; b.click(); }
+  return { id: 0 };
+}
+/** tab: in a tab that is open for a moment, else in the hidden frame that the page who asks has just made */
+async function sportIn({ tab }, s) {
+  if (!s.tab || !ours(s.url)) return {};
+  const t = tab ? await chrome.tabs.create({ url: USC + '/', active: false, index: s.tab.index + 1, windowId: s.tab.windowId }) : s.tab, stop = Date.now() + 2e4; let k = null, seen = Date.now();
+  // away from its own page for a few seconds means that KU Leuven asks you something, and only you can answer that
+  while (!k && Date.now() < stop && Date.now() - seen < 6e3) {
+    await new Promise((r) => setTimeout(r, 300));
+    const l = (await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, func: look, args: [USC] }).catch(() => [])).map((x) => x && x.result).filter(Boolean);
+    if (l.length) seen = Date.now(); k = l.find((x) => x.id) || null;
+  }
+  if (tab) await chrome.tabs.remove(t.id).catch(() => {});
+  if (k) await chrome.storage.session.set({ sport: k });
+  return { ok: !!k };
+}
+/** a question about what is yours there, with your key on it */
+async function sport(q) {
+  const k = await pass(); if (!k) return { status: 401 };
+  const r = await direct({ ...q, headers: { ...q.headers, Authorization: 'Bearer ' + k.key } });
+  if (r.status === 401) await chrome.storage.session.remove('sport'); return r;
+}
+
 const OPS = {
-  net: async ({ url, method, headers: h, body }, s) => { if (!s.tab || !ours(s.url) || !allowed(method || 'GET', url)) return { status: 0, err: 'niet op de lijst' }; await ready; const q = { url, method, headers: h, body }, r = await direct(q); return r.status === 400 && url.startsWith(LOKET) && (await tidy(true)).n ? direct(q) : r; },
+  net: async ({ url, method, headers: h, body }, s) => { if (!s.tab || !ours(s.url) || !allowed(method || 'GET', url)) return { status: 0, err: 'niet op de lijst' }; await ready; const q = { url, method, headers: h, body }; if (keyed(url)) return sport(q); const r = await direct(q); return r.status === 400 && url.startsWith(LOKET) && (await tidy(true)).n ? direct(q) : r; },
   tidy: ({ all }) => tidy(!!all), photo: async (m, s) => (ours(s.url) ? photo() : {}),
+  sportin: sportIn, sportme: async (m, s) => ({ id: ours(s.url) ? ((await pass()) || {}).id || 0 : 0 }),
   power, save, size, piece, upload, visit, state: async () => ({ on: await isOn(), version: await self.tm.version() }), ...transcribe,
 };
 self.tm.hear((m, sender, answer) => {

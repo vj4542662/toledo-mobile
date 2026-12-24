@@ -198,10 +198,11 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   const out = (s) => state.out.includes(s), wait = state.slow ? new Promise((r) => setTimeout(r, state.slow)) : null; if (wait) await wait;
   if ((state.fail || []).some((x) => (host + u.pathname).includes(x))) return send(500, 'text/plain', 'stuk'); // fail: pieces of addresses that do not answer
   // signing in: without a session a site sends you to KU Leuven's own page, which sends you straight back as long as you are signed in there
-  const at = { 'toledo.kuleuven.be': 'portal', 'webwsp.aps.kuleuven.be': 'loket', 'kurt3.ghum.kuleuven.be': 'kurt', 'print.kuleuven.be': 'print' }[host] || (/^icts-p-toledo-(bbsearch|valvas|bizz-ui)/.exec(host) || [])[1], me = `https://${host}${u.pathname}${u.search}`, login = (to) => go('https://idp.kuleuven.be/login?to=' + encodeURIComponent(to));
+  const at = { 'toledo.kuleuven.be': 'portal', 'webwsp.aps.kuleuven.be': 'loket', 'kurt3.ghum.kuleuven.be': 'kurt', 'print.kuleuven.be': 'print', 'usc.kuleuven.cloud': 'usc' }[host] || (/^icts-p-toledo-(bbsearch|valvas|bizz-ui)/.exec(host) || [])[1], me = `https://${host}${u.pathname}${u.search}`, login = (to) => go('https://idp.kuleuven.be/login?to=' + encodeURIComponent(to));
   if (host === 'idp.kuleuven.be') {
     const to = u.searchParams.get('to') || 'https://toledo.kuleuven.be/portal/';
     if (m === 'POST' && !(body && body.SAMLRequest)) state.idp = true;
+    if (state.consent && to.includes('usc.')) { if (m !== 'POST') return html(`<title>Toestemming</title><h1>Mag KU Leuven Sport je naam kennen?</h1><form method="post" action="/login?to=${encodeURIComponent(to)}"><button>Aanvaarden</button></form>`); state.consent = false; }
     if ((state.idp === false || state.noFrame) && req.headers['sec-fetch-dest'] === 'iframe') return send(200, 'text/html', 'niet in een kader', { 'x-frame-options': 'DENY' });
     return state.idp === false ? html(`<title>Aanmelden</title><body style="font-family:Arial;padding:60px"><h1>KU Leuven aanmelden</h1><form method="post" action="/login?to=${encodeURIComponent(to)}"><button>Aanmelden</button></form></body>`) : go(new URL(to).origin + '/__in?to=' + encodeURIComponent(to));
   }
@@ -223,8 +224,14 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
     if (u.pathname.endsWith('$metadata')) return send(200, 'application/xml', '<x/>');
   }
   if (at && out(at) && m !== 'OPTIONS') return login(at === 'bbsearch' ? 'https://' + host + '/' : me);
+  // KU Leuven Sport: its own page keeps the key, and signs in with a button that goes to KU Leuven (state.consent: which first asks you something)
+  if (host === 'usc.kuleuven.cloud') {
+    if (u.pathname.startsWith('/oidc')) { state.sport = (state.sport || 0) + 1; return html(`<p>Even wachten</p><script>setTimeout(() => { localStorage.setItem('delcom_auth', JSON.stringify({ isLoggedIn: true, member: { id: 4711, firstName: 'Lotte' }, tokenResponse: { accessToken: 'key-${state.sport}', issuedAt: Math.floor(Date.now() / 1000), expiresIn: ${state.life || 600} } })); location.replace('/'); }, 300);</script>`); }
+    if (u.pathname.startsWith('/pages/login')) return html(`<h1>Sport</h1><script>setTimeout(() => { const b = document.createElement('button'); b.dataset.testId = 'oidc-login-button'; b.textContent = 'KU Leuven Authenticator'; b.onclick = () => { location.href = 'https://idp.kuleuven.be/login?to=' + encodeURIComponent('https://usc.kuleuven.cloud/oidc/callback'); }; document.body.append(b); }, 400);</script>`);
+    return html(`<h1>KU Leuven Sport</h1><script>const a = JSON.parse(localStorage.getItem('delcom_auth') || 'null'); if (!a) location.replace('/pages/login'); else if ((a.tokenResponse.issuedAt + a.tokenResponse.expiresIn) * 1000 < Date.now()) location.replace('https://idp.kuleuven.be/login?to=' + encodeURIComponent('https://usc.kuleuven.cloud/oidc/callback'));</script>`);
+  }
   // the services around Toledo. A form that comes from an extension is refused, like the real sites may do
-  const SERVE = { 'kurt3.ghum.kuleuven.be': () => kurt(m, me, body), 'print.kuleuven.be': () => print(m, me, m === 'POST' && u.pathname.startsWith('/upload/') ? new Map([['file', { name: (/filename="([^"]+)"/.exec(raw) || [])[1] }]]) : raw), 'www.alma.be': () => alma(me), 'backbone-web-api.production.leuven.delcom.nl': () => sport(me) }[host] || (u.pathname.includes('ZC_ST_ATTESTEN_SRV') ? () => attest(m) : null);
+  const SERVE = { 'kurt3.ghum.kuleuven.be': () => kurt(m, me, body), 'print.kuleuven.be': () => print(m, me, m === 'POST' && u.pathname.startsWith('/upload/') ? new Map([['file', { name: (/filename="([^"]+)"/.exec(raw) || [])[1] }]]) : raw), 'www.alma.be': () => alma(me), 'backbone-web-api.production.leuven.delcom.nl': () => { if (!/^\/(participations|subscribers)/.test(u.pathname)) return sport(me); if (req.headers.authorization !== 'Bearer key-' + state.sport) return { status: 401, body: { message: 'Unauthorized' } }; if (state.noCard && u.pathname === '/subscribers') return { status: 200, body: { data: [] } }; if (state.refuse && m === 'POST') return { status: 409, body: { message: 'Je kan je pas 7 dagen vooraf inschrijven.' } }; if (m !== 'GET') state.log.push({ m, p: me, body }); return sport(me, m, body); } }[host] || (u.pathname.includes('ZC_ST_ATTESTEN_SRV') ? () => attest(m) : null);
   if (SERVE && !(host.startsWith('kurt3') && !u.pathname.startsWith('/api/'))) {
     setClock(() => Date.now()); if (m !== 'GET' && m !== 'HEAD' && /^chrome-extension:/.test(req.headers.origin || '')) return send(403, 'text/plain', 'origin');
     if (host === 'print.kuleuven.be' && u.pathname === '/') return html('<h1>Print</h1>');

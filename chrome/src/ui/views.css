@@ -131,7 +131,7 @@ a.room{color:var(--accent)}a.room:hover{text-decoration:underline}
 .dl.past{opacity:.5}
 .dl-s,.dl-now{display:inline-block;margin-top:7px;font-size:12px;line-height:22px;font-weight:750;padding:0 9px;border-radius:8px;background:var(--card);color:var(--ink)}
 .dl-now{position:relative;display:block;padding:0 0 7px;background:none}.dl-now i{position:absolute;left:0;bottom:0;height:5px;border-radius:3px;background:var(--c)}.dl-now::after{content:"";position:absolute;inset:auto 0 0;height:5px;border-radius:3px;background:color-mix(in srgb,var(--c) 26%,transparent)}
-.dl.eigen .dl-c,.dl.plek .dl-c{background:var(--card);box-shadow:inset 0 0 0 1px var(--sep2)}.dl.eigen .dl-a b,.dl.plek .dl-a b{color:var(--text)}
+.dl:is(.eigen,.plek,.sport) .dl-c{background:var(--card);box-shadow:inset 0 0 0 1px var(--sep2)}.dl:is(.eigen,.plek,.sport) .dl-a b{color:var(--text)}
 .dl-gap{padding:4px 0 4px 54px;font-size:12px;font-weight:600;color:var(--sub)}.dl-gap.past{opacity:.6}
 .cts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.cts.four{grid-template-columns:repeat(auto-fill,minmax(224px,1fr))}
 .ct{position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--sep2);transition:transform .16s,box-shadow .16s}
@@ -190,7 +190,7 @@ a.ct:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px var(--sep),var(
 .ev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .ev.mid b{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis}.ev.flat{flex-direction:row;gap:7px;align-items:center;padding:0 9px}.ev.flat b{-webkit-line-clamp:1}
 .ev.past{background:color-mix(in srgb,var(--c) 8%,var(--card));color:color-mix(in srgb,var(--text) 46%,var(--card))}.ev.past b{color:color-mix(in srgb,var(--ink) 58%,var(--card))}.tmx.dark .ev.past{background:color-mix(in srgb,var(--c) 14%,var(--card))}
-.ev.eigen,.ev.plek{background:var(--card)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 42%,var(--card))}
+.ev:is(.eigen,.plek,.sport){background:var(--card)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 42%,var(--card))}
 .ev.examen{background:var(--c)!important;color:#fff}.ev.examen b{color:#fff}
 .wk-n{position:absolute;left:-1px;right:0;height:2px;background:var(--red);z-index:3;pointer-events:none}.wk-n::before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--red)}
 .mo{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 16px 16px 22px}
