@@ -1,13 +1,13 @@
 /* Tab Groepen, and all groups of all courses on one page. */
 import { useState } from 'preact/hooks';
 import { Avatar, Btn, Dot, Empty, I, Note, Skel, Tag } from '../kit.jsx';
-import { Html, Oops, Page, mailto } from '../parts.jsx';
+import { Html, Missing, Oops, Page, mailto } from '../parts.jsx';
 import { useAll } from '../shell.jsx';
 import { api, go, H, mutate, set, useData } from '../store.js';
 import { cx, dLong, plural, say } from '../util.js';
 
 function Card({ g, c, pk, named }) {
-  const full = g.max && g.n >= g.max, others = g.members.filter((m) => !m.me && m.email), to = api.joinUrl ? api.joinUrl(pk) : undefined;
+  const full = g.max && g.n >= g.max, mates = g.members.filter((m) => !m.me), others = mates.filter((m) => m.email), to = api.joinUrl ? api.joinUrl(pk) : undefined;
   return (
     <div class={cx('grp', g.mine && 'mine')}>
       {named ? <a class="grp-c" href={H(`/vak/${pk}/groepen`)}><Dot c={c.color} />{c.title}</a> : null}
@@ -15,7 +15,7 @@ function Card({ g, c, pk, named }) {
       {g.text ? <Html html={g.text} class="sm" /> : null}
       {g.members.length ? <ul class="mem">{g.members.slice(0, 8).map((m) => <li key={m.name}><Avatar name={m.name} size={30} me={m.me} color={m.me ? 0 : c.color} /><span>{m.me ? 'Jij' : m.name}</span></li>)}{g.members.length > 8 ? <li class="sub">en {g.members.length - 8} anderen</li> : null}</ul> : <p class="sub small">{g.n ? 'Wie erin zit, zie je pas als je lid bent.' : 'Nog niemand zit in deze groep.'}</p>}
       <div class="grp-f">
-        {g.mine ? <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => go(`/vak/${pk}/berichten`)}>Bericht</Btn><Btn small icon={I.Armchair} href={H('/studieplek/groep')} onClick={() => set({ kmates: others.map((m) => ({ name: m.name, email: m.email })) })}>Groepslokaal</Btn>{g.canLeave ? <Btn small kind="ghost" href={to} newTab>Wisselen of verlaten</Btn> : null}</>
+        {g.mine ? <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => { set({ mto: { pk, l: mates.filter((m) => m.name) } }); go(`/vak/${pk}/berichten`); }}>Bericht</Btn><Btn small icon={I.Armchair} href={H('/studieplek/groep')} onClick={() => set({ kmates: others.map((m) => ({ name: m.name, email: m.email })) })}>Groepslokaal</Btn>{g.canLeave ? <Btn small kind="ghost" href={to} newTab>Wisselen of verlaten</Btn> : null}</>
           : g.canJoin && !full ? <Btn small kind="pri" icon={I.UserPlus} href={to} newTab>Kiezen op Toledo</Btn> : null}
       </div>
     </div>
@@ -41,18 +41,19 @@ export function Groups({ c, pk }) {
   if (!(data || []).length) return <Empty icon={I.Users} title={say(c, 'Nog geen groepen in dit vak')}>{say(c, 'Als de docent groepen maakt, zie je hier de jouwe, of kies je er zelf een.')}</Empty>;
   return <div class="scroll tabp"><div class="in flat">{setsOf(data).map((x) => <GroupSet {...x} c={c} pk={pk} key={x.s} />)}</div></div>;
 }
-/** the groups of all your open courses: [{pk, l, c}] */
+/** the groups of all your open courses and communities: [{pk, l, c}] */
 export function useAllGroups() {
-  const { data, open, err, reload } = useAll('grp', async (pk) => { const l = await api.groups(pk); mutate('grp:' + pk, l); return [{ pk, l }]; }, 5 * 6e4);
-  return { err, reload, data: data && data.map((x) => ({ ...x, c: open.find((k) => k.pk === x.pk) })).filter((x) => x.l.length && x.c) };
+  const { data, open, err, reload, miss } = useAll('grp', async (pk) => { const l = await api.groups(pk); mutate('grp:' + pk, l); return [{ pk, l }]; }, 5 * 6e4, ['vak', 'community']);
+  return { err, reload, miss, data: data && data.map((x) => ({ ...x, c: open.find((k) => k.pk === x.pk) })).filter((x) => x.l.length && x.c) };
 }
 export function AllGroups() {
-  const { data, err, reload } = useAllGroups(), list = data || [];
+  const { data, err, reload, miss } = useAllGroups(), list = data || [];
   const mine = list.flatMap((x) => x.l.filter((g) => g.mine).map((g) => ({ g, c: x.c })));
   // a choice that is still open: groups you can join while you have none of them yet
   const todo = list.flatMap((x) => setsOf(x.l).filter((y) => !y.l.some((g) => g.mine) && y.l.some((g) => g.canJoin)).map((y) => ({ s: y.s, c: x.c, until: y.l.find((g) => g.canJoin).until })));
   return (
-    <Page title="Groepswerken" sub="Jouw groepen uit al je vakken, met wie erin zit">
+    <Page title="Groepswerken" sub="Jouw groepen uit al je vakken en communities, met wie erin zit">
+      <Missing what="De groepen" miss={miss} reload={reload} />
       {todo.map((x) => <Note key={x.c.pk + x.s} icon={I.UserPlus} action={<Btn small kind="pri" href={H(`/vak/${x.c.pk}/groepen`)}>Groep kiezen</Btn>}><b>Kies nog een groep voor {x.s || x.c.title}.</b> {x.c.title}{x.until ? `, tot en met ${dLong(x.until)}` : ''}.</Note>)}
       {err ? <Oops icon={I.Users} title="Je groepen laden niet" err={err} reload={reload} /> : !data ? <Skel n={3} h={150} /> : mine.length ? <div class="grps">{mine.map(({ g, c }) => <Card g={g} c={c} pk={c.pk} named key={g.id} />)}</div> : <Empty icon={I.Users} title="Je zit nog in geen enkele groep">Zodra een docent je in een groep zet, of je er zelf een kiest, staat die hier.</Empty>}
     </Page>

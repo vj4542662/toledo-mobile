@@ -173,6 +173,8 @@ export async function complete(pk, id, meId, on) {
 }
 
 /* ---- what is new, in numbers for the tabs */
+/** how many unread messages a course has */
+export const unread = async (pk) => Number(((await get(`${V1}courses/${pk}/conversations/counts`)) || {}).unreadCount) || 0;
 export async function counts(pk) {
   const b = `${V1}courses/${pk}/`, [a, d, c] = await Promise.all(['announcements/counts', 'discussionboards/count', 'conversations/counts'].map((p) => soft(get(b + p), {}))), n = (x) => Number(x && x.unreadCount) || 0;
   return { ann: n(a), disc: n(d), conv: n(c) };

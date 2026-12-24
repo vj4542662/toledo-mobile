@@ -4,7 +4,7 @@ import { Btn, Empty, I, IconBtn, Skel } from '../kit.jsx';
 import { notices } from '../notices.js';
 import { sideCourses, useAgenda, useCourses, useExams, useIsp, useUpdates } from '../shell.jsx';
 import { plain } from '../clean.js';
-import { api, H, savePref, useData, useKept, useS } from '../store.js';
+import { api, H, savePref, set, useData, useKept, useS } from '../store.js';
 import { upNotices } from '../update.jsx';
 import { addDays, cap, cvars, cx, dLong, dayDiff, durWords, hm, now, plural, sod } from '../util.js';
 
@@ -55,7 +55,7 @@ function DayItem({ x, t }) {
     <div class={cx('dl', past && 'past', cur && 'cur', x.kind)} style={cvars(x.kind === 'plek' ? 13 : x.color)}>
       <span class="dl-t">{x.allDay ? <small>{x.full ? 'Hele dag' : 'Uur volgt'}</small> : hm(x.start)}{x.noEnd || x.allDay ? null : <small>{hm(x.end)}</small>}</span>
       <div class="dl-c">
-        <a class="dl-a" href={x.pk ? H('/vak/' + x.pk) : H('/agenda')}><b>{x.title}</b></a>
+        <a class="dl-a" href={H(x.pk ? '/vak/' + x.pk : x.kind === 'plek' ? '/studieplek' : '/agenda')} onClick={x.bk ? () => set({ kbk: x.bk }) : undefined}><b>{x.title}</b></a>
         <span class="dl-m">{x.form}{x.room ? <Room r={x.room} /> : x.place ? <span class="room"><I.MapPin size={14} />{x.place}</span> : null}{x.more && x.more.length ? <span>en {plural(x.more.length, 'lokaal', 'lokalen')} meer</span> : null}</span>
         {x.noEnd || x.allDay ? null : cur ? <span class="dl-now">nog {durWords((x.end - t) / 1e3)}<i style={{ width: `${((t - x.start) / (x.end - x.start)) * 100}%` }} /></span> : soon ? <span class="dl-s">over {durWords((x.start - t) / 1e3)}</span> : null}
       </div>

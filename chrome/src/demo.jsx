@@ -34,7 +34,7 @@ globalThis.chrome = { ...globalThis.chrome, runtime: { sendMessage: async (m) =>
 const { balance, held, history: printed, payments, drop, give, redeem } = PR;
 const send = async (to, file, f) => { f(0.4); await pretend({ op: 'upload', url: to, name: file.name }); f(1); };
 const loketFile = async (svc, set, file, slug) => { odata('POST', `${svc}/${set}`, { 'X-CSRF-Token': 'pretend', ...(typeof slug === 'string' ? { slug } : slug) }, null); };
-setApi({ ...mock, transcript: demoTranscript, kurt: KU, alma: AL, sport: SP, attest: AT, rooms: RM, small: SM, tracker: TK, facil: FA, exempt: EX, statute: ST, stuvo: SV, defect: DE, stof: SU, survey: EO, thesis: BP, again: RE, loketFile, room: async (id) => card(id) || mock.room(id), mine: { ...MI, saveFace: async () => {} }, printer: { balance, held, history: printed, payments, drop, give, redeem, print: (files, o, step) => PR.print(files, o, send, step) } });
+setApi({ ...mock, transcript: demoTranscript, kurt: { ...KU, libs: (first, more) => KU.libs(null, first, more) }, alma: AL, sport: SP, attest: AT, rooms: RM, small: SM, tracker: TK, facil: FA, exempt: EX, statute: ST, stuvo: SV, defect: DE, stof: SU, survey: EO, thesis: BP, again: RE, loketFile, room: async (id) => card(id) || mock.room(id), mine: { ...MI, saveFace: async () => {} }, printer: { balance, held, history: printed, payments, drop, give, redeem, print: (files, o, step) => PR.print(files, o, send, step) } });
 const store = {};
 setPrefs({ get: (k) => store[k], set: (k, v) => { store[k] = v; } });
 const f = new FontFace('TM Manrope', `url(${font})`, { weight: '200 800' });

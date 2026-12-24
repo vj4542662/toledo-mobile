@@ -1,8 +1,8 @@
 /* Cijfers: Toledo's own results (tests and assignments) of one course or of all courses. Final results live on Studievoortgang. */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Btn, Dot, Empty, I, KindIcon, Note, Progress, Skel, Tag } from '../kit.jsx';
-import { Html, Oops, Page } from '../parts.jsx';
-import { useAll } from '../shell.jsx';
+import { Html, Missing, Oops, Page, isNew, readAll } from '../parts.jsx';
+import { useAll, useUpdates } from '../shell.jsx';
 import { api, H, useData } from '../store.js';
 import { DAY, cap, cvars, cx, dDate, dLong, hm, left, nf, now, plural, relDay } from '../util.js';
 
@@ -54,12 +54,16 @@ export function CourseGrades({ pk }) {
   );
 }
 export function AllGrades() {
-  const { data: all, open, loading, err, reload } = useAll('gr', async (pk) => [{ pk, l: await api.grades(pk) }], 2 * 6e4);
+  const { data: all, open, loading, err, reload, miss } = useAll('gr', async (pk) => [{ pk, l: await api.grades(pk) }], 2 * 6e4);
   const [o, setO] = useState('');
   const data = (all || []).map((x) => ({ ...x, c: open.find((c) => c.pk === x.pk) })).filter((x) => x.c), list = data.filter((x) => x.l.length), none = data.filter((x) => !x.l.length); // a course may be gone since
+  // what you look at here no longer counts as new, in the menu and in your updates
+  const { data: ups } = useUpdates(), seen = (ups || []).filter((u) => u.kind === 'gradebook' && isNew(u));
+  useEffect(() => { if (!all || !seen.length) return undefined; const t = setTimeout(() => readAll(seen), 1200); return () => clearTimeout(t); }, [!all, seen.length]);
   const res = list.flatMap((x) => x.l.filter((g) => g.status === 'graded').map((g) => ({ ...g, c: x.c }))).sort((a, b) => (b.on || 0) - (a.on || 0));
   return (
     <Page title="Cijfers" sub="Punten op tests en opdrachten in je vakken" acts={<Btn icon={I.TrendingUp} href={H('/studie')}>Eindresultaten</Btn>} narrow>
+      <Missing what="De cijfers" miss={miss} reload={reload} />
       {loading ? <Skel n={6} h={60} /> : err ? <Oops icon={I.Award} title="De cijfers laden niet" err={err} reload={reload} /> : !list.length ? <Empty icon={I.Award} title="Nog geen cijfers">Zodra een docent punten geeft op Toledo, zie je ze hier.</Empty> : (
         <>
           {res.length ? <div class="big-r">{res.slice(0, 3).map((g) => <a key={g.id} href={H(`/vak/${g.c.pk}/cijfers`)} style={cvars(g.c.color)}><small><Dot c={g.c.color} />{g.c.title}</small><b>{g.title}</b><span class="sco">{g.text || <>{nf(g.score)}<small>/{nf(g.max)}</small></>}</span><em>{g.on ? dDate(g.on) : ''}</em></a>)}</div> : null}

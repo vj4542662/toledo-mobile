@@ -55,6 +55,12 @@ export function Lacks({ reload, what }) {
   const n = s.map((x, i) => (i ? LACK[x.what].toLowerCase() : LACK[x.what])).join(' en ');
   return <Note tone="warn" icon={I.TriangleAlert} action={<Fix small err={s[0].err} reload={reload} />}><b>{none.length ? `${n} staan hier nu niet bij.` : `${n} zijn van ${relDay(s[0].ts)} om ${hm(s[0].ts)}.`}</b> {why(s[0].err)}</Note>;
 }
+/** says which courses are not in a list of all courses together, because they don't answer. what: "De berichten" */
+export function Missing({ what, miss, reload }) {
+  if (!miss || !miss.length) return null;
+  const n = miss.map((m) => m.c.title), l = n.length > 3 ? [...n.slice(0, 2), `nog ${n.length - 2} andere`] : n, old = miss.filter((m) => m.old).length;
+  return <Note tone="warn" icon={I.TriangleAlert} action={<Btn small icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn>}><b>{what} van {l.length > 1 ? `${l.slice(0, -1).join(', ')} en ${l[l.length - 1]}` : l[0]} laden nu niet.</b> {old === n.length ? 'Je ziet wat er de vorige keer stond.' : old ? 'Je ziet wat er de vorige keer stond, of ze ontbreken hier.' : 'Ze staan hier dus niet bij.'}</Note>;
+}
 export const failed = (e, t) => toast((e && e.nl) || t || 'Dat is niet gelukt. Probeer het nog eens.');
 
 /* ---- text a teacher or a student wrote, cleaned. With "at" ({pk, id, files, videos}) the files, weblectures and buttons in it stand where they were put. */

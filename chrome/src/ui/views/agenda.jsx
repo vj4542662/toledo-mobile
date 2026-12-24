@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Empty, I, IconBtn, Modal, Seg, Skel, Tag } from '../kit.jsx';
 import { Float, Lacks, Oops, Room, dueHref, dueWhat, failed, roomText, useTick } from '../parts.jsx';
 import { useAgenda, useCourses } from '../shell.jsx';
-import { api, go, H, mutate, S, savePref, toast, useS } from '../store.js';
+import { ics } from '../ics.js';
+import { api, go, H, mutate, S, savePref, set, toast, useS } from '../store.js';
 import { addDays, addMonths, cap, cvars, cx, dLong, dMid, dayDiff, dayNum, dow, dowS, fromYmd, hm, hours, left, monday, month, monthS, now, pad, sod, weekNo, ymd } from '../util.js';
 
 export const KINDS = { les: ['Lessen', 13], examen: ['Examens', 15], deadline: ['Deadlines', 4], plek: ['Studieplekken', 11], eigen: ['Eigen items', 1] };
@@ -129,10 +130,6 @@ function Listing({ items, onOpen, from, one }) {
   );
 }
 
-export const ics = (x) => {
-  const f = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), e = (s) => String(s || '').replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Toledo voor Chrome//NL', 'BEGIN:VEVENT', `UID:${x.id}@toledo-chrome`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(x.start)}`, `DTEND:${f(x.end)}`, `SUMMARY:${e(x.title)}`, `LOCATION:${e([where(x), ...(x.more || []).map(roomText)].filter(Boolean).join(' / '))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-};
 export function saveText(name, text, type = 'text/plain') { if (api.demo) { toast('In dit voorbeeld wordt niets echt gedownload'); return false; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); return true; }
 
 export function EvCard({ x, close, onEdit }) {
@@ -151,6 +148,7 @@ export function EvCard({ x, close, onEdit }) {
       </ul>
       <div class="evc-f">
         {isDue(x) && x.what !== 'event' ? <Btn kind="pri" small href={dueHref(x)}>{!x.cid ? 'Naar je cijfers' : x.what === 'quiz' ? 'Naar de test' : 'Naar de opdracht'}</Btn> : c ? <Btn kind="pri" small href={H('/vak/' + x.pk)}>Naar het vak</Btn> : null}
+        {x.kind === 'plek' ? <Btn kind="pri" small href={H('/studieplek')} onClick={() => set({ kbk: x.bk })}>Naar je reservatie</Btn> : null}
         {own ? <><Btn small icon={I.Pencil} onClick={() => onEdit(x)}>Wijzigen</Btn><Btn small kind="danger" icon={I.Trash2} title="Verwijderen" onClick={del} /></> : <Btn small icon={I.CalendarPlus} onClick={() => saveText(x.title.replace(/[^\w -]+/g, '') + '.ics', ics(x), 'text/calendar')}>In mijn agenda</Btn>}
       </div>
     </div>

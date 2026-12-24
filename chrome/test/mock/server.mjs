@@ -190,7 +190,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   if (host === 'idp.kuleuven.be') {
     const to = u.searchParams.get('to') || 'https://toledo.kuleuven.be/portal/';
     if (m === 'POST' && !(body && body.SAMLRequest)) state.idp = true;
-    if (state.idp === false && req.headers['sec-fetch-dest'] === 'iframe') return send(200, 'text/html', 'niet in een kader', { 'x-frame-options': 'DENY' });
+    if ((state.idp === false || state.noFrame) && req.headers['sec-fetch-dest'] === 'iframe') return send(200, 'text/html', 'niet in een kader', { 'x-frame-options': 'DENY' });
     return state.idp === false ? html(`<title>Aanmelden</title><body style="font-family:Arial;padding:60px"><h1>KU Leuven aanmelden</h1><form method="post" action="/login?to=${encodeURIComponent(to)}"><button>Aanmelden</button></form></body>`) : go(new URL(to).origin + '/__in?to=' + encodeURIComponent(to));
   }
   // the portal doesn't send you on by itself: it answers with a page that is a form for KU Leuven, on the very address where our screens start (seen 24/12/2026)

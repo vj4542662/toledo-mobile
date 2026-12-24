@@ -5,13 +5,13 @@ import { Floor } from '../floor.jsx';
 import { Bar, FromTo, Pick, Scale, span } from '../hours.jsx';
 import { Btn, Chip, Empty, Find, I, IconBtn, Note, Seg, Skel, Tag } from '../kit.jsx';
 import { failed, Fix, Oops, useTick, why } from '../parts.jsx';
-import { api, go, H, mutate, peek, prefs, refresh, savePref, set, toast, useData, useS } from '../store.js';
+import { api, go, H, mutate, peek, prefs, refresh, S, savePref, set, toast, useData, useKept, useS } from '../store.js';
 import { cap, cx, fold, now, plural } from '../util.js';
 import { useAllGroups } from './groups.jsx';
 
 const KURT_URL = 'https://kurt3.ghum.kuleuven.be/', MIN = 6e4;
-const useLibs = () => useData('kurt:libs', () => api.kurt.libs(), 3 * MIN);
-const useMine = () => useData('kurt:mine', () => api.kurt.bookings(), 2 * MIN);
+const useLibs = (want) => useData('kurt:libs', () => api.kurt.libs([want, prefs.get('last:lib'), ...(prefs.get('kfav') || [])].filter(Boolean), (v) => mutate('kurt:libs', v)), 3 * MIN);
+const useMine = () => { const r = useData('kurt:mine', () => api.kurt.bookings(), 2 * MIN); useEffect(() => { if (r.data && api.redo) api.redo(); }, [r.data]); return r; }; // your agenda shows them too
 const useMyself = () => useData('kurt:me', () => api.kurt.me(), 864e5);
 const again = () => refresh('kurt:mine', () => api.kurt.bookings());
 const zonesOf = (l) => l.zones.filter((z) => !z.types.length || z.types.some((t) => SEAT.includes(t)));
@@ -62,7 +62,7 @@ function LibRow({ l, on, href, fav, star }) {
   );
 }
 function Left({ list, cur, group, bk, setBk, mine }) {
-  const [fav, star] = useFav(), [q, setQ] = useState(''), [more, setMore] = useState(false);
+  const [fav, star] = useFav(), [q, setQ] = useState(''), [more, setMore] = useState(false), todo = (useKept('kurt:libs') || {}).todo;
   const shown = list.filter((l) => !q || fold(l.name + ' ' + l.city).includes(fold(q))), favs = shown.filter((l) => fav.includes(l.id)), rest = shown.filter((l) => !fav.includes(l.id)), main = rest.filter((l) => !l.other), other = rest.filter((l) => l.other);
   const towns = [...new Set(main.map((l) => l.city))], Row = (l) => <LibRow key={l.id} l={l} on={cur && l.id === cur.id} fav={fav.includes(l.id)} star={star} href={H(`/studieplek/${group ? 'groep/' : ''}${l.id}`)} />;
   return (
@@ -73,7 +73,8 @@ function Left({ list, cur, group, bk, setBk, mine }) {
       {favs.length ? <><h4>Favorieten</h4>{favs.map(Row)}</> : null}
       {towns.map((t) => <div key={t}><h4>{t || 'Bibliotheken'}</h4>{main.filter((l) => l.city === t).map(Row)}</div>)}
       {other.length ? <><button type="button" class="kp-more" onClick={() => setMore(!more)} aria-expanded={more || !!q}>Faculteiten en diensten<I.ChevronDown size={15} /></button>{more || q ? other.map(Row) : null}</> : null}
-      {q && !shown.length ? <p class="kp-hint">Geen bibliotheek met die naam.</p> : null}
+      {todo ? <Skel n={3} h={56} /> : null}
+      {q && !shown.length && !todo ? <p class="kp-hint">Geen bibliotheek met die naam.</p> : null}
       <a class="kp-out" href={KURT_URL} target="_blank" rel="noopener">Een laptop, camera of studio lenen kan op KURT zelf<I.ArrowUpRight size={14} /></a>
     </aside>
   );
@@ -196,6 +197,8 @@ function Frame({ group, list, lib, mine, days, w, bk, setBk, children, right }) 
     </div>
   );
 }
+/** the booking that is open; coming from your agenda it is the one you clicked */
+const useOpenBk = () => { const r = useState(S.kbk || ''); useEffect(() => { if (S.kbk) set({ kbk: null }); }, []); return r; };
 function useStart(list, want, ok) {
   const [fav] = useFav(), l = (list || []).filter(ok), last = prefs.get('last:lib');
   const cur = l.find((x) => String(x.id) === String(want)) || l.find((x) => x.id === last) || l.find((x) => fav.includes(x.id)) || l.find((x) => !x.other && openAt(x).open) || l[0] || null;
@@ -205,7 +208,7 @@ function useStart(list, want, ok) {
 
 /* ---- study places */
 function Seats({ libs, want, zone: wz }) {
-  const lib = useStart(libs, want, hasSeats), mine = useMine(), [bk, setBk] = useState(''), [seat, setSeat] = useState(0);
+  const lib = useStart(libs, want, hasSeats), mine = useMine(), [bk, setBk] = useOpenBk(), [seat, setSeat] = useState(0);
   const { data: days, err: dErr, reload: dAgain } = useData(lib ? `~kdays:${lib.id}` : null, () => api.kurt.days(lib.id, lib.types.map((t) => t.id)), 10 * MIN), w = useWhen(days), zones = lib ? zonesOf(lib) : [];
   const key = lib && w ? `~kplan:${lib.id}:${w.d}:${w.from}` : null;
   const plans = useData(key, async () => { let bad; const l = await Promise.all(zones.map((z) => api.kurt.plan(lib.id, z.id, w.d, w.from).then((p) => ({ ...p, id: z.id, name: z.name || p.name }), (e) => { bad = e; return null; }))); if (bad && !l.some(Boolean)) throw bad; return l.filter(Boolean); }, 1.5 * MIN);
@@ -271,7 +274,7 @@ function RoomPanel({ r, sel, setSel, w, h, who, setWho, onDone }) {
   );
 }
 function Rooms({ libs, want }) {
-  const lib = useStart(libs, want, hasRooms), mine = useMine(), [bk, setBk] = useState(''), [ch, setCh] = useState(null), [who, setWho] = useState([]), pre = useS().kmates;
+  const lib = useStart(libs, want, hasRooms), mine = useMine(), [bk, setBk] = useOpenBk(), [ch, setCh] = useState(null), [who, setWho] = useState([]), pre = useS().kmates;
   const { data: days, err: dErr, reload: dAgain } = useData(lib ? `~kdays:${lib.id}:g` : null, () => api.kurt.days(lib.id, [ROOM]), 10 * MIN), w = useWhen(days);
   const { data: rooms, err, reload } = useData(lib && w ? `~krooms:${lib.id}:${w.d}` : null, () => api.kurt.rooms(lib.id, w.d), MIN);
   useEffect(() => { setCh(null); }, [lib && lib.id, w && w.d]);
@@ -297,7 +300,7 @@ function Rooms({ libs, want }) {
 }
 
 export function Studieplek({ parts }) {
-  const group = parts[0] === 'groep', { data, err, loading, reload } = useLibs();
+  const group = parts[0] === 'groep', { data, err, loading, reload } = useLibs(group ? parts[1] : parts[0]);
   if (loading) return <div class="kp"><header class="kp-top"><h1>Studieplek</h1></header><div class="tabp"><Skel n={6} h={64} /></div></div>;
   if (err || !data) return <Oops icon={I.Armchair} title="Studieplek laadt niet" err={err} reload={reload} />;
   return group ? <Rooms libs={data.l} want={parts[1]} /> : <Seats libs={data.l} want={parts[0]} zone={parts[1]} />;

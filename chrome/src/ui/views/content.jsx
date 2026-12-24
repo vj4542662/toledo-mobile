@@ -224,6 +224,9 @@ function Sheet({ c, list, id, close }) {
   const x = o && o.x;
   const f = x && x.kind === 'file' ? x.file : null, film = x && (x.kind === 'video' || (f && (isFilm(f) || isSound(f)))), full = f && (String(f.ext).toLowerCase() === 'pdf' || (f.view && !isPic(f.ext))) && !api.nofull;
   useEffect(() => { const f = (e) => { if (e.key === 'Escape' && !film && !e.defaultPrevented && !document.fullscreenElement && !S.pal) { e.preventDefault(); close(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [close]);
+  // a click in a pdf gives the keyboard to Chrome's own reader, and then Esc never gets here. On our bar it is ours again; only there,
+  // because without the keyboard that reader can't copy what you selected in it
+  const mine = () => { const r = el.current, a = r && r.getRootNode().activeElement; if (a && a.tagName === 'IFRAME' && r.contains(a)) r.focus({ preventScroll: true }); };
   const leaf = all.filter((y) => isLeaf(y.x));
   // a page with several files: the arrows go through those first
   const row = leaf.flatMap(({ x: y }) => [y.id, ...inside(y)[1].map((v, i) => `${y.id}~v${i}`), ...inside(y)[0].map((f, i) => (isPic(f.file.ext) ? '' : `${y.id}~f${i}`))]).filter(Boolean), at = row.indexOf(String(id)), prev = at > 0 ? row[at - 1] : '', next = at >= 0 && row[at + 1] ? row[at + 1] : '';
@@ -232,7 +235,7 @@ function Sheet({ c, list, id, close }) {
   return (
     <div class={cx('sh', big && 'big')} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div class="sh-b" role="dialog" aria-label={ex ? ex[0] : x ? nameOf(x) : 'Onderdeel'} tabIndex={-1} ref={el}>
-        <header class="sh-h">
+        <header class="sh-h" onPointerMove={mine}>
           {x ? <KindIcon kind={kindOf(x)} size={34} /> : null}
           <span class="m"><h2 title={x ? nameOf(x) : undefined}>{ex ? ex[0] : x ? nameOf(x) : 'Niet gevonden'}</h2><small>{ex ? say(c, ex[1]) : x ? [f ? [String(f.ext || '').toUpperCase(), fsize(f.size)].filter(Boolean).join(', ') : '', where || c.title].filter(Boolean).join(' · ') : c.title}</small></span>
           {x ? <span class="sh-n">{arrow(prev, I.ChevronLeft, 'Vorige')}{arrow(next, I.ChevronRight, 'Volgende')}</span> : null}

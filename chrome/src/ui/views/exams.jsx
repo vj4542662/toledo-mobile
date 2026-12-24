@@ -5,7 +5,8 @@ import { DateBlock, Oops, Page, Room, roomText } from '../parts.jsx';
 import { useExams } from '../shell.jsx';
 import { H } from '../store.js';
 import { addDays, cap, cvars, cx, dDate, dLong, dayDiff, dayNum, dow, dowS, hm, hours, month, monthS, now, plural, sod } from '../util.js';
-import { ics, saveText } from './agenda.jsx';
+import { icsAll } from '../ics.js';
+import { saveText } from './agenda.jsx';
 import { Ask } from './faq.jsx';
 import { loketUrl } from './loket.jsx';
 import { SignOut } from './moments.jsx';
@@ -14,21 +15,25 @@ import { SignOut } from './moments.jsx';
 const periods = (l) => l.reduce((out, x) => { const g = out[out.length - 1]; if (g && dayDiff(x.start, g[g.length - 1].start) < 35) g.push(x); else out.push([x]); return out; }, []);
 const inMonths = (g) => [...new Set(g.map((x) => month(x.start)))].join(' en ');
 
+/** every day from a little before the first exam of a period to its last one, with the exams in it */
+function Strip({ g, t }) {
+  const a = addDays(sod(g[0].start), -3), b = addDays(sod(g[g.length - 1].start), 1), l = []; if (dayDiff(b, a) >= 46) return null;
+  for (let d = a; d <= b; d = addDays(d, 1)) l.push(d);
+  return <div class="xs" aria-hidden="true">{l.map((d) => { const e = g.filter((x) => dayDiff(x.start, d) === 0)[0]; return <span key={d} class={cx(e && 'e', [0, 6].includes(new Date(d).getDay()) && 'w', dayDiff(d, t) === 0 && 'now')} style={e ? cvars(e.color) : null} title={e ? `${e.title}, ${e.allDay ? 'uur volgt' : hours(e)}` : dLong(d)}><small>{dowS(d)[0]}</small><b>{dayNum(d)}</b>{dayNum(d) === 1 || d === a ? <em>{monthS(d)}</em> : null}</span>; })}</div>;
+}
+
 export function Exams() {
   const { data, loading, err, reload } = useExams(), [off, setOff] = useState(null);
   const t = now(), all = (data || []).filter((x) => !x.gone), gone = (data || []).filter((x) => x.gone), ex = all.filter((x) => x.start).sort((a, b) => a.start - b.start), open = all.filter((x) => x.choose);
   const up = ex.filter((x) => x.end > t), past = ex.filter((x) => x.end <= t), first = up[0], groups = periods(up);
-  const ap = <><Btn icon={I.CreditCard} href={loketUrl('zr_0363')} newTab title="Je examenkaart maak je in KU Loket zelf, in een nieuw tabblad">Examenkaart</Btn>{up.length ? <Btn icon={I.CalendarPlus} onClick={() => saveText('Examens.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Toledo voor Chrome//NL', ...up.map((x) => ics({ ...x, title: 'Examen ' + x.title }).split('\r\n').slice(3, -1).join('\r\n')), 'END:VCALENDAR'].join('\r\n'), 'text/calendar')}>In mijn agenda</Btn> : null}</>;
+  const ap = <><Btn icon={I.CreditCard} href={loketUrl('zr_0363')} newTab title="Je examenkaart maak je in KU Loket zelf, in een nieuw tabblad">Examenkaart</Btn>{up.length ? <Btn icon={I.CalendarPlus} onClick={() => saveText('Examens.ics', icsAll(up.map((x) => ({ ...x, title: 'Examen ' + x.title }))), 'text/calendar')}>In mijn agenda</Btn> : null}</>;
   if (loading) return <Page title="Examens"><Skel n={5} h={80} /></Page>;
   if (err) return <Oops title="Je examens laden niet" err={err} reload={reload} />;
-  // the strip: every day from a little before the first exam to the last one of that period
-  const strip = []; if (up.length) { const p = groups[0], a = addDays(sod(first.start), -3), b = addDays(sod(p[p.length - 1].start), 1); if (dayDiff(b, a) < 46) for (let d = a; d <= b; d = addDays(d, 1)) strip.push(d); }
   return (
     <Page title="Examens" acts={ap} sub={first ? `Nog ${plural(up.length, 'examen', 'examens')}. Het eerste is ${dayDiff(first.start, t) === 0 ? 'vandaag' : dayDiff(first.start, t) === 1 ? 'morgen' : `op ${dLong(first.start)}, over ${dayDiff(first.start, t)} dagen`}.` : 'Je examenrooster komt hier zodra het bekend is.'}>
       {open.map((x) => <div class="nt" key={x.id} style={{ marginBottom: 14 }}><span class="nt-i"><I.GraduationCap size={22} /></span><div class="m"><b>Kies een examenmoment voor {x.title}</b><p>{x.choose.n ? `${plural(x.choose.n, 'moment is', 'momenten zijn')} mogelijk. ` : ''}Dat kan tot en met {dLong(x.choose.until)}. Een moment kan intussen vol geraken.</p></div><Btn kind="pri" href={H('/examens/kiezen/' + x.id)}>Moment kiezen</Btn></div>)}
-      {strip.length ? <div class="xs" aria-hidden="true">{strip.map((d) => { const e = up.filter((x) => dayDiff(x.start, d) === 0)[0]; return <span key={d} class={cx(e && 'e', [0, 6].includes(new Date(d).getDay()) && 'w', dayDiff(d, t) === 0 && 'now')} style={e ? cvars(e.color) : null} title={e ? `${e.title}, ${hours(e)}` : dLong(d)}><small>{dowS(d)[0]}</small><b>{dayNum(d)}</b>{dayNum(d) === 1 || d === strip[0] ? <em>{monthS(d)}</em> : null}</span>; })}</div> : null}
       <div>
-          {up.length ? groups.map((g) => <section key={g[0].id}>{groups.length > 1 ? <div class="sec"><h2>{cap(inMonths(g))}</h2><span class="sub small">{plural(g.length, 'examen', 'examens')}</span></div> : null}<div class="xl">{g.map((x, i) => {
+          {up.length ? groups.map((g) => <section key={g[0].id}>{groups.length > 1 ? <div class="sec"><h2>{cap(inMonths(g))}</h2><span class="sub small">{plural(g.length, 'examen', 'examens')}</span></div> : null}<Strip g={g} t={t} /><div class="xl">{g.map((x, i) => {
             const from = i ? sod(g[i - 1].start) : sod(t), gap = dayDiff(x.start, from) - (i ? 1 : 0), o = x.out && x.out.ok && t >= x.out.from && t <= x.out.until;
             return (
               <div key={x.id} style={cvars(x.color)}>

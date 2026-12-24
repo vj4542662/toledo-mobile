@@ -39,14 +39,20 @@ export function openAt(l, t = now()) {
 const slow = pool(6), soft = (p) => p.catch((e) => { if (e.auth) throw e; return null; });
 const place = (u) => { const m = /query=(-?[\d.]+)(?:%2C|,)(-?[\d.]+)/i.exec(str(u)); return m ? `${m[1]},${m[2]}` : ''; };
 const abs = (u) => { try { return u ? new URL(u, KURT + '/').href : ''; } catch { return ''; } };
-export async function libs(old) {
+/** the first time, first: the ones you go to, and more(all) once the others are there too; until then todo tells that some are missing */
+export async function libs(old, first = [], more) {
   const day = ymd(now()), keep = new Map(((old && old.day === day && old.l) || []).filter((l) => l.known).map((l) => [l.id, l]));
   const tiles = list(await get('/tiles')), l = tiles.flatMap((t) => list(t.locations).map((x) => ({ id: x.id, name: str(x.unit), city: CITY[t.name] || str(t.name), other: t.tileGroup !== 1, img: abs(x.thumbnailUrl) })));
-  return { day, l: await Promise.all(l.map((x) => slow(async () => {
+  const look = (part) => Promise.all(part.map((x) => slow(async () => {
     const k = keep.get(x.id), [d, ty, o] = await Promise.all([k ? null : soft(get('/locations/' + x.id)), k ? null : soft(get('/resourcetypes?locationId=' + x.id)), soft(get('/occupancies/' + x.id))]);
     const more = k ? { known: true, address: k.address, hours: k.hours, shut: k.shut, pin: k.pin, zones: k.zones, types: k.types, big: k.big } : { known: !!d && !!ty, address: str(d && d.address), hours: str(d && d.openingHoursToday), shut: !!(d && d.closedToday), pin: place(d && d.navigationUrl), big: abs(d && d.fullImageUrl), zones: list(d && d.zones).map((z) => ({ id: z.id, name: str(z.name), types: list(z.resourceTypeIds) })), types: list(ty).map((t) => ({ id: t.id, name: TYPES[t.id] || str(t.name) })) };
     return { ...x, ...more, occ: o && o.capacity ? { cap: o.capacity, used: o.occupancy, free: Math.max(0, o.capacity - o.occupancy), pct: Math.min(100, Math.round((o.occupancy / o.capacity) * 100)), shut: !!o.closed } : null };
-  }))) };
+  })));
+  const mine = l.filter((x) => first.some((id) => String(id) === String(x.id))), top = [...mine, ...l.filter((x) => !x.other && !mine.includes(x)).slice(0, Math.max(0, 5 - mine.length))];
+  if (old || !more || top.length >= l.length) return { day, l: await look(l) };
+  const a = await look(top), put = (b) => { const m = new Map([...a, ...b].map((x) => [x.id, x])); return l.map((x) => m.get(x.id)).filter(Boolean); };
+  look(l.filter((x) => !top.includes(x))).then((b) => more({ day, l: put(b) }), () => more({ day, l: put([]) }));
+  return { day, l: put([]), todo: true };
 }
 const main = (types) => [302, 303, 1, 5, 6, 55, 131].find((t) => list(types).includes(t)) || list(types)[0] || 302;
 /** the days and hours you can start: [{d, t: [minutes]}] */

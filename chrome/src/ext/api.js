@@ -116,7 +116,7 @@ chrome.storage.onChanged.addListener((c, a) => { if (a !== 'local' || document.h
 /* ---- KURT and KU Leuven Print: each signs you in through its own start page when that is needed */
 const through = (at, m) => Object.fromEntries(Object.entries(m).map(([k, f]) => [k, (...a) => within(at, true)(() => f(...a))]));
 const { libs, days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck } = KU;
-const kurt = through('kurt', { libs: () => libs((data.get('kurt:libs') || {}).v), days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck });
+const kurt = through('kurt', { libs: (first, more) => libs((data.get('kurt:libs') || {}).v, first, more), days, plan, seat, rooms, bookings, libOfSeat, find, me: kme, person, book, cancel, editable, change, check: kcheck });
 const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 const PIECE = 3 * 1024 * 1024, turn = pool(1); // the service worker holds one file at a time
 /** hands a file to the service worker, which sends it on; the answer is the name it has there */

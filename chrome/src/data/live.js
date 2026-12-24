@@ -3,6 +3,7 @@
 import * as P from './portal.js';
 import * as U from './ultra.js';
 import * as K from './loket.js';
+import { bookings } from './kurt.js';
 import * as Y from './isp.js';
 import * as X from './services.js';
 import { sheet } from './guide.js';
@@ -24,6 +25,8 @@ function part(k, ttl, fn) {
   return going.get(k);
 }
 const kept = (k) => { const d = disk.get(k); return d && d.v; };
+/** the last time this was asked nobody answered, so what you see is from before */
+export const old = (k) => bad.has(k);
 const ok = (p) => p.then((v) => v, () => undefined);
 /** the answers that came; when nothing came at all, the reason */
 async function some(...l) { const r = await Promise.allSettled(l); if (r.every((x) => x.status === 'rejected')) throw (r.find((x) => x.reason && x.reason.auth) || r[0]).reason; return r.map((x) => (x.status === 'fulfilled' ? x.value : undefined)); }
@@ -73,7 +76,7 @@ export async function course(pk) {
   return { eid: '', lu, pk, title: P.cleanTitle(x.title), code: P.codeOf(x.title, lu), color: 0, fav: false, sem: 0, year: '', kind: P.codeOf(x.title, lu) ? 'vak' : 'community', open: true, role: 'Student', staff: [], ects: P.codeOf(x.title, lu) ? `${JOURNEY}/ects?batchUid=${encodeURIComponent(lu)}` : '', sp: 0, link: '' };
 }
 /** teachers and course page: they hardly ever change, so they are looked up once a week, after the list is there */
-const slow = pool(3);
+const slow = pool(3), few = pool(4);
 let mored = false;
 async function more(l) {
   if (mored) return; mored = true;
@@ -112,6 +115,8 @@ const whole = (l) => { const e = kept('ex-end') || []; return (l || []).map((x) 
 const myExams = async () => { const l = await part('ex', 10 * MIN, () => withLoket(K.exams)); await ends(l); return whole(l); };
 export const exams = async () => give(await myExams());
 const span = () => { const y = acYear(); return [new Date(y, 8, 14).getTime(), new Date(y + 1, 8, 20).getTime()]; };
+/** your study places and group rooms, as KURT gave them the last time */
+const seats = () => (kept('kurt:mine') || []).map((b) => ({ id: 'plek-' + b.id, bk: b.id, kind: 'plek', start: b.start, end: b.end, title: `${b.room ? 'Groepsruimte' : 'Studieplek'} in ${b.unit || 'de bibliotheek'}`, form: b.name, place: '', pk: '', code: '', color: 0 }));
 function compose() {
   const near = kept('ag-near'), all = kept('ag-all'), ex = whole(kept('ex')).filter((x) => !x.gone), cal = kept('ag-bb') || [], ev = kept('ev') || [], N = nums();
   const les = [...((near && near.l) || []), ...((all || []).filter((x) => !near || x.start < near.a || x.start >= near.b))], days = new Set(ex.filter((x) => x.start).map((x) => x.code + new Date(x.start).toDateString()));
@@ -120,7 +125,7 @@ function compose() {
   cal.forEach((x) => { if (x.kind !== 'deadline') { out.push(x.pk ? { ...give([x])[0], form: x.form } : { color: 0, code: '', ...x }); return; } const g = (kept('gr:' + x.pk) || []).find((y) => y.id === x.col); dl.set(key(x.pk, x.start) + x.title, { ...give([x])[0], title: x.title, cid: (g && g.cid) || '', done: !!g && (g.status !== 'open'), what: g && g.cat === 'Test' ? 'quiz' : x.what }); });
   // the portal names the same deadlines; it also knows them while Blackboard is signed out
   ev.filter((e) => e.kind === 'due').forEach((e) => { const pk = e.pk || N[e.lu] || '', same = [...dl.values()].find((d) => d.pk === pk && Math.abs(d.start - e.date) < 6e4 && (d.title === e.title || e.title.includes(d.title) || d.title.includes(e.title))); if (same) { if (!same.cid) same.cid = e.cid; } else if (pk || e.lu) dl.set(e.id, { ...give([{ id: 'due-' + e.id, kind: 'deadline', what: 'task', start: e.date, end: e.date, title: e.title, form: 'Deadline', pk: pk || e.lu, cid: e.cid }])[0], title: e.title }); });
-  return [...out, ...dl.values()].sort((a, b) => a.start - b.start || a.end - b.end);
+  return [...out, ...dl.values(), ...seats()].sort((a, b) => a.start - b.start || a.end - b.end);
 }
 /** what is missing from the agenda, or older than it looks. An empty day must never mean that a service didn't answer. */
 const lacks = () => mutate('~lacks', [['les', 'ag-near'], ['examen', 'ex'], ['deadline', 'ag-bb']].filter(([, k]) => bad.has(k)).map(([what, k]) => ({ what, ...bad.get(k) })));
@@ -128,6 +133,7 @@ export async function agenda() {
   const t = Date.now(), a = addDays(monday(t), -7), b = addDays(a, 63), [y0, y1] = span();
   await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await withLoket(() => K.lessons(a, addDays(b, -1))) })), ok(myExams()), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));
   lacks();
+  ok(part('kurt:mine', 10 * MIN, () => within('kurt')(bookings))).then(redo); // KURT is slower to let you in, so nothing waits for it
   setTimeout(async () => {
     const cal = kept('ag-bb') || [], pks = [...new Set(cal.filter((x) => x.kind === 'deadline' && x.start > t - 7 * DAY).map((x) => x.pk))].slice(0, 12);
     await Promise.all([ok(part('ag-all', 6 * HOUR, () => withLoket(() => K.lessons(y0, y1)))), ...pks.map((pk) => ok(grades(pk, 10 * MIN)))]);
@@ -135,7 +141,8 @@ export async function agenda() {
   }, 0);
   return compose();
 }
-const redo = () => mutate('agenda', compose);
+/** puts the agenda together again from what is here */
+export const redo = () => { if (peek('agenda') || kept('agenda')) mutate('agenda', compose); };
 export async function addItem(x) {
   const r = x.id ? await U.editItem(x.id, x) : await U.addItem(x), l = (kept('ag-bb') || []).filter((y) => y.id !== x.id), id = (r && r.id) || x.id;
   disk.set('ag-bb', { v: [...l, { id, kind: 'eigen', form: 'Eigen item', title: x.title, note: x.note, start: x.start, end: x.end, pk: '', place: '' }], ts: Date.now() }); return { id };
@@ -185,6 +192,12 @@ export const reply = async (pk, id, m, t) => U.reply(pk, topic(pk, id).fid, m.id
 export const canStart = (pk) => part('can:' + pk, DAY, () => U.canStart(pk));
 export const grades = async (pk, ttl = 0) => part('gr:' + pk, ttl, async () => U.grades(pk, await meId()));
 export const feedback = async (pk, col) => U.feedback(pk, col, await meId());
+/** unread messages in all your open courses and communities together; a course that doesn't answer counts for nothing */
+export async function unread() {
+  const l = (await courses()).filter((c) => c.open), n = await Promise.all(l.map((c) => few(() => U.unread(c.pk)).catch((e) => { if (e.auth) throw e; return null; })));
+  if (l.length && n.every((x) => x === null)) throw new NetError('geen antwoord');
+  return n.reduce((s, x) => s + (x || 0), 0);
+}
 export const conversations = async (pk) => U.conversations(pk, await meId());
 export const conversation = async (pk, id) => U.conversation(pk, id, await meId());
 export const mailRules = (pk) => part('cr:' + pk, DAY, () => U.mailRules(pk));
@@ -218,7 +231,7 @@ export async function color(c, i) { try { if (!c.eid) throw 0; await P.colour(c.
 /** the ECTS sheet of a course: the year of the course itself, or this year */
 export const guide = (c) => part(`ects:${c.code}:${c.year || acYear()}`, 14 * DAY, () => sheet(c.code, c.year || acYear()));
 export const links = () => part('links', DAY, P.links);
-export const linkOf = (n) => (kept('links') || {})[n] || '';
+const linkOf = (n) => (kept('links') || {})[n] || '';
 /* ---- addresses of the original, for what only the original can do */
 const o = (p) => ULTRA + '/ultra/' + p;
 export const taskUrl = (pk, x) => o(`courses/${pk}/assessment/${x.id}/overview?courseId=${pk}`);

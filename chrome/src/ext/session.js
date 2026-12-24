@@ -24,27 +24,47 @@ const TRY = {
   print: balance,
 };
 const inside = async (at) => { try { await TRY[at](); return true; } catch (e) { return !e.auth && e.status > 0; } };
+/** signing in goes over several pages, each sending you on to the next. As soon as one stays, we look whether you are in; no new page for 3 s: it won't work */
 async function frame(at) {
-  const f = document.createElement('iframe'); f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.style.display = 'none'; f.src = DOOR[at]; document.body.appendChild(f);
-  try { for (const ms of [1200, 1500, 2500, 3500]) { await wait(ms); if (await inside(at)) return true; } return false; } finally { f.remove(); }
+  const f = document.createElement('iframe'); f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.style.display = 'none';
+  let n = 0, seen = 0, t = Date.now(); const end = t + 12e3;
+  f.addEventListener('load', () => { n++; t = Date.now(); }); f.src = DOOR[at]; document.body.appendChild(f);
+  try {
+    while (Date.now() < end) {
+      await wait(100); const still = Date.now() - t;
+      if (n > seen && still > 300) { seen = n; if (await inside(at)) return true; } else if (n === seen && still > (n ? 3e3 : 6e3)) break;
+    }
+    return await inside(at);
+  } finally { f.remove(); }
 }
 const tab = (at) => chrome.runtime.sendMessage({ op: 'visit', at }).then((r) => !!(r && r.ok) && inside(at), () => false);
 /** are you still signed in on the site you are looking at? */
 const here = () => ask(HERE === 'portal' ? PORTAL + '/portal/api/user' : ULTRA + '/learn/api/v1/users/me').then(() => true, (e) => !e.auth);
-const waking = {}, slept = {}, seen = {};
-function wake(at, asked) {
-  if (waking[at]) return waking[at];
-  if (Date.now() - (slept[at] || 0) < (asked ? 8e3 : 6e4)) return Promise.resolve(false);
-  waking[at] = (async () => {
-    if (!(await here())) { slept[at] = Date.now(); return false; } // then the others won't let you in either: first this one, see watch()
-    if (at === 'loket') await chrome.runtime.sendMessage({ op: 'tidy' }).catch(() => {}); // signing in there leaves cookies behind, too many and it refuses everything
-    if (HERE === 'portal' && await frame(at)) return true;
-    // a tab, even for a moment, only when you are waiting for the answer
-    if (asked && Date.now() - (seen[at] || 0) > 5 * 6e4) { seen[at] = Date.now(); if (await tab(at)) return true; }
-    slept[at] = Date.now(); return false;
-  })().finally(() => { delete waking[at]; });
-  return waking[at];
+const busy = {}, shut = {}, seen = {}, NO_FRAME = 'tmx-tab:';
+/** everybody who asks for the same thing at the same time waits for the one answer */
+const share = (k, f) => busy[k] || (busy[k] = f().finally(() => { delete busy[k]; }));
+/** without you noticing: 'in', 'out' when you are signed out here too, or 'shut' */
+function quiet(at, asked) {
+  const s = shut[at]; if (s && Date.now() - s.t < (asked ? 8e3 : 6e4)) return Promise.resolve(s.r);
+  return share(at, async () => {
+    let r = 'shut';
+    if (!(await here())) r = 'out'; // then the others won't let you in either: first this one, see watch()
+    else {
+      if (at === 'loket') await chrome.runtime.sendMessage({ op: 'tidy' }).catch(() => {}); // signing in there leaves cookies behind, too many and it refuses everything
+      if (HERE === 'portal' && Date.now() - (Number(localStorage.getItem(NO_FRAME + at)) || 0) > 3 * 864e5 && await frame(at)) r = 'in';
+    }
+    if (r === 'in') delete shut[at]; else shut[at] = { r, t: Date.now() };
+    return r;
+  });
 }
+/** with a tab that is open for a moment: only when you are waiting for the answer, and not again and again */
+const loud = (at) => share('tab ' + at, async () => {
+  if (Date.now() - (seen[at] || 0) < 5 * 6e4) return inside(at);
+  seen[at] = Date.now(); const ok = await tab(at);
+  if (ok && HERE === 'portal') localStorage.setItem(NO_FRAME + at, String(Date.now())); // the hidden frame is no use for this one: straight to the tab the next days
+  return ok;
+});
+const wake = async (at, asked) => { const r = await quiet(at, asked); return r === 'in' || (r === 'shut' && !!asked && loud(at)); };
 /** asked: you are waiting for this, it is not a refresh in the background */
 export const within = (at, asked) => async (fn) => { try { return await fn(); } catch (e) { if (!e.auth || e.at !== at || !(await wake(at, asked))) throw e; return fn(); } };
 export const withLoket = within('loket');

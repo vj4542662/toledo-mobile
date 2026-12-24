@@ -4,24 +4,29 @@ import { APPS, FAVS, LOKET, appById, loketTo } from './apps.js';
 import { Avatar, IconBtn, I, KindIcon, Logo, Mark, MenuItem, Pop, Tag, extKind } from './kit.jsx';
 import { ispState } from './notices.js';
 import { isNew, mailLink } from './parts.jsx';
-import { api, go, H, peek, S, savePref, set, toast, useData, useS } from './store.js';
+import { api, go, H, mutate, peek, S, savePref, set, toast, useData, useKept, useS } from './store.js';
 import { newer } from '../ext/version.js';
 import { QUESTIONS } from './views/faq.jsx';
 import { cvars, cx, fold, matches, modKey, words } from './util.js';
 
 export const useCourses = () => useData('courses', () => api.courses(), 5 * 6e4);
-/** one question to all your open courses together: ask(pk) gives rows with their pk. A course that does not answer keeps what it had;
-    it is only an error when you are signed out or when none of them answers. */
+/** one question to all your open courses together: ask(pk) gives rows with their pk. A course that does not answer keeps what it had, and is
+    named in miss: [{c, old}], old when you still see what it had. It is only an error when you are signed out or when none of them answers. */
 export function useAll(k, ask, ttl, kinds = ['vak']) {
   const { data: courses, err: no, reload: again } = useCourses(), open = useMemo(() => (courses || []).filter((c) => c.open && kinds.includes(c.kind)), [courses]);
   const { data, err, reload } = useData(open.length ? k : null, async () => {
-    let bad = null, n = 0;
-    const l = await Promise.all(open.map((c) => ask(c.pk).then((r) => { n++; return r; }, (e) => { if (!bad || e.auth) bad = e; return (peek(k) || []).filter((x) => x.pk === c.pk); })));
+    let bad = null, n = 0; const miss = [];
+    const l = await Promise.all(open.map((c) => ask(c.pk).then((r) => { n++; if (api.old && api.old(`${k}:${c.pk}`)) miss.push({ pk: c.pk, old: true }); return r; }, (e) => {
+      if (e.status === 403 || e.status === 404) { n++; return []; } // this course doesn't use it
+      if (!bad || e.auth) bad = e;
+      const was = (peek(k) || []).filter((x) => x.pk === c.pk); miss.push({ pk: c.pk, old: was.length > 0 }); return was;
+    })));
     if (bad && (bad.auth || !n)) throw bad;
+    mutate('miss:' + k, miss);
     return l.flat();
-  }, ttl);
+  }, ttl), miss = useKept('miss:' + k);
   const got = data || (courses && !open.length ? [] : undefined);
-  return { data: got, open, courses, loading: !got && !err && !no, err: got ? null : err || no, reload: err ? reload : again };
+  return { data: got, open, courses, miss: (miss || []).flatMap((m) => { const c = open.find((x) => x.pk === m.pk); return c ? [{ c, old: m.old }] : []; }), loading: !got && !err && !no, err: got ? null : err || no, reload: no || !open.length ? again : reload };
 }
 export const useMe = () => useData('me', () => api.me(), 36e5);
 export const useUpdates = () => useData('updates', () => api.updates(), 6e4);
@@ -46,6 +51,7 @@ export function Side() {
   const unread = (ups || []).filter(isNew);
   const per = {}; unread.forEach((u) => { if (u.pk) per[u.pk] = (per[u.pk] || 0) + 1; });
   const st = ispState(isp);
+  const { data: msgs } = useData(api.unread ? 'unread' : null, () => api.unread(), 3 * 6e4);
   return (
     <aside class="side">
       <div class="brand"><a href={H('/')} title="Naar de startpagina"><Logo size={34} /><span>Toledo</span></a><IconBtn icon={I.PanelLeft} label="Zijbalk smaller maken" size={18} onClick={() => savePref('mini', true)} /></div>
@@ -53,8 +59,8 @@ export function Side() {
         <Item p="/" icon={I.House}>Vandaag</Item>
         <Item p="/agenda" icon={I.CalendarDays}>Agenda</Item>
         <Item p="/updates" icon={I.Bell} n={unread.length}>Updates</Item>
-        <Item p="/berichten" icon={I.MessageCircle}>Berichten</Item>
-        <Item p="/cijfers" icon={I.Award}>Cijfers</Item>
+        <Item p="/berichten" icon={I.MessageCircle} n={msgs}>Berichten</Item>
+        <Item p="/cijfers" icon={I.Award} n={unread.filter((u) => u.kind === 'gradebook').length}>Cijfers</Item>
         <div class="nh"><span>Mijn vakken</span><IconBtn icon={I.Plus} label="Inschrijven voor een cursus of community" onClick={() => go('/inschrijven')} /></div>
         {sideCourses(courses).map((c) => <Item p={`/vak/${c.pk}`} color={c.color} n={per[c.pk]}>{c.title}</Item>)}
         <Item p="/vakken" icon={I.Layers}>Alle vakken</Item>
@@ -70,7 +76,8 @@ export function Side() {
 }
 
 export const AppIcon = ({ a }) => <i class="ai" style={{ '--a': a.c }}><a.i /></i>;
-const appHref = (a) => (a.p ? H(a.p) : (api.linkOf && api.linkOf(a.link)) || a.url || '#');
+/** where an app opens: a page of ours, or the address Toledo's own menu has for it. '' when that menu doesn't give you this one: then it isn't shown */
+export function useAppTo() { const { data: l } = useData(api.links ? '~links' : null, () => api.links(), 36e5); return (a) => (a.p ? H(a.p) : (l || {})[a.link] || a.url || ''); }
 
 /** like the dots at the top right of Google: your favourites first, then everything else */
 function Launcher() {
@@ -78,7 +85,7 @@ function Launcher() {
   const list = favs || FAVS;
   const [edit, setEdit] = useState(false);
   const [drag, setDrag] = useState(null);
-  const { data: mail } = useData('mail', () => api.mail(), 3 * 6e4);
+  const { data: mail } = useData('mail', () => api.mail(), 3 * 6e4), to = useAppTo();
   const save = (l) => savePref('favs', l);
   const App = ({ a, fav }) => {
     const body = <><AppIcon a={a} />{a.n}{edit ? <span class={cx('st', fav && 'on')}>{fav ? <I.Check /> : <I.Plus />}</span> : null}</>;
@@ -87,16 +94,16 @@ function Launcher() {
         onDragOver={(e) => { if (!fav || !drag || drag === a.id) return; e.preventDefault(); const l = list.filter((x) => x !== drag); l.splice(list.indexOf(a.id), 0, drag); if (l.join() !== list.join()) save(l); }}
         onClick={() => save(fav ? list.filter((x) => x !== a.id) : [...list, a.id])} aria-pressed={!!fav}>{body}</button>;
     }
-    return <a class="ap" {...(a.id === 'mail' ? mailLink() : a.p ? { href: H(a.p) } : { href: appHref(a), target: '_blank', rel: 'noopener' })}>{body}{a.badge === 'mail' && mail && mail.unread ? <b class="bdg-a">{mail.unread > 99 ? '99+' : mail.unread}</b> : null}</a>;
+    return <a class="ap" {...(a.id === 'mail' ? mailLink() : a.p ? { href: H(a.p) } : { href: to(a), target: '_blank', rel: 'noopener' })}>{body}{a.badge === 'mail' && mail && mail.unread ? <b class="bdg-a">{mail.unread > 99 ? '99+' : mail.unread}</b> : null}</a>;
   };
-  const rest = APPS.filter((a) => !list.includes(a.id));
+  const rest = APPS.filter((a) => !list.includes(a.id) && to(a));
   return (
     <Pop class="apps-p" button={({ open, toggle }) => <IconBtn icon={I.Grip} label="Apps" size={22} on={open} onClick={() => { setEdit(false); toggle(); }} />}>
       {(close) => (
         <div class="apps-x" onClick={(e) => { if (!edit && e.target.closest('a')) close(); }}>
           <div class="apps-c">
             <div class="apps-h"><span>{edit ? 'Kies en versleep je favorieten' : 'Jouw favorieten'}</span><IconBtn icon={edit ? I.Check : I.Pencil} size={17} label={edit ? 'Klaar' : 'Favorieten aanpassen'} onClick={() => setEdit(!edit)} /></div>
-            <div class="apps-g">{list.map(appById).filter(Boolean).map((a) => <App key={a.id} a={a} fav />)}</div>
+            <div class="apps-g">{list.map(appById).filter((a) => a && to(a)).map((a) => <App key={a.id} a={a} fav />)}</div>
           </div>
           {rest.length ? <div class="apps-c"><div class="apps-h"><span>Meer apps</span></div><div class="apps-g">{rest.map((a) => <App key={a.id} a={a} />)}</div></div> : null}
         </div>
@@ -159,7 +166,7 @@ export function Palette() {
   const [i, setI] = useState(0);
   const [dq, setDq] = useState('');
   const inp = useRef(null), lst = useRef(null);
-  const { data: courses } = useCourses();
+  const { data: courses } = useCourses(), to = useAppTo();
   useEffect(() => { inp.current.focus(); }, []);
   useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 220); return () => clearTimeout(t); }, [q]);
   const { data: hits, busy, err } = useData(dq.length > 1 ? 'zoek:' + fold(dq) : null, () => api.search(dq), 5 * 6e4);
@@ -176,7 +183,7 @@ export function Palette() {
     add('Vakken', cs.filter((c) => matches(c.title + ' ' + c.code, q)).sort((a, b) => rank(a.title) - rank(b.title)).slice(0, 5).map((c) => ({ t: c.title, s: c.code || 'Community', h: H(`/vak/${c.pk}`), col: c.color })));
     const scr = SCREENS.filter((s) => matches(s[0] + ' ' + s[3], q)).map(([t, p, ic]) => ({ t, h: H(p), ic }));
     const lk = LOKET.flatMap((g) => g.items).filter((x) => matches(x.n + ' ' + x.d, q)).map((x) => ({ t: x.n, s: x.d, h: loketTo(x, H).href, ic: x.i, ext: !!x.web }));
-    const ap = APPS.filter((a) => !a.p && matches(a.n, q)).map((a) => ({ t: a.n, h: appHref(a), app: a, ext: true }));
+    const ap = APPS.filter((a) => !a.p && to(a) && matches(a.n, q)).map((a) => ({ t: a.n, h: to(a), app: a, ext: true }));
     add('Schermen en apps', [...scr, ...ap, ...lk.filter((l) => !scr.some((s) => s.h === l.h))].slice(0, 5));
     add('Veelgestelde vragen', QUESTIONS.filter((x) => matches(x.q + ' ' + x.more, q)).slice(0, 3).map((x) => ({ t: x.q, h: H(x.p), ic: x.icon })));
     add('In je vakken', (hits && dq === q.trim() ? hits : []).slice(0, 8).map((x) => ({ t: x.title, s: [x.course, x.path].filter(Boolean).join(' · '), h: x.url || H(x.p || `/vak/${x.pk}/inhoud/${x.cid}`), ext: !!x.url, kind: x.kind, k2: x.ext })));

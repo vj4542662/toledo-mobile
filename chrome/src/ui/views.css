@@ -33,7 +33,7 @@ a.room{color:var(--accent)}a.room:hover{text-decoration:underline}
 .hd{padding:26px 32px 18px;border-bottom:1px solid var(--sep)}
 .hd.row{display:flex;align-items:flex-end;gap:16px}
 .hd h1{font-size:24px;line-height:30px;font-weight:800;letter-spacing:-.55px}.hd p{color:var(--sub);margin-top:2px}
-.hd .acts{display:flex;gap:8px}
+.hd .acts{display:flex;gap:8px}.hd>.note{margin-top:14px}
 
 /* ---- list left, reading right */
 .split{flex:1;min-height:0;display:grid;grid-template-columns:var(--sw) 9px minmax(0,1fr)}

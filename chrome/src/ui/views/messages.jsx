@@ -1,10 +1,10 @@
 /* Berichten: the conversations of one course, or of all courses together. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Btn, Dot, Empty, Find, I, Modal, Note, Skel } from '../kit.jsx';
-import { Html, Oops, Split, useNarrow } from '../parts.jsx';
+import { Html, Missing, Oops, Split, useNarrow } from '../parts.jsx';
 import { plain, toHtml } from '../clean.js';
 import { useAll, useCourses, useMe } from '../shell.jsx';
-import { api, go, H, mutate, toast, useData } from '../store.js';
+import { api, go, H, mutate, S, set, toast, useData } from '../store.js';
 import { ago, cap, cx, dLong, dayDiff, hm, matches, now, plural, say } from '../util.js';
 import { Compose } from './discussions.jsx';
 
@@ -13,12 +13,13 @@ const lastOf = (v) => v.last || (v.msgs && v.msgs[v.msgs.length - 1]);
 /** may you write to someone in this course, or only answer? The teacher decides. */
 const useRules = (pk) => useData(pk && api.mailRules ? 'mr:' + pk : null, () => api.mailRules(pk), 36e5).data;
 
-export function NewMessage({ pk, onClose }) {
+/** with: who it goes to, when you come from a group */
+export function NewMessage({ pk, onClose, with: who }) {
   const { data: courses } = useCourses();
   const [cid, setCid] = useState(pk || '');
   const { data: ppl, loading } = useData(cid ? 'ppl:' + cid : null, () => api.people(cid), 6e5);
   const { data: me } = useMe();
-  const [q, setQ] = useState(''), [to, setTo] = useState([]);
+  const [q, setQ] = useState(''), [to, setTo] = useState(who || []);
   const rules = useRules(cid), shut = rules && !rules.create, key = (p) => p.id || p.name;
   const left = (ppl || []).filter((p) => !p.me && !(rules && rules.staffOnly && !p.staff) && !to.some((x) => key(x) === key(p)) && matches(p.name, q)).slice(0, 7);
   const send = async (t) => {
@@ -69,12 +70,13 @@ function Thread({ v, pk, c }) {
 }
 
 export function Inbox({ list, base, pk, id, courses, one }) {
-  const [q, setQ] = useState(''), [form, setForm] = useState(false);
+  const [q, setQ] = useState(''), [who] = useState(() => (one && S.mto && S.mto.pk === pk ? S.mto.l : null)), [form, setForm] = useState(who && who.length ? 'group' : '');
+  useEffect(() => { if (S.mto) set({ mto: null }); }, []);
   const cur = list.find((v) => v.id === id) || list[0];
   const cOf = (v) => (courses || []).find((c) => c.pk === (v.pk || pk));
   const nar = useNarrow(), rules = useRules(one ? pk : ''), may = !rules || rules.create;
-  useEffect(() => { if (!cur || !cur.unread || (nar && !id)) return undefined; const k = cur.pk || pk; const t = setTimeout(() => { mutate('conv:' + k, (l) => (l || []).map((x) => (x.id === cur.id ? { ...x, unread: 0 } : x))); mutate('conv', (l) => (l ? l.map((x) => (x.id === cur.id ? { ...x, unread: 0 } : x)) : l)); mutate('n:' + k, (n) => (n ? { ...n, conv: Math.max(0, n.conv - cur.unread) } : n)); if (api.readConversation) api.readConversation(k, cur.id).catch(() => {}); }, 1200); return () => clearTimeout(t); }, [cur && cur.id, id, nar]);
-  const btn = may ? <Btn kind="pri" icon={I.PenLine} onClick={() => setForm(true)} class="wide">Nieuw bericht</Btn> : null;
+  useEffect(() => { if (!cur || !cur.unread || (nar && !id)) return undefined; const k = cur.pk || pk; const t = setTimeout(() => { mutate('conv:' + k, (l) => (l || []).map((x) => (x.id === cur.id ? { ...x, unread: 0 } : x))); mutate('conv', (l) => (l ? l.map((x) => (x.id === cur.id ? { ...x, unread: 0 } : x)) : l)); mutate('n:' + k, (n) => (n ? { ...n, conv: Math.max(0, n.conv - cur.unread) } : n)); mutate('unread', (n) => (n ? Math.max(0, n - cur.unread) : n)); if (api.readConversation) api.readConversation(k, cur.id).catch(() => {}); }, 1200); return () => clearTimeout(t); }, [cur && cur.id, id, nar]);
+  const btn = may ? <Btn kind="pri" icon={I.PenLine} onClick={() => setForm('new')} class="wide">Nieuw bericht</Btn> : null;
   return (
     <>
       {list.length ? (
@@ -87,8 +89,8 @@ export function Inbox({ list, base, pk, id, courses, one }) {
             })}</div>
           </>
         )}><Thread v={cur} pk={cur.pk || pk} c={cOf(cur)} key={cur.id} /></Split>
-      ) : <Empty icon={I.MessageCircle} title="Nog geen berichten" action={may ? <Btn kind="pri" icon={I.PenLine} onClick={() => setForm(true)}>Nieuw bericht</Btn> : null}>{may ? `Stuur een bericht aan een lesgever of een medestudent uit ${one ? 'dit vak' : 'een van je vakken'}.` : 'Als iemand je in dit vak een bericht stuurt, kan je hier antwoorden. Zelf een nieuw bericht beginnen, laat dit vak niet toe.'}</Empty>}
-      {form ? <NewMessage pk={one ? pk : ''} onClose={() => setForm(false)} /> : null}
+      ) : <Empty icon={I.MessageCircle} title="Nog geen berichten" action={may ? <Btn kind="pri" icon={I.PenLine} onClick={() => setForm('new')}>Nieuw bericht</Btn> : null}>{may ? `Stuur een bericht aan een lesgever of een medestudent uit ${one ? 'dit vak' : 'een van je vakken'}.` : 'Als iemand je in dit vak een bericht stuurt, kan je hier antwoorden. Zelf een nieuw bericht beginnen, laat dit vak niet toe.'}</Empty>}
+      {form ? <NewMessage pk={one ? pk : ''} with={form === 'group' ? who : null} onClose={() => setForm('')} /> : null}
     </>
   );
 }
@@ -100,8 +102,9 @@ export function Messages({ c, pk, id }) {
 }
 /** all courses together */
 export function AllMessages({ id }) {
-  const { data, courses, err, reload } = useAll('conv', async (pk) => { const l = await api.conversations(pk); mutate('conv:' + pk, l); return l.map((x) => ({ ...x, pk })); }, 6e4, ['vak', 'community']);
+  const { data, courses, err, reload, miss } = useAll('conv', async (pk) => { const l = await api.conversations(pk); mutate('conv:' + pk, l); return l.map((x) => ({ ...x, pk })); }, 6e4, ['vak', 'community']);
   // the courses keep their own list up to date after sending or reading
-  const list = (data || []).slice().sort((a, b) => b.date - a.date);
-  return <div class="crs solo"><header class="hd"><h1>Berichten</h1><p>{data ? `${plural(list.length, 'gesprek', 'gesprekken')} uit al je vakken` : ' '}</p></header><div class="crs-b">{err ? <Oops title="De berichten laden niet" err={err} reload={reload} /> : !data ? <div class="tabp"><Skel n={5} h={66} /></div> : <Inbox list={list} base="/berichten" id={id} courses={courses} />}</div></div>;
+  const list = (data || []).slice().sort((a, b) => b.date - a.date), n = data ? list.reduce((s, v) => s + (v.unread || 0), 0) : -1;
+  useEffect(() => { if (n >= 0) mutate('unread', n); }, [n]);
+  return <div class="crs solo"><header class="hd"><h1>Berichten</h1><p>{data ? `${plural(list.length, 'gesprek', 'gesprekken')} uit al je vakken en communities` : ' '}</p><Missing what="De berichten" miss={miss} reload={reload} /></header><div class="crs-b">{err ? <Oops title="De berichten laden niet" err={err} reload={reload} /> : !data ? <div class="tabp"><Skel n={5} h={66} /></div> : <Inbox list={list} base="/berichten" id={id} courses={courses} />}</div></div>;
 }
