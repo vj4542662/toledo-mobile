@@ -69,6 +69,9 @@ agenda.push(...deadlines);
 const own = [{ id: 'own-1', kind: 'eigen', start: at(fromYmd('2026-09-30'), '16:00'), end: at(fromYmd('2026-09-30'), '17:30'), title: 'Groepswerk marketing', code: '', pk: '', color: 0, form: 'Eigen item' }, { id: 'own-2', kind: 'plek', start: at(fromYmd('2026-10-01'), '09:00'), end: at(fromYmd('2026-10-01'), '10:15'), title: 'Agora, plaats 117', code: '', pk: '', color: 0, form: 'Studieplek' }];
 agenda.push(...own);
 
+/** handing in: one assignment you may try twice, one that is already in */
+const SUBS = {}, sub = (id) => { const d = deadlines.find((x) => x.cid === id) || {}, sent = d.done ? [{ id: 'at1', sent: true, on: T0 - 28 * H, receipt: '4c1f0a7be2d94433', files: [{ name: 'Draaitabellen_Lotte.xlsx', size: 48e3, url: '#' }], text: '', html: '', score: '', raw: [] }] : [], tries = id === '_703_1' ? 2 : 1; return { col: 'k' + id, why: '', sent, draft: null, tries, left: tries - sent.length, files: true, text: true, noLate: false, max: 250e6 }; };
+
 /* ---- updates */
 const up = (kind, code, title, hrs, read, extra) => { const c = code ? by(code) : null; return { id: 'u' + Math.round(hrs * 10) + (code || 'av'), kind, title, date: T0 - hrs * H, read: !!read, pk: c ? c.pk : '', color: c ? c.color : 0, source: c ? c.title : 'Ad Valvas', ...extra }; };
 const updates = [
@@ -112,7 +115,7 @@ const MICRO = [
 const generic = (c) => [
   { id: 'g-start', kind: 'doc', title: 'Welkom bij ' + c.title, state: 'done', body: `<p>Hier vind je alles voor ${c.title}: slides, opnames, oefeningen en opdrachten.</p>` },
   { id: 'g-1', kind: 'folder', title: 'Deel 1', state: 'started', kids: [F('g-1-s', 'Slides deel 1.pdf', 1.9e6, { state: 'done' }), V('g-les1', 'Weblecture week 1', 5880, '2026-09-22'), F('g-1-o', 'Oefeningen deel 1.xlsx', 120e3)] },
-  ...deadlines.filter((d) => d.pk === c.pk).map((d) => ({ id: d.cid, kind: d.what, title: d.title, due: d.start, state: d.done ? 'done' : undefined, task: { points: 20, tries: '1', used: d.done ? 1 : 0, text: '<p>Lees eerst de opgave in de bijlage. Je dient één bestand in als pdf.</p>', files: [F('t-' + d.cid, 'Opgave.pdf', 210e3)] } })),
+  ...deadlines.filter((d) => d.pk === c.pk).map((d) => ({ id: d.cid, kind: d.what, title: d.title, due: d.start, state: d.done ? 'done' : undefined, task: { col: 'k' + d.cid, points: 20, tries: d.cid === '_703_1' ? '2' : '1', used: d.done ? 1 : 0, sent: d.done, on: d.done ? T0 - 28 * H : 0, text: '<p>Lees eerst de opgave in de bijlage. Je dient één bestand in als pdf.</p>', files: [F('t-' + d.cid, 'Opgave.pdf', 210e3)] } })),
 ];
 const contents = (pk) => prep(pk === '_90101_1' ? MICRO : generic(C.find((c) => c.pk === pk) || C[0]));
 
@@ -227,6 +230,12 @@ export const mock = {
   agenda: () => wait(agenda.slice().sort((a, b) => a.start - b.start), 60),
   exams: () => wait(exams.map((x) => ({ ...x })), 60), examDays: (k) => wait(examDays(k), 200), chooseExam: (k) => { chooseExam(k); return wait(1, 350); }, leaveExam: (k) => { leaveExam(k); return wait(1, 350); },
   updates: () => wait(updates, 60),
+  assignment: (pk, id) => wait(SUBS[id] || (SUBS[id] = sub(id)), 160),
+  submitTask: async (pk, s, x, step) => {
+    for (const f of x.files) for (let i = 1; i < 9; i++) { step(`${f.name} opladen`, i / 8); await wait(0, 110); }
+    step('Indienen', 1); await wait(0, 500);
+    return { id: 'at' + Date.now(), sent: true, on: T0, receipt: 'b7d4e19c2f604a8e', files: x.files.map((f) => ({ name: f.name, size: f.size, url: '' })), text: x.text, html: x.text ? `<p>${x.text.replace(/</g, '&lt;')}</p>` : '', score: '', raw: [] };
+  },
   mail: () => wait({ unread: 4 }, 20), unread: () => wait(Object.values(CONV).flat().reduce((s, v) => s + v.unread, 0), 60),
   links: () => wait({ 'KALTURA-MYMEDIA': '#', 'MY-CONTENT-ULTRA': '#' }, 20),
   isp: () => wait({ ...isp }, 60), series: () => wait(series(), 90), seriesTimes: (ids) => wait(seriesTimes(ids), 160), saveSeries: (l) => { saveSeries(l); return wait(1, 350); },

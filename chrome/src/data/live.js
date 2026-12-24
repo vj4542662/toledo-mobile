@@ -3,6 +3,7 @@
 import * as P from './portal.js';
 import * as U from './ultra.js';
 import * as K from './loket.js';
+import * as HI from './submit.js';
 import { bookings } from './kurt.js';
 import * as Y from './isp.js';
 import * as X from './services.js';
@@ -179,6 +180,9 @@ export async function contents(pk) { const l = await U.tree(pk, peek('cont:' + p
 /** reads one page at once, when someone opens it before its turn */
 export const page = async (pk, x) => { const v = await U.page(pk, x); place(pk, v); return v; };
 export const task = async (pk, id) => U.task(pk, id, await meId());
+export const assignment = (pk, id, col) => HI.assignment(pk, id, col);
+/** hands in; your list of deadlines and grades follows by itself */
+export async function submitTask(pk, s, x, step) { const r = await HI.handIn(pk, s, x, step); grades(pk).then((l) => { mutate('gr:' + pk, l); redo(); }, () => {}); return r; }
 export async function complete(pk, id, on) { await U.complete(pk, id, await meId(), on); }
 export const counts = (pk) => U.counts(pk);
 export const announcements = async (pk) => { ok(staffOf(pk)); return U.announcements(pk); };

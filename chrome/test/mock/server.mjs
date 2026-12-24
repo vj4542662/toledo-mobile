@@ -40,7 +40,7 @@ function add(pk, up, x) {
   const put = (h, d) => { base.contentHandler = h; base.contentDetail = { [h]: d }; items.set(id, base); return id; };
   if (x.kind === 'folder') { put('resource/x-bb-folder', {}); x.kids.forEach((k) => add(pk, id, k)); } else if (x.kind === 'doc') { put('resource/x-bb-folder', { isBbPage: true }); items.set(`_${++n}_1`, { id: `_${n}_1`, parentId: id, title: 'ultraDocumentBody', contentHandler: 'resource/x-bb-document', contentDetail: {}, body: { rawText: x.body + (x.files || []).map((f) => anchor(f.file)).join(''), displayText: x.body + (x.files || []).map((f) => anchor(f.file)).join('') }, __pk: pk }); } else if (x.kind === 'file') put('resource/x-bb-file', { file: fileJson(x.file) });
   else if (x.kind === 'video') { put('resource/x-bb-folder', { isBbPage: true }); items.set(`_${++n}_1`, { id: `_${n}_1`, parentId: id, title: 'ultraDocumentBody', contentHandler: 'resource/x-bb-document', contentDetail: {}, body: { rawText: kaltura(x.id, x.title) }, __pk: pk }); } else if (x.kind === 'link') put('resource/x-bb-externallink', { url: x.url });
-  else put('resource/x-bb-asmt-test-link', { assessment: { id: 'a1' }, gradingColumn: { id: col(pk, id), dueDate: x.due ? iso(x.due) : null, possible: x.task.points, assessmentSubtype: x.kind === 'task' ? 'Assignment' : 'Test' } }), (base.__task = x.task);
+  else put('resource/x-bb-asmt-test-link', { assessment: { id: 'a1' }, test: { assessment: { subtype: x.kind === 'task' ? 'Assignment' : 'Test', hasAnswerableQuestions: x.kind !== 'task', questionCount: x.kind === 'task' ? 1 : 10 }, deploymentSettings: { attemptCount: x.task.tries > 0 ? Number(x.task.tries) : 0, allowFileSubmission: true, allowTextSubmission: true, isLateAttemptCreationDisallowed: false } }, gradingColumn: { id: col(pk, id), dueDate: x.due ? iso(x.due) : null, possible: x.task.points, assessmentSubtype: x.kind === 'task' ? 'Assignment' : 'Test' } }), (base.__task = x.task);
   return id;
 }
 const cols = new Map(), col = (pk, id) => { const k = `_${900000 + Number(id.split('_')[1])}_1`; cols.set(k, { pk, cid: id }); return k; };
@@ -87,19 +87,23 @@ function portal(m, p, q, body) {
   if (p === 'info') return [];
   return null;
 }
-const colJson = (k, g) => ({ id: k, name: g.title, displayName: g.title, contentId: g.cid, score: { possible: g.max }, grading: { due: g.due ? iso(g.due) : null, attemptsAllowed: g.tries === 'Onbeperkt' ? 0 : 1 }, gradebookCategoryId: g.cat === 'Test' ? '_1_1' : '_2_1', availability: { available: 'Yes' } });
+const colJson = (k, g) => ({ id: k, name: g.title, displayName: g.title, contentId: g.cid, score: { possible: g.max }, grading: { due: g.due ? iso(g.due) : null, attemptsAllowed: Number(g.tries) || 0 }, gradebookCategoryId: g.cat === 'Test' ? '_1_1' : '_2_1', availability: { available: 'Yes' } });
 const book = {}; for (const c of C) { const own = [...cols].filter(([, v]) => v.pk === c.pk), g = await mock.grades(c.pk); book[c.pk] = own.map(([k, v]) => { const x = items.get(v.cid), y = g.find((z) => z.title === x.title) || {}; return { ...y, k, cid: v.cid, title: x.title, max: x.__task.points, tries: x.__task.tries, due: y.due || 0, text: x.__task.text + (x.__task.files || []).map((f) => anchor(f.file)).join('') }; }).concat(g.filter((y) => !own.some(([, v]) => items.get(v.cid).title === y.title)).map((y, i) => ({ ...y, k: `_${880000 + i + Number(c.pk.split('_')[1])}_1`, cid: '' }))); }
 function learn(m, p, q, body) {
   let r;
   if (p === 'v1/users/me') return { id: MEID, givenName: ME.given, familyName: ME.family, studentId: '0789012', emailAddress: ME.email, avatar: null };
   if (p === 'v1/users/me/memberships') return page(C.filter((c) => c.open).map((c) => ({ id: 'm' + c.pk, role: 'S', isAvailable: true, course: { id: c.pk, courseId: c.lu, displayName: c.code ? `${c.title} [${c.code}]` : c.title, isAvailable: true, isOrganization: c.kind === 'community' } })));
   if ((r = /^v1\/users\/(_\d+_1)$/.exec(p))) { const u = people.get(r[1]) || (r[1] === MEID ? { id: MEID, name: ME.name, email: ME.email } : null); return u ? user(u) : null; }
+  if (p === 'public/v1/uploads/settings') return { maxUploadSizeInBytes: 262144000 };
+  if (p === 'v1/files' && m === 'POST') { const n = decodeURIComponent((/filename="([^"]+)"/.exec(body.raw || '') || [])[1] || 'bestand'); return { fileLocation: 'BB%3F' + ++mid, fileName: n, fileSize: (body.raw || '').length, mimeType: 'application/pdf' }; }
   if (p === 'v1/calendars/calendarItems') return page([{ itemSourceId: '_41_1', itemSourceType: 'blackboard.data.calendar.CalendarEntry', calendarId: '_90103_1', title: 'Einde van de inschrijvingen voor het vragenuur', startDate: iso(new Date(2026, 9, 3, 23, 59).getTime()), endDate: iso(new Date(2026, 9, 3, 23, 59).getTime()) }, { itemSourceId: '_42_1', itemSourceType: 'blackboard.data.calendar.CalendarEntry', calendarId: '_90104_1', title: 'Bedrijfsbezoek', startDate: iso(new Date(2026, 9, 6, 0, 0).getTime()), endDate: iso(new Date(2026, 9, 6, 23, 59).getTime()) }, { itemSourceId: '_43_1', itemSourceType: 'blackboard.data.calendar.CalendarEntry', calendarId: '_90103_1', title: 'Gastcollege: statistiek in de krant', startDate: iso(new Date(2026, 9, 7, 16, 0).getTime()), endDate: iso(new Date(2026, 9, 7, 17, 30).getTime()) }].concat(agenda.filter((x) => x.kind === 'deadline' || (x.kind === 'eigen' && x.id.startsWith('own'))).map((x) => { const k = x.kind === 'deadline' ? [...cols].find(([, v]) => v.cid === x.cid) : null; return x.kind === 'eigen' ? { itemSourceId: '_31_1', itemSourceType: 'blackboard.data.calendar.CalendarEntry', calendarId: 'PERSONAL', title: x.title, startDate: iso(x.start), endDate: iso(x.end) } : { itemSourceId: k ? k[0] : x.id, itemSourceType: 'blackboard.platform.gradebook2.GradableItem', calendarId: x.pk, title: x.title, startDate: iso(x.start), endDate: iso(x.end), dynamicCalendarItemProps: { eventType: x.what === 'quiz' ? 'Test' : 'Assignment' } }; })));
   if (/^public\/v1\/calendars\/items/.test(p)) return m === 'POST' ? { id: '_32_1', ...body } : {};
   if ((r = /^(v1|public\/v[12])\/courses\/(_\d+_1)\/?(.*)$/.exec(p))) return course(m, r[1], r[2], r[3], q, body);
   if (p === 'public/v1/lti/placements') return page([{ id: '_9_1', name: 'Wiskundebibliotheek', description: 'Oefenen met formules', allowStudents: true, availability: { available: 'Yes' }, launchLink: '/webapps/blackboard/execute/blti/launchPlacement?x=1' }]);
   return null;
 }
+/** what you handed in, per column; the ones the demo already sent have one attempt */
+const tries = new Map(), tried = (pk, k) => { if (!tries.has(k)) { const g = book[pk].find((x) => x.k === k); tries.set(k, !g || g.status === 'open' ? [] : [{ id: `_${++mid}_1`, status: g.status === 'graded' ? 'COMPLETED' : 'NEEDS_GRADING', attemptDate: iso(g.on), studentSubmissionFiles: [{ id: '_1_1', fileName: 'Draaitabellen.xlsx', fileSize: 48000, viewUrl: '/bbcswebdav/x/Draaitabellen.xlsx' }], attemptReceipt: { receiptId: '4c1f0a7b', submissionDate: iso(g.on), submissionTotalSize: 48000 } }]); } return tries.get(k); };
 function course(m, v, pk, p, q, body) {
   let r; const c = byPk.get(pk); if (!c) return null;
   if (v === 'v1') {
@@ -113,6 +117,14 @@ function course(m, v, pk, p, q, body) {
     if (p === 'contents/INTERACTIVE/children') return page(boards[pk].map((d) => ({ id: d.cid, title: d.title, contentHandler: 'resource/x-bb-forumlink', contentDetail: { 'resource/x-bb-forumlink': { id: d.fid } }, modifiedDate: d.date, visibility: 'VISIBLE', genericReadOnlyData: {} })));
     if ((r = /^contents\/(ROOT|_\d+_1)\/children$/.exec(p))) return page(kidsOf(pk, r[1]));
     if ((r = /^contents\/(_\d+_1)$/.exec(p))) return items.get(r[1]) || null;
+    if ((r = /^gradebook\/columns\/(_\d+_1)\/attempts$/.exec(p))) { const l = tried(pk, r[1]); if (m !== 'POST') return { lookup: { [MEID]: l.map(({ studentSubmissionFiles, ...x }) => x) } }; const x = { id: `_${++mid}_1`, status: 'IN_PROGRESS', creationDate: new Date().toISOString(), studentSubmissionFiles: [] }; l.push(x); return x; }
+    if ((r = /^gradebook\/attempts\/(_\d+_1)$/.exec(p))) {
+      const x = [...tries.values()].flat().find((y) => y.id === r[1]); if (!x) return null; if (m !== 'PATCH') return x;
+      if (body.studentSubmissionFiles) x.studentSubmissionFiles = body.studentSubmissionFiles.map((f) => (f.id ? f : { id: `_${++mid}_1`, fileName: f.file.fileName, fileSize: f.file.fileSize, viewUrl: '/bbcswebdav/x/' + f.file.fileName, file: f.file }));
+      if (body.studentSubmission) x.studentSubmission = body.studentSubmission;
+      if (body.status === 'NEEDS_GRADING' && !state.noSubmit) Object.assign(x, { status: 'NEEDS_GRADING', attemptDate: new Date().toISOString(), attemptReceipt: { receiptId: 'a3f1' + x.id.replace(/\D/g, '') + '77', submissionDate: new Date().toISOString(), submissionTotalSize: 1 } });
+      return x;
+    }
     if (p === 'announcements') return page(anns[pk]);
     if ((r = /^announcements\/(_\d+_1)\/status$/.exec(p))) { const a = anns[pk].find((x) => x.id === r[1]); if (a) a.readStatus.isRead = true; return {}; }
     if ((r = /^discussionboards\/default\/forums\/(_\d+_1)(?:\/(.*))?$/.exec(p))) {
@@ -136,7 +148,7 @@ function course(m, v, pk, p, q, body) {
   if (p === 'gradebook/categories') return page([{ id: '_1_1', title: 'Test' }, { id: '_2_1', title: 'Assignment' }]);
   if (p === 'gradebook/columns') return page(book[pk].map((g) => colJson(g.k, g)));
   if ((r = /^gradebook\/columns\/(_\d+_1)$/.exec(p))) { const g = book[pk].find((x) => x.k === r[1]); return g ? colJson(g.k, g) : null; }
-  if ((r = /^gradebook\/columns\/(_\d+_1)\/attempts$/.exec(p))) { const g = book[pk].find((x) => x.k === r[1]); return page(!g || g.status === 'open' ? [] : [{ id: 'at1', status: g.status === 'graded' ? 'Completed' : 'NeedsGrading', attemptDate: iso(g.on), modified: iso(g.on), feedback: g.feedback || '' }]); }
+  if ((r = /^gradebook\/columns\/(_\d+_1)\/attempts$/.exec(p))) { const g = book[pk].find((x) => x.k === r[1]); if (tries.has(r[1])) return page(tries.get(r[1]).map((x) => ({ id: x.id, status: { NEEDS_GRADING: 'NeedsGrading', COMPLETED: 'Completed', IN_PROGRESS: 'InProgress' }[x.status], attemptDate: x.attemptDate }))); return page(!g || g.status === 'open' ? [] : [{ id: 'at1', status: g.status === 'graded' ? 'Completed' : 'NeedsGrading', attemptDate: iso(g.on), modified: iso(g.on), feedback: g.feedback || '' }]); }
   if (/^gradebook\/users\//.test(p)) return page(book[pk].filter((g) => g.status !== 'open').map((g) => ({ columnId: g.k, status: g.status === 'graded' ? 'Graded' : 'NeedsGrading', displayGrade: g.score != null ? { score: g.score, possible: g.max, scaleType: 'Score' } : undefined, lastRelevantDate: iso(g.on) })));
   return null;
 }
@@ -176,7 +188,7 @@ window.KalturaPlayer={getPlayers:()=>({a:pl}),providers:{Provider:P}};
 const dir = mkdtempSync(join(tmpdir(), 'mock-')); execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', dir + '/k.pem', '-out', dir + '/c.pem', '-days', '2', '-subj', '/CN=mock'], { stdio: 'ignore' });
 const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileSync(dir + '/c.pem') }, async (req, res) => {
   const host = req.headers.host.split(':')[0], u = new URL(req.url, 'https://' + host), m = req.method; let raw = ''; for await (const x of req) raw += x;
-  let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = Object.fromEntries(new URLSearchParams(raw)); }
+  let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = /^multipart/.test(req.headers['content-type'] || '') ? { raw } : Object.fromEntries(new URLSearchParams(raw)); }
   const key = m + ' ' + host + u.pathname; state.hits[key] = (state.hits[key] || 0) + 1;
   if (m !== 'GET' && m !== 'OPTIONS' && !u.pathname.startsWith('/__')) state.log.push({ m, host, path: u.pathname + u.search, body, origin: req.headers.origin || '', xsrf: req.headers['x-blackboard-xsrf'] || '' });
   const send = (code, type, b, h = {}) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', ...h }); res.end(b); }, json = (o, c = 200) => send(c, 'application/json;charset=utf-8', JSON.stringify(o)), html = (h) => send(200, 'text/html;charset=utf-8', h), go = (to) => send(302, 'text/plain', '', { location: to });

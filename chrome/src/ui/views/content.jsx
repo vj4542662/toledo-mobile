@@ -10,6 +10,7 @@ import { DAY, agoIn, around, cap, cvars, cx, dayDiff, dDate, dLong, dur, durWord
 import { openFile } from '../../data/file.js';
 import { EXTRA } from './extra.jsx';
 import { moment, paragraphs, Player } from './player.jsx';
+import { HandIn } from './submit.jsx';
 
 export const useContents = (pk) => useData('cont:' + pk, () => api.contents(pk), 3 * 6e4);
 const walk = (l, f, up = []) => { for (const x of l || []) { f(x, up); if (x.kids) walk(x.kids, f, [...up, x]); } };
@@ -182,6 +183,11 @@ function Later({ c, x }) {
 function Task({ c, x }) {
   const { data: d, loading } = useData(api.task ? `task:${c.pk}:${x.id}` : null, () => api.task(c.pk, x.id), 2 * 6e4);
   const t = { ...(x.task || {}), ...(d || {}) }, due = t.due || x.due, late = due && due < now(), sent = t.sent || x.state === 'done', quiz = x.kind === 'quiz', busy = !sent && t.used > 0, w = loading ? '...' : '';
+  const there = (text) => (
+    <div class="go">
+      <Btn kind="pri" icon={I.PenLine} href={api.taskUrl ? api.taskUrl(c.pk, x) : undefined} onClick={api.taskUrl ? undefined : () => toast('In de extensie opent hier het invulscherm van Toledo zelf.')}>{quiz ? (sent ? 'Je pogingen bekijken' : busy ? 'Verder met de test' : 'Test openen') : sent ? 'Je indiening bekijken' : busy ? 'Verder met je opdracht' : 'Opdracht openen'}</Btn>
+      <span class="sub small">{text || 'Invullen en indienen gebeurt in het scherm van Toledo zelf, zodat er niets mis kan gaan met je antwoorden.'}</span>
+    </div>);
   return (
     <>
       <div class="facts">
@@ -194,10 +200,7 @@ function Task({ c, x }) {
       {t.time ? <Note icon={I.Timer}>Zodra je begint, heb je {plural(t.time, 'minuut', 'minuten')} tijd.</Note> : null}
       {t.text ? <Html html={t.text} at={{ pk: c.pk }} /> : null}
       {!t.text && (t.files || []).length ? <div class="fcs">{t.files.map((f) => <FileCard f={f.file || f} title={f.title} key={f.id || f.name} />)}</div> : null}
-      <div class="go">
-        <Btn kind="pri" icon={I.PenLine} href={api.taskUrl ? api.taskUrl(c.pk, x) : undefined} onClick={api.taskUrl ? undefined : () => toast('In de extensie opent hier het invulscherm van Toledo zelf.')}>{quiz ? (sent ? 'Je pogingen bekijken' : busy ? 'Verder met de test' : 'Test openen') : sent ? 'Je indiening bekijken' : busy ? 'Verder met je opdracht' : 'Opdracht openen'}</Btn>
-        <span class="sub small">Invullen en indienen gebeurt in het scherm van Toledo zelf, zodat er niets mis kan gaan met je antwoorden.</span>
-      </div>
+      {!quiz && t.col && api.assignment ? <HandIn c={c} x={x} t={t} there={there} /> : loading ? null : there()}
     </>
   );
 }

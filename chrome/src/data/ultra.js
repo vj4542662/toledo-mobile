@@ -3,8 +3,8 @@ import { ask, NetError, pool, ULTRA } from '../net.js';
 
 const V1 = '/learn/api/v1/', P1 = '/learn/api/public/v1/', P2 = '/learn/api/public/v2/';
 const line = pool(6);
-const get = (p) => line(() => ask(p.startsWith('http') ? p : ULTRA + p));
-const soft = (p, d = null) => p.catch((e) => { if (e.auth) throw e; return d; });
+export const get = (p) => line(() => ask(p.startsWith('http') ? p : ULTRA + p));
+export const soft = (p, d = null) => p.catch((e) => { if (e.auth) throw e; return d; });
 /** every page of a list */
 async function all(p, max = 12) {
   const out = []; let next = p;
@@ -26,11 +26,11 @@ export const walk = (l, f, up = []) => { for (const x of l || []) { f(x, up); if
 
 /* ---- writing: Blackboard wants a token that is in the HTML of its own pages */
 let token = null;
-async function xsrf(again) {
+export async function xsrf(again) {
   if (!token || again) token = ask(ULTRA + '/ultra/course', { as: 'html' }).then((h) => { const m = /["']?xsrf["']?\s*:\s*["']([^"']+)["']/i.exec(h || ''); if (!m) throw new NetError('geen sleutel'); return m[1]; });
   return token.catch((e) => { token = null; throw e; });
 }
-async function write(method, p, json) {
+export async function write(method, p, json) {
   const go = async (again) => ask(ULTRA + p, { method, json, headers: { 'X-Blackboard-XSRF': await xsrf(again) } });
   try { return await go(); } catch (e) { if (e.status === 401 || e.status === 403) return go(true); throw e; }
 }

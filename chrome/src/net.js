@@ -65,6 +65,9 @@ const RULES = [
   ['PATCH', ULTRA, new RegExp(`^/learn/api/v1/${C}/discussionboards/default/forums/${ID}/messages/${ID}/states$`), 'discussie gelezen'],
   ['POST', ULTRA, new RegExp(`^/learn/api/v1/${C}/conversations(/${ID}/messages)?$`), 'bericht'],
   ['PUT', ULTRA, new RegExp(`^/learn/api/v1/${C}/announcements/${ID}/status$`), 'gelezen'],
+  ['POST', ULTRA, /^\/learn\/api\/v1\/files$/, 'bestand bij een opdracht'],
+  ['POST', ULTRA, new RegExp(`^/learn/api/v1/${C}/gradebook/columns/${ID}/attempts$`), 'opdracht'],
+  ['PATCH', ULTRA, new RegExp(`^/learn/api/v1/${C}/gradebook/attempts/${ID}$`), 'opdracht indienen'],
   ['POST', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items$/, 'agenda'],
   ['PATCH', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
   ['DELETE', ULTRA, /^\/learn\/api\/public\/v1\/calendars\/items\/Personal\/[\w.-]+$/, 'agenda'],
@@ -133,6 +136,19 @@ export async function direct({ url, method = 'GET', headers, body, limit = 3e4 }
     const r = again && await fetch(again, { credentials: 'include', redirect: 'manual', cache: 'no-store' }).catch(() => null);
     return r && r.type === 'opaqueredirect' ? { status: 401 } : { status: 0, err: String((e && e.message) || e) };
   } finally { clearTimeout(t); }
+}
+
+/** sends a file to the site you are on, and tells how much of it is there (0 to 1). There is no time limit, so a big file may take its time */
+export function sendFile(url, form, headers, tell = () => {}) {
+  if (!allowed('POST', url) || new URL(url).origin !== location.origin) return Promise.reject(new NetError('niet op de lijst'));
+  if (__READONLY__) return Promise.reject(new NetError('alleen lezen', { nl: 'In deze testversie wordt niets bewaard of verstuurd.' }));
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest(); x.open('POST', url); Object.entries({ Accept: 'application/json', ...headers }).forEach(([k, v]) => x.setRequestHeader(k, v));
+    x.upload.onprogress = (e) => { if (e.lengthComputable && e.total) tell(e.loaded / e.total); };
+    x.onerror = () => no(new NetError('geen verbinding', { status: 0 })); x.onabort = x.onerror;
+    x.onload = () => { let j = null; try { j = JSON.parse(x.responseText); } catch { /* not what we expect */ } if (x.status >= 200 && x.status < 300 && j) ok(j); else no(new NetError((j && j.message) || 'HTTP ' + x.status, { status: x.status, auth: x.status === 401 })); };
+    x.send(form);
+  });
 }
 
 export const site = (u) => ({ [PORTAL]: 'portal', [ULTRA]: 'ultra', [LOKET]: 'loket', [VALVAS]: 'valvas', [BIZZ]: 'inschrijven', [JOURNEY]: 'inschrijven', [SEARCH]: 'zoeken', [KURT]: 'kurt', [PRINT]: 'print', [ALMA]: 'alma', [SPORT]: 'sport' })[new URL(u).origin] || '';
