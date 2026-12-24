@@ -44,7 +44,7 @@ function mono(s) {
 }
 
 export async function openSound(url) {
-  const input = new Input({ source: new UrlSource(url, { requestInit: { credentials: 'include' }, getRetryDelay: (n) => (n > 6 ? null : Math.min(8, 0.5 * 2 ** n)) }), formats: ALL_FORMATS });
+  const input = new Input({ source: new UrlSource(url, { requestInit: { credentials: /\.files\.blackboard\.com$/.test(new URL(url).hostname) ? 'omit' : 'include' }, getRetryDelay: (n) => (n > 6 ? null : Math.min(8, 0.5 * 2 ** n)) }), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryAudioTrack(); if (!track) throw fail('In deze opname zit geen geluid.');
     if (!(await track.canDecode())) throw fail('Chrome kan het geluid van deze opname niet lezen.');

@@ -87,6 +87,11 @@ async function signed(url) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 2e4);
   try { const r = await fetch(url, { headers: { Range: 'bytes=0-0' }, credentials: 'omit', signal: stop.signal }); if (!r.ok) throw new NetError('HTTP ' + r.status); return r.url; } finally { clearTimeout(t); stop.abort(); }
 }
+/** A recording that is a file on Blackboard is kept on another server. That one refuses questions that carry a sign-in, so we ask here where it is. */
+async function stored(url) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 2e4);
+  try { const r = await fetch(url, { headers: { Range: 'bytes=0-0' }, credentials: 'same-origin', signal: stop.signal }); if (!r.ok || /text\/html/.test(r.headers.get('content-type') || '')) throw new NetError('HTTP ' + r.status, { nl: 'Toledo geeft deze opname nu niet. Herlaad de pagina en probeer het opnieuw.' }); return r.url; } finally { clearTimeout(t); stop.abort(); }
+}
 const video = { sources: videoSources, shot: (v, w, sec) => F.shot(known(v), w, sec), strip: (v) => F.strip(known(v)), lengths: (l) => F.lengths(l.map(known), launch) };
 
 /* ---- what was written out, kept in the browser */
@@ -103,7 +108,12 @@ const transcript = {
     const i = setInterval(() => { if (last && last.state === 'busy') put(last); }, 3e4); // says so when the work stopped without a word
     return () => { on = false; clearInterval(i); chrome.storage.onChanged.removeListener(ch); };
   },
-  async start(v, name) { const l = await videoFiles(v), s = l[l.length - 1]; if (!s) throw new NetError('geen bestand', { nl: 'Van deze video krijgt de extensie geen geluid.' }); return say({ op: 'trStart', v: { id: v.id, url: await signed(s.url), sec: v.sec || 0 }, name, path: S.path }); },
+  async start(v, name) { const l = await videoFiles(v), s = l[l.length - 1]; if (!s) throw new NetError('geen bestand', { nl: 'Van deze video krijgt de extensie geen geluid.' }); 
+    const go = (u) => say({ op: 'trStart', v: { id: v.id, url: u, sec: v.sec || 0 }, name, path: S.path });
+    if (!v.file) return go(await signed(s.url));
+    // a folder from before 0.22.2 may not read the place where Blackboard keeps its files
+    return go(await stored(s.url)).catch((e) => { if (e.message === 'onbekende plek') e.nl = 'Deze opname uitschrijven kan pas met de nieuwste map van de extensie.'; throw e; });
+  },
   stop: (v) => say({ op: 'trStop', id: v.id }),
   clear: (v) => T.remove(tk(v)),
   drop: () => say({ op: 'trDrop' }).then(() => pref.set('model', null)),

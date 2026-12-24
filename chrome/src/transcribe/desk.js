@@ -2,7 +2,8 @@
    (desk.html), because a service worker may stop at any moment. What is written goes to storage: t:<video>. */
 import { KALTURA, MEDIA, ULTRA } from '../net.js';
 
-const store = chrome.storage.local, key = (id) => 't:' + id, FROM = [ULTRA, MEDIA, KALTURA]; // the only places a recording is fetched from
+const store = chrome.storage.local, key = (id) => 't:' + id, FROM = [ULTRA, MEDIA, KALTURA]; // the only places a recording is fetched from, next to Blackboard's store of files
+const from = (u) => { const { origin, protocol, hostname } = new URL(u); return FROM.includes(origin) || (protocol === 'https:' && hostname.endsWith('.files.blackboard.com')); };
 let making = null;
 async function desk() {
   if (await chrome.offscreen.hasDocument()) return;
@@ -28,7 +29,7 @@ chrome.offscreen.hasDocument().then((y) => { if (!y) show(); }); // after a cras
 
 export const transcribe = {
   async trStart({ v, name, path }) {
-    if (!FROM.includes(new URL(v.url).origin)) throw new Error('onbekende plek');
+    if (!from(v.url)) throw new Error('onbekende plek');
     const was = (await store.get(key(v.id)))[key(v.id)] || {}, on = was.state === 'done' || !was.lines ? null : was;
     await put(v.id, { state: 'busy', phase: 'Voorbereiden', p: on ? on.p || 0 : 0, left: 0, lines: on ? on.lines : [], at: on ? on.at || 0 : 0, name, path, sec: v.sec || 0, err: '' });
     await desk();
