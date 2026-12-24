@@ -190,14 +190,22 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   if (host === 'idp.kuleuven.be') {
     const to = u.searchParams.get('to') || 'https://toledo.kuleuven.be/portal/';
     if (m === 'POST' && !(body && body.SAMLRequest)) state.idp = true;
+    if (state.idp === false && req.headers['sec-fetch-dest'] === 'iframe') return send(200, 'text/html', 'niet in een kader', { 'x-frame-options': 'DENY' });
     return state.idp === false ? html(`<title>Aanmelden</title><body style="font-family:Arial;padding:60px"><h1>KU Leuven aanmelden</h1><form method="post" action="/login?to=${encodeURIComponent(to)}"><button>Aanmelden</button></form></body>`) : go(new URL(to).origin + '/__in?to=' + encodeURIComponent(to));
   }
+  // the portal doesn't send you on by itself: it answers with a page that is a form for KU Leuven, on the very address where our screens start (seen 24/12/2026)
+  const ask = (to) => html(`<!DOCTYPE html><html><head><title>Shibboleth Authentication Request</title></head><body onload="document.forms[0].submit()"><script>/* You are automatically being redirected */</script><form method="post" action="https://idp.kuleuven.be/login?to=${encodeURIComponent(to)}"><input type="hidden" name="RelayState" value="x"><input type="hidden" name="SAMLRequest" value="x"></form></body></html>`);
+  if (at === 'portal' && u.pathname === '/portal/Shibboleth.sso/Login') return ask(u.searchParams.get('target') || 'https://toledo.kuleuven.be/portal/');
+  if (at === 'portal' && u.pathname === '/portal/Shibboleth.sso/Logout') { state.out = ['portal', 'ultra', 'loket']; state.idp = false; return go('https://toledo.kuleuven.be/portal/'); }
+  if (at === 'portal' && out('portal') && u.pathname !== '/__in') return u.pathname.startsWith('/portal/api/') ? json({ message: 'Unauthorized' }, 401) : ask(me);
   if (u.pathname === '/__in') { state.out = state.out.filter((x) => x !== (at || 'ultra')); return go(u.searchParams.get('to')); }
   if ((state.fail || []).includes(at || 'ultra') && !/^\/(ultra|portal)(\/?$|\/(?!api))/.test(u.pathname)) return json({ message: 'even stuk' }, 503);
   if (at === 'loket') {
     const left = (req.headers.cookie || '').split('; ').filter((c) => c.startsWith('ouc')).length;
     if (left > 19) { state.full = (state.full || 0) + 1; return send(400, 'text/html', '<title>400 Bad Request</title><h1>Bad Request</h1><p>Your browser sent a request that this server could not understand.<br>Size of a request header field exceeds server limit.</p>'); }
     if (out('loket') && u.pathname.endsWith('start_up')) return send(401, 'text/html', 'Unauthorized', { 'www-authenticate': 'Negotiate' });
+    // when signing in there goes wrong, its data services ask for a password in a window of Chrome itself; its start page never does (state.basic)
+    if (out('loket') && state.basic && u.pathname.includes('/odata/')) return send(401, 'text/html', 'Unauthorized', { 'www-authenticate': 'Basic realm="SAP NetWeaver"' });
     if (out('loket')) { const id = 'ouc' + Array.from({ length: 36 }, () => 'cdefgopqrs'[Math.floor(Math.random() * 10)]).join(''); return send(200, 'text/html;charset=utf-8', `<body onload="document.forms[0].submit()"><form method="post" action="https://idp.kuleuven.be/login?to=${encodeURIComponent(me)}"><input type="hidden" name="SAMLRequest" value="x"></form></body>`, { 'set-cookie': [`${id}=${'x'.repeat(300)}; Path=/; Secure`, `${id}_anchor=abc; Path=/; Secure`] }); }
     if (u.pathname.includes('StudentFotoSet')) return state.nophoto ? send(404, 'text/plain', '') : send(200, 'image/png', FACE);
     if (u.pathname.endsWith('$metadata')) return send(200, 'application/xml', '<x/>');

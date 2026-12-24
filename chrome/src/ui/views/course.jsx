@@ -4,7 +4,7 @@ import { Cover } from '../cover.jsx';
 import { Btn, Empty, I, MenuItem, Pop, Skel } from '../kit.jsx';
 import { failed, isNew, mailto, Oops, readAll } from '../parts.jsx';
 import { useCourses, useUpdates } from '../shell.jsx';
-import { api, go, H, mutate, savePref, useData, useKept } from '../store.js';
+import { api, go, H, mutate, savePref, set, useData, useKept } from '../store.js';
 import { COLORS, cvars, cx, say } from '../util.js';
 import { AgendaView } from './agenda.jsx';
 import { Announcements } from './announcements.jsx';
@@ -41,6 +41,7 @@ export function Course({ pk, tab = 'inhoud', id }) {
   const { data: cnt } = useData(c && api.counts ? 'n:' + pk : null, () => api.counts(pk), 6e4);
   const disc = useKept('disc:' + pk), conv = useKept('conv:' + pk), anns = useKept('ann:' + pk), sum = (l) => l.reduce((s, d) => s + (d.unread || 0), 0), N = cnt || {};
   useEffect(() => { savePref('last:' + pk, tab); }, [pk, tab]);
+  useEffect(() => () => set({ unfolded: null }), [pk]); // the next time its folders are closed again
   useEffect(() => { if (c) document.title = `${c.title}${tab === 'inhoud' ? '' : ', ' + ((TABS.find((t) => t[0] === tab) || [])[1] || '').toLowerCase()} - Toledo`; }, [c && c.title, tab]);
   // what you look at here no longer counts as new in your updates
   const seen = (ups || []).filter((u) => u.pk === pk && !u.read && (tab === 'cijfers' ? u.kind === 'gradebook' : tab === 'inhoud' && !!id && u.kind === 'content' && u.cid === String(id).split('~')[0]));

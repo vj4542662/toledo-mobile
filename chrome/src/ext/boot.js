@@ -9,12 +9,13 @@ import { user } from '../data/portal.js';
 import { me } from '../data/ultra.js';
 import { mount } from '../ui/app.jsx';
 import { go, keepFresh, S, set, setApi, setDisk, setNav, setPrefs, take, toast } from '../ui/store.js';
+import { PORTAL } from '../net.js';
 import { api, leave, url } from './api.js';
 import { data, flushDisk, forget, onOthers, openDisk, pref, prefs } from './disk.js';
 import { guest } from './guest.js';
 import { newer } from './version.js';
 import { homeOf, toPath, toUrl } from './routes.js';
-import { HERE, watch } from './session.js';
+import { HERE, leaving, watch } from './session.js';
 
 const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* private mode */ } } };
 const DARK = 'tmx-dark'; // the look, readable at once: storage of the extension answers too late for the first paint
@@ -77,6 +78,7 @@ async function start(p0) {
   const seen = ss.get('tmx-who'), first = who();
   if (!seen) await Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, 6e3))]);
   else first.catch(() => {});
+  if (leaving) { alive(); return; }
   app.replaceChildren(); shown = true; mount(app); keepFresh(); alive();
   const old = pref.get('seen'), told = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', told); toast(`Bijgewerkt naar versie ${api.version}`, { t: 'Wat is er nieuw?', run: () => go('/instellingen/nieuw') }); } };
   if (old !== api.version) { pref.set('seen', api.version); if (old && newer(api.version, old)) { document.addEventListener('visibilitychange', told); setTimeout(told, 900); } }
@@ -104,5 +106,6 @@ if (window.top === window) {
   // ?tmx=0 shows the original in this tab, until you ask for our screen again
   if (u.searchParams.get('tmx') === '0') { ss.set('tmx-orig', '1'); u.searchParams.delete('tmx'); history.replaceState(history.state, '', u.href); }
   const p = toPath(location.href);
-  if (ss.get('tmx-orig')) { mode = 'orig'; guest('orig', () => { ss.set('tmx-orig', null); location.reload(); }); alive(); } else if (p === null) { mode = 'tool'; guest('tool'); alive(); } else start(p).catch((e) => { console.error('Toledo Desktop', e); stuck(); });
+  if (u.origin === PORTAL && u.pathname.startsWith('/portal/Shibboleth.sso/')) { mode = 'tool'; alive(); } // on the way to or from the sign-in page: hands off
+  else if (ss.get('tmx-orig')) { mode = 'orig'; guest('orig', () => { ss.set('tmx-orig', null); location.reload(); }); alive(); } else if (p === null) { mode = 'tool'; guest('tool'); alive(); } else start(p).catch((e) => { console.error('Toledo Desktop', e); stuck(); });
 }

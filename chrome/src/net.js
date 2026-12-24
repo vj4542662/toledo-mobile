@@ -172,8 +172,13 @@ export async function ask(url, { method = 'GET', headers, json, form, raw, as = 
     leaves a cookie behind each time; after twenty of those KU Loket refuses everything with "Bad Request" (seen on 23/12/2026) */
 export const LOKET_IN = LOKET + '/sap/bc/ui2/start_up?so=zr_0442&action=display&sap-language=NL';
 
-/** the page of a service that signs you in without a question, as long as you are signed in at KU Leuven itself */
-export const DOOR = { loket: LOKET + '/sap/opu/odata/sap/ZC_ISP_ST_OPO_SRV/$metadata?sap-client=200', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll', kurt: KURT + '/login?returnUrl=%2F', print: PRINT + '/' };
+/** where the portal signs you in, and sends you back to itself. The portal's own address won't do: it answers with a page that is a form for
+    KU Leuven, and that is the address where our screens take over, so the form never went out */
+export const ENTER = PORTAL + '/portal/Shibboleth.sso/Login?target=' + encodeURIComponent(PORTAL + '/portal/');
+
+/** the page of a service that signs you in without a question, as long as you are signed in at KU Leuven itself. For KU Loket that is its own
+    start page: when signing in fails, its data services (/odata/) make Chrome ask for a name and a password, which nobody has there */
+export const DOOR = { loket: LOKET + '/sap/bc/ui2/flp/index.html?sap-client=200&sap-language=NL', zoeken: SEARCH + '/', valvas: VALVAS + '/student/messages', inschrijven: BIZZ + '/learningUnits/unenroll', kurt: KURT + '/login?returnUrl=%2F', print: PRINT + '/' };
 
 /** at most n at the same time */
 export function pool(n) {

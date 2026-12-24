@@ -1,11 +1,11 @@
 /* Tab Inhoud: the whole course on one page, with what counts now beside it. What you open comes over it, as large as it can be.
    Plus every file and every weblecture of the course in one list. */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Avatar, Btn, Chip, Empty, Find, I, IconBtn, KindIcon, Mark, Note, Seg, Skel, Tag, extKind } from '../kit.jsx';
 import { Seen, Thumb } from '../thumb.jsx';
 import { FileCard, Html, Oops, Room, ToolCard, dueHref, VideoCard, filmOf, isFilm, isPic, isSound, itemMeta, jump, kindOf, mailto, partHref, posOf, save, secOf, learnSecs } from '../parts.jsx';
 import { useAgenda, useExams, useUpdates } from '../shell.jsx';
-import { api, go, H, mutate, S, savePref, toast, useData, useS } from '../store.js';
+import { api, go, H, mutate, S, savePref, set, toast, useData, useS } from '../store.js';
 import { DAY, agoIn, around, cap, cvars, cx, dayDiff, dDate, dLong, dur, durWords, filmName, fold, fsize, hm, left, matches, now, plural, recorded, relDay, say } from '../util.js';
 import { openFile } from '../../data/file.js';
 import { EXTRA } from './extra.jsx';
@@ -14,8 +14,8 @@ import { moment, paragraphs, Player } from './player.jsx';
 export const useContents = (pk) => useData('cont:' + pk, () => api.contents(pk), 3 * 6e4);
 const walk = (l, f, up = []) => { for (const x of l || []) { f(x, up); if (x.kids) walk(x.kids, f, [...up, x]); } };
 export const flatten = (l) => { const o = []; walk(l, (x, up) => o.push({ x, up })); return o; };
-/** the open or closed folders of a course; what you open stays open */
-const useOpen = (pk) => { const st = useS(); const k = 'open:' + pk; return [st[k] || {}, (id, v) => savePref(k, { ...(st[k] || {}), [id]: v })]; };
+/** the folders you opened. A course always starts closed (Jeremy, 24/12); while you are in it, what you open stays open. Course forgets them when you leave. */
+const useOpen = () => { const m = useS().unfolded || {}; return [m, (x) => set({ unfolded: { ...S.unfolded, ...x } })]; };
 const isLeaf = (x) => !(x.kind === 'folder' || x.kind === 'module');
 /** a recording gets a name you can read, everything else keeps the one the teacher gave it */
 const nameOf = (x, short) => (x.kind === 'video' ? filmName(x.title, short) : x.title);
@@ -37,17 +37,15 @@ const State = ({ x }) => (x.state === 'done' ? <I.CircleCheck size={16} class="s
 
 /** everything of the course under each other: a block per part of the course, with the files of a page right under it, so all of it is one click away */
 function Board({ c, pk, list, id, q }) {
-  const [open, setOpen] = useOpen(pk);
-  const el = useRef(null), st = useS(), was = (st['at:' + pk] || {}).id || '';
+  const [open, setOpen] = useOpen();
+  const el = useRef(null);
   const hit = useMemo(() => { if (!q.trim()) return null; const s = new Set(); walk(list, (x, up) => { if (matches(x.title, q) || (x.files || []).some((f) => matches(f.title, q))) { s.add(x.id); up.forEach((u) => { s.add(u.id); if (matches(u.title, q)) s.add(x.id); }); } else if (up.some((u) => matches(u.title, q))) s.add(x.id); }); return s; }, [list, q]);
-  const path = useMemo(() => { const p = new Set(), at = [String(id || '').split('~')[0], String(was).split('~')[0]]; walk(list, (x, up) => { if (at.includes(x.id)) [x, ...up].forEach((u) => p.add(u.id)); }); return p; }, [list, id, was]);
-  const busy = (x) => x.state === 'started' || x.isNew || (x.kids || []).some(busy);
-  const few = useMemo(() => flatten(list).length < 16, [list]);
-  const isOpen = (x) => (hit ? true : open[x.id] !== undefined ? open[x.id] : few || path.has(x.id) || busy(x));
-  // a folder has an address of its own: then its block is the one you see
+  const isOpen = (x) => !!hit || !!open[x.id], fresh = (x) => !!x.isNew || (x.kids || []).some(fresh);
+  // a folder has an address of its own: then it is open, and its block is the one you see
+  useLayoutEffect(() => { if (id) walk(list, (x, up) => { if (x.id === id) setOpen(Object.fromEntries([x, ...up].map((u) => [u.id, true]))); }); }, [id]);
   useEffect(() => { if (!id) return; const e = el.current && el.current.querySelector(`[data-id="${CSS.escape(id)}"]`); if (e) e.scrollIntoView({ block: 'start' }); }, [id]);
   const rows = (l, d = 0) => <div class={cx('rows', d > 0 && 'in')}>{l.filter((x) => !hit || hit.has(x.id)).map((x) => (isLeaf(x) ? <Leaf x={x} pk={pk} key={x.id} /> : sub(x, d)))}{l.length ? null : <p class="sub nil">Deze map is leeg</p>}</div>;
-  const sub = (x, d) => <div class="fold" data-id={x.id} key={x.id}><button type="button" class="rw" onClick={() => setOpen(x.id, !isOpen(x))} aria-expanded={isOpen(x)}><KindIcon kind={kindOf(x)} size={34} /><span class="m"><b>{x.title}</b><small>{itemMeta(x)}</small></span><span class="e"><State x={x} /><I.ChevronRight size={17} class={cx('chv', isOpen(x) && 'o')} /></span></button>{isOpen(x) ? rows(x.kids || [], d + 1) : null}</div>;
+  const sub = (x, d) => <div class="fold" data-id={x.id} key={x.id}><button type="button" class="rw" onClick={() => setOpen({ [x.id]: !isOpen(x) })} aria-expanded={isOpen(x)}><KindIcon kind={kindOf(x)} size={34} /><span class="m"><b>{x.title}</b><small>{itemMeta(x)}</small></span><span class="e"><State x={fresh(x) ? { isNew: true } : x} /><I.ChevronRight size={17} class={cx('chv', isOpen(x) && 'o')} /></span></button>{isOpen(x) ? rows(x.kids || [], d + 1) : null}</div>;
   // what stands between two folders belongs together
   const parts = []; list.filter((x) => !hit || hit.has(x.id)).forEach((x) => { const last = parts[parts.length - 1]; if (!isLeaf(x)) parts.push(x); else if (Array.isArray(last)) last.push(x); else parts.push([x]); });
   if (hit && !hit.size) return <Empty icon={I.Search} title={say(c, 'Niets gevonden in dit vak')}>Zoeken in de tekst van slides en pdf's kan met het zoekveld bovenaan.</Empty>;
@@ -58,7 +56,7 @@ function Board({ c, pk, list, id, q }) {
         const o = isOpen(x), all = flatten(x.kids || []).map((y) => y.x).filter((y) => isLeaf(y) && y.mark), done = all.filter((y) => y.state === 'done').length;
         return (
           <section class={cx('pc', o && 'o')} key={x.id} data-id={x.id}>
-            <h3><button type="button" onClick={() => setOpen(x.id, !o)} aria-expanded={o}><I.ChevronRight size={18} class={cx('chv', o && 'o')} /><span>{x.title}</span>{flatten(x.kids || []).some((y) => y.x.isNew) ? <em>Nieuw</em> : null}{all.length && done ? <small>{done === all.length ? <><I.CircleCheck size={15} />Afgewerkt</> : `${done} van ${all.length} afgewerkt`}</small> : <small>{itemMeta(x)}</small>}</button></h3>
+            <h3><button type="button" onClick={() => setOpen({ [x.id]: !o })} aria-expanded={o}><I.ChevronRight size={18} class={cx('chv', o && 'o')} /><span>{x.title}</span>{fresh(x) ? <em>Nieuw</em> : null}{all.length && done ? <small>{done === all.length ? <><I.CircleCheck size={15} />Afgewerkt</> : `${done} van ${all.length} afgewerkt`}</small> : <small>{itemMeta(x)}</small>}</button></h3>
             {o ? <>{x.sub ? <p class="sub pc-s">{x.sub}</p> : null}{rows(x.kids || [])}</> : null}
           </section>
         );
@@ -355,7 +353,7 @@ export function Content({ c, pk, id }) {
           {view || !list.length ? null : <Find value={q} onInput={setQ} placeholder={say(c, 'Zoek in dit vak')} />}
         </div>
         {loading && !data ? <div class="bd-g"><Skel n={6} h={64} /></div> : view === 'bestanden' ? <Files c={c} list={list} /> : view === 'weblectures' ? <Videos c={c} list={list} />
-          : <div class="bd-g">{list.length ? <Board c={c} pk={pk} list={list} id={folder || (cur && String(cur).split('~')[0])} q={q} /> : <Empty icon={I.Layers} title={say(c, 'Dit vak heeft nog geen inhoud')}>{say(c, 'Zodra de docent iets plaatst, verschijnt het hier.')}</Empty>}<Beside c={c} list={list} /></div>}
+          : <div class="bd-g">{list.length ? <Board c={c} pk={pk} list={list} id={folder} q={q} /> : <Empty icon={I.Layers} title={say(c, 'Dit vak heeft nog geen inhoud')}>{say(c, 'Zodra de docent iets plaatst, verschijnt het hier.')}</Empty>}<Beside c={c} list={list} /></div>}
       </div>
       {cur ? loading && !data && !EXTRA[cur] ? <div class="sh"><div class="sh-b"><div class="rd"><Skel n={6} h={30} /></div></div></div> : <Sheet c={c} list={list} id={cur} close={close} /> : null}
     </>

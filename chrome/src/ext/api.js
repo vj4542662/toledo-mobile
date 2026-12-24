@@ -165,7 +165,7 @@ export const api = {
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),
   original: (pk) => live.originalOf(pk),
   off: () => say({ op: 'power', on: false }),
-  async logout() { const to = live.logoutUrl(); await forget(); location.assign(to); },
+  async logout() { const to = live.logoutUrl(); await forget(); try { sessionStorage.removeItem('tmx-in'); } catch { /* private mode */ } location.assign(to); }, // and from there on to the sign-in page
   version: chrome.runtime.getManifest().version,
   by: 'Gemaakt met behulp van AI door Jeremy Verschueren. Toledo Desktop is een onafhankelijk project en is niet verbonden aan, goedgekeurd door of geassocieerd met KU Leuven. Je studiegegevens blijven op je eigen computer en gaan nooit naar de maker. Gebruik op eigen risico.',
 };

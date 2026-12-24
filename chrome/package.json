@@ -1,7 +1,7 @@
 {
   "name": "toledo-chrome",
   "private": true,
-  "version": "0.19.1",
+  "version": "0.19.2",
   "core": 3,
   "type": "module",
   "scripts": {

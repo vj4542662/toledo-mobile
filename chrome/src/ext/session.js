@@ -1,6 +1,6 @@
 /* Signing in again without being asked, as long as you are still signed in at KU Leuven itself.
    Every site keeps its own session: the portal, Blackboard and KU Loket. */
-import { ask, BIZZ, DOOR, LOKET_IN, KURT, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
+import { ask, BIZZ, DOOR, ENTER, LOKET_IN, KURT, onNet, PORTAL, SEARCH, ULTRA, VALVAS } from '../net.js';
 import { anyLu, luOf } from '../data/live.js';
 import { balance } from '../data/print.js';
 import { flushDisk, pref } from './disk.js';
@@ -29,11 +29,14 @@ async function frame(at) {
   try { for (const ms of [1200, 1500, 2500, 3500]) { await wait(ms); if (await inside(at)) return true; } return false; } finally { f.remove(); }
 }
 const tab = (at) => chrome.runtime.sendMessage({ op: 'visit', at }).then((r) => !!(r && r.ok) && inside(at), () => false);
+/** are you still signed in on the site you are looking at? */
+const here = () => ask(HERE === 'portal' ? PORTAL + '/portal/api/user' : ULTRA + '/learn/api/v1/users/me').then(() => true, (e) => !e.auth);
 const waking = {}, slept = {}, seen = {};
 function wake(at, asked) {
   if (waking[at]) return waking[at];
   if (Date.now() - (slept[at] || 0) < (asked ? 8e3 : 6e4)) return Promise.resolve(false);
   waking[at] = (async () => {
+    if (!(await here())) { slept[at] = Date.now(); return false; } // then the others won't let you in either: first this one, see watch()
     if (at === 'loket') await chrome.runtime.sendMessage({ op: 'tidy' }).catch(() => {}); // signing in there leaves cookies behind, too many and it refuses everything
     if (HERE === 'portal' && await frame(at)) return true;
     // a tab, even for a moment, only when you are waiting for the answer
@@ -46,9 +49,12 @@ function wake(at, asked) {
 export const within = (at, asked) => async (fn) => { try { return await fn(); } catch (e) { if (!e.auth || e.at !== at || !(await wake(at, asked))) throw e; return fn(); } };
 export const withLoket = within('loket');
 
-/** loads this page again in a way that signs you in; you come back where you were */
+/** on the way to the sign-in page: nothing has to be shown here any more */
+export let leaving = false;
+/** goes to KU Leuven's sign-in page, or straight through it when you are still signed in there; you come back where you were */
 export function signIn(path) {
-  if (HERE === 'portal') { pref.set('want', { p: path, ts: Date.now() }); flushDisk(); location.reload(); return; } // the sign-in page forgets what stands after #
+  leaving = true;
+  if (HERE === 'portal') { pref.set('want', { p: path, ts: Date.now() }); flushDisk(); location.replace(ENTER); return; } // the sign-in page forgets what stands after #
   const pk = (/^\/vak\/(_\d+_\d+)/.exec(path) || [])[1], lu = (pk && luOf(pk)) || anyLu();
   location.replace(lu ? ultraLink(lu) + WANT + encodeURIComponent(path) : ULTRA + '/ultra/course?tmx=0');
 }
@@ -62,10 +68,10 @@ export function watch(path, lost) {
     if (site === 'ultra') last = 0;
     if (site !== HERE) return;
     if (!once('tmx-in', 9e4)) { lost(); return; }
-    // the portal signs in by loading it again; Blackboard through the link Toledo itself uses for a course
+    // the portal has an address for it; Blackboard goes through the link Toledo itself uses for a course
     signIn(path());
   });
   // a small request now and then keeps the session alive while you are reading
-  const ping = () => { if (document.visibilityState === 'visible') ask(HERE === 'portal' ? PORTAL + '/portal/api/user' : ULTRA + '/learn/api/v1/users/me').catch(() => {}); };
+  const ping = () => { if (document.visibilityState === 'visible') here(); };
   setInterval(ping, 4 * 6e4);
 }
