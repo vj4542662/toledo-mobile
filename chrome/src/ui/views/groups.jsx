@@ -7,17 +7,17 @@ import { useAll } from '../shell.jsx';
 import { api, go, H, mutate, set, toast, useData } from '../store.js';
 import { cx, dLong, plural, say } from '../util.js';
 
-/** choosing a group, changing to another one, or leaving. The list is asked again afterwards, so what you see is what Toledo has */
+/** choosing a group, or changing to another one. Leaving without choosing another is something Toledo doesn't have.
+    The list is asked again afterwards, so what you see is what Toledo has */
 const after = (pk) => api.groups(pk).then((l) => { mutate('grp:' + pk, l); mutate('grp', (a) => a && a.map((x) => (x.pk === pk ? { ...x, l } : x))); }, () => {});
 function Choose({ g, from, pk, onClose }) {
-  const run = async () => { await api.joinGroup(pk, g, from); await after(pk); toast(`Je zit in ${g.title}`); }, till = g.until ? ` tot en met ${dLong(g.until)}` : '';
+  const run = async () => { await api.joinGroup(pk, g); await after(pk); toast(`Je zit in ${g.title}`); }, till = g.until ? ` tot en met ${dLong(g.until)}` : '';
   return <Sure title={from ? `Wisselen naar ${g.title}?` : `${g.title} kiezen?`} button={from ? 'Wisselen' : 'Kiezen'} run={run} onClose={onClose}><p>{from ? `Je verlaat dan ${from.title}. Is je plaats daar ondertussen ingenomen, dan kan je niet terug.` : g.swap ? `Je kan daarna nog van groep wisselen${till}.` : 'Daarna kan je zelf niet meer van groep wisselen. Dat kan dan alleen de docent.'}</p></Sure>;
 }
-const Leave = ({ g, pk, onClose }) => <Sure title={`${g.title} verlaten?`} button="Verlaten" run={async () => { await api.leaveGroup(pk, g); await after(pk); toast(`Je zit niet meer in ${g.title}`); }} onClose={onClose}><p>Je plaats komt meteen vrij voor iemand anders.{g.until ? ` Een nieuwe groep kiezen kan tot en met ${dLong(g.until)}.` : ''}</p></Sure>;
 
 function Card({ g, c, pk, named, from }) {
-  const [ask, setAsk] = useState(''), here = !!api.joinGroup;
-  const full = g.max && g.n >= g.max, mates = g.members.filter((m) => !m.me), others = mates.filter((m) => m.email), to = api.joinUrl ? api.joinUrl(pk) : undefined;
+  const [ask, setAsk] = useState(false);
+  const full = g.max && g.n >= g.max, mates = g.members.filter((m) => !m.me), others = mates.filter((m) => m.email);
   return (
     <div class={cx('grp', g.mine && 'mine')}>
       {named ? <a class="grp-c" href={H(`/vak/${pk}/groepen`)}><Dot c={c.color} />{c.title}</a> : null}
@@ -25,21 +25,21 @@ function Card({ g, c, pk, named, from }) {
       {g.text ? <Html html={g.text} class="sm" /> : null}
       {g.members.length ? <ul class="mem">{g.members.slice(0, 8).map((m) => <li key={m.name}><Avatar name={m.name} size={30} me={m.me} color={m.me ? 0 : c.color} /><span>{m.me ? 'Jij' : m.name}</span></li>)}{g.members.length > 8 ? <li class="sub">en {g.members.length - 8} anderen</li> : null}</ul> : <p class="sub small">{g.n ? 'Wie erin zit, zie je pas als je lid bent.' : 'Nog niemand zit in deze groep.'}</p>}
       <div class="grp-f">
-        {g.mine ? <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => { set({ mto: { pk, l: mates.filter((m) => m.name) } }); go(`/vak/${pk}/berichten`); }}>Bericht</Btn><Btn small icon={I.Armchair} href={H('/studieplek/groep')} onClick={() => set({ kmates: others.map((m) => ({ name: m.name, email: m.email })) })}>Groepslokaal</Btn>{!g.canLeave ? null : here ? <Btn small kind="ghost" onClick={() => setAsk('leave')}>Verlaten</Btn> : <Btn small kind="ghost" href={to} newTab>Wisselen of verlaten</Btn>}</>
-          : full || !(g.canJoin || (here && from && g.canSwap)) ? null : here ? <Btn small kind={from ? 'soft' : 'pri'} icon={I.UserPlus} onClick={() => setAsk('join')}>{from ? 'Hierheen wisselen' : 'Kiezen'}</Btn> : <Btn small kind="pri" icon={I.UserPlus} href={to} newTab>Kiezen op Toledo</Btn>}
+        {g.mine ? <>{others.length ? <Btn small icon={I.Mail} href={mailto(others, `${c.title}: ${g.title}`)} newTab>Mail de groep</Btn> : null}<Btn small icon={I.MessageCircle} onClick={() => { set({ mto: { pk, l: mates.filter((m) => m.name) } }); go(`/vak/${pk}/berichten`); }}>Bericht</Btn><Btn small icon={I.Armchair} href={H('/studieplek/groep')} onClick={() => set({ kmates: others.map((m) => ({ name: m.name, email: m.email })) })}>Groepslokaal</Btn></>
+          : full || !(g.canJoin || (from && g.canSwap)) ? null : <Btn small kind={from ? 'soft' : 'pri'} icon={I.UserPlus} onClick={() => setAsk(true)}>{from ? 'Hierheen wisselen' : 'Kiezen'}</Btn>}
       </div>
-      {ask === 'join' ? <Choose g={g} from={from} pk={pk} onClose={() => setAsk('')} /> : ask === 'leave' ? <Leave g={g} pk={pk} onClose={() => setAsk('')} /> : null}
+      {ask ? <Choose g={g} from={from} pk={pk} onClose={() => setAsk(false)} /> : null}
     </div>
   );
 }
 const order = (a, b) => a.title.localeCompare(b.title, 'nl', { numeric: true });
 /** groups made for one purpose. Once you have yours, the others are only there for who wants to look. */
 function GroupSet({ s, l, c, pk }) {
-  const [all, setAll] = useState(false), mine = l.filter((g) => g.mine), rest = l.filter((g) => !g.mine).sort(order), join = rest.find((g) => g.canJoin), more = mine.length && rest.length, from = mine.find((g) => g.canLeave);
+  const [all, setAll] = useState(false), mine = l.filter((g) => g.mine), rest = l.filter((g) => !g.mine).sort(order), join = rest.find((g) => g.canJoin), more = mine.length && rest.length, from = mine[0];
   return (
     <section>
       <div class="sec"><h2>{s || 'Groepen'}</h2>{more ? <button type="button" class="more" onClick={() => setAll(!all)}>{all ? 'Alleen mijn groep' : rest.length === 1 ? 'Ook de andere groep tonen' : `Ook de ${rest.length} andere groepen tonen`}</button> : null}</div>
-      {!mine.length && join ? <Note icon={I.UserPlus}>Je kiest zelf een groep{join.until ? <>, <b>tot en met {dLong(join.until)}</b></> : ''}.{api.joinGroup ? '' : ' Kiezen doe je in het scherm van Toledo zelf, dat opent in een nieuw tabblad.'}</Note> : null}
+      {!mine.length && join ? <Note icon={I.UserPlus}>Je kiest zelf een groep{join.until ? <>, <b>tot en met {dLong(join.until)}</b></> : ''}.</Note> : null}
       <div class="grps">{[...mine, ...(more && !all ? [] : rest)].map((g) => <Card g={g} c={c} pk={pk} from={from} key={g.id} />)}</div>
     </section>
   );

@@ -53,7 +53,7 @@ export async function mine() {
 /** signs you up, and only says so when Sport has you on its list */
 export async function enrol(x) {
   const me = await sportMe(), at = { startDate: x.from, endDate: x.to, bookableProductId: x.pid, bookableLinkedProductId: x.lid, bookingId: x.id };
-  if (!(await parts(me, { bookingId: { $in: [x.id] } })).length) await ask(SPORT + '/participations', { method: 'POST', json: { memberId: me, bookingId: x.id, primaryPurchaseMessage: null, secondaryPurchaseMessage: null, params: { ...at, invitedMemberEmails: [], invitedGuests: [], invitedOthers: [], familyMembersInvited: [], bookerAssisting: true, primaryPurchaseMessage: null, secondaryPurchaseMessage: null, clickedOnBook: true }, dateOfRegistration: null } }).catch(told);
+  if (!(await parts(me, { bookingId: { $in: [x.id] } })).length) await ask(SPORT + '/participations', { method: 'POST', json: { memberId: me, bookingId: x.id, params: { ...at, clickedOnBook: true } } }).catch(told);
   if (!(await parts(me, { bookingId: { $in: [x.id] } })).length) throw new NetError('niet bevestigd', { at: 'sport', nl: 'KU Leuven Sport bevestigt je inschrijving niet. Kijk op de site zelf of je erbij staat.' });
 }
 export const quit = async (x) => { await ask(`${SPORT}/participations/${x.p}`, { method: 'DELETE', json: { sendCancelationEmail: true } }).catch(told); };

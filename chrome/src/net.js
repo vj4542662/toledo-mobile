@@ -65,6 +65,8 @@ const RULES = [
   ['PATCH', ULTRA, new RegExp(`^/learn/api/public/v1/${C}/contents/${ID}/users/${ID}/reviewStatus$`), 'afgewerkt'],
   ['POST', ULTRA, new RegExp(`^/learn/api/v1/${C}/discussionboards/default/forums/${ID}/messages(/${ID}/replies)?$`), 'discussie'],
   ['PATCH', ULTRA, new RegExp(`^/learn/api/v1/${C}/discussionboards/default/forums/${ID}/messages/${ID}/states$`), 'discussie gelezen'],
+  ['POST', ULTRA, new RegExp(`^/learn/api/v1/${C}/contents$`), 'discussie starten', null, (b) => /"contentHandler":"resource\/x-bb-forumlink"/.test(b || '')],
+  ['PUT', ULTRA, new RegExp(`^/learn/api/public/v2/${C}/groups/${ID}/users/${ID}$`), 'groep kiezen'],
   ['POST', ULTRA, new RegExp(`^/learn/api/v1/${C}/conversations(/${ID}/messages)?$`), 'bericht'],
   ['PUT', ULTRA, new RegExp(`^/learn/api/v1/${C}/announcements/${ID}/status$`), 'gelezen'],
   ['POST', ULTRA, /^\/learn\/api\/v1\/files$/, 'bestand bij een opdracht'],
@@ -188,8 +190,8 @@ export async function ask(url, { method = 'GET', headers, json, form, raw, as = 
   if (r.status === 401 || away || (as === 'json' && html && r.status < 400 && r.status !== 204)) { tell('auth'); throw new NetError('aanmelden nodig', { auth: true, status: r.status, at }); }
   if (r.status < 200 || r.status >= 300) {
     tell('fail');
-    let why = ''; try { const j = JSON.parse(r.text); why = (typeof j.message === 'string' && j.message) || (j.error && ((j.error.message || {}).value || j.error.message)) || ''; } catch { /* no reason given */ }
-    throw new NetError(r.err || why || 'HTTP ' + r.status, { status: r.status, at, nl: r.gone && /invalidated/i.test(r.err) ? 'De extensie is net bijgewerkt. Herlaad deze pagina.' : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : undefined, why, text: at === 'loket' ? r.text : undefined });
+    let why = '', code = ''; try { const j = JSON.parse(r.text); code = String((j && j.code) || ''); why = (typeof j.message === 'string' && j.message) || (j.error && ((j.error.message || {}).value || j.error.message)) || ''; } catch { /* no reason given */ }
+    throw new NetError(r.err || why || 'HTTP ' + r.status, { status: r.status, at, nl: r.gone && /invalidated/i.test(r.err) ? 'De extensie is net bijgewerkt. Herlaad deze pagina.' : r.err === 'alleen lezen' ? 'In deze testversie wordt niets bewaard of verstuurd.' : undefined, why, code, text: at === 'loket' ? r.text : undefined });
   }
   tell('ok');
   if (as === 'token') return r.token || '';

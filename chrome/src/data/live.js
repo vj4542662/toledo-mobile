@@ -197,6 +197,7 @@ export const readDiscussion = async (pk, id, was) => { const d = was || topic(pk
 const self = async () => { const u = await bbMe(); return { id: u.id, name: u.name }; };
 export const post = async (pk, id, t) => U.post(pk, topic(pk, id), await self(), toHtml(t));
 export const reply = async (pk, id, m, t) => U.reply(pk, topic(pk, id).fid, m.id, await self(), toHtml(t));
+export const startTopic = async (pk, title, t) => U.startTopic(pk, title, await self(), toHtml(t));
 export const canStart = (pk) => part('can:' + pk, DAY, () => U.canStart(pk));
 export const grades = async (pk, ttl = 0) => part('gr:' + pk, ttl, async () => U.grades(pk, await meId()));
 export const feedback = async (pk, col) => U.feedback(pk, col, await meId());
@@ -217,7 +218,7 @@ export async function send(pk, to, t, id) {
   if (l && l.length <= n) throw new NetError('niet bevestigd', { nl: 'Toledo bevestigde je antwoord niet. Kijk het na in de originele Toledo voor je het opnieuw stuurt.' });
   return r;
 }
-export const groups = async (pk) => U.groups(pk, await meId());
+export const groups = async (pk) => U.groups(pk, await meId()), joinGroup = async (pk, g) => U.joinGroup(pk, g, await meId());
 export const people = async (pk) => { const [l, s] = await Promise.all([U.people(pk), ok(staffOf(pk))]), m = new Map((s || []).map((x) => [x.id, x])); U.learn(l); const id = await meId(); return l.map((p) => ({ ...p, email: p.email || (m.get(p.id) || {}).email || '', me: p.id === id })); };
 export const sessions = (pk) => U.sessions(pk);
 export const attendance = async (pk) => U.attendance(pk, await meId());
@@ -244,8 +245,6 @@ const linkOf = (n) => (kept('links') || {})[n] || '';
 const o = (p) => ULTRA + '/ultra/' + p;
 export const taskUrl = (pk, x) => o(`courses/${pk}/assessment/${x.id}/overview?courseId=${pk}`);
 export const fileUrl = (pk, x) => o(`courses/${pk}/outline/file/${x.id}?tmx=0`);
-export const joinUrl = (pk) => o(`courses/${pk}/groups/enrollments`);
-export const startUrl = (pk) => o(`courses/${pk}/engagement?tmx=0`);
 export const toolUrl = (pk, k) => ({ aanwezigheid: o(`courses/${pk}/outline/attendanceGrade?courseId=${pk}`), tools: o(`courses/${pk}/outline/booksAndTools?courseId=${pk}`) })[k] || o(`courses/${pk}/outline?tmx=0`);
 export const originalOf = (pk) => o(`courses/${pk}/outline?tmx=0`);
 export const notifUrl = o('stream/notification/settings'), profileUrl = o('profile');

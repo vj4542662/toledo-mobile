@@ -160,7 +160,7 @@ const GROUPS = {
 };
 
 /** the demo: you in this group, and out of the others of the same kind */
-const sit = (pk, to, out) => { const set = GROUPS[pk].filter((g) => g.set === to.set); GROUPS[pk] = GROUPS[pk].map((g) => { if (!set.includes(g)) return g; const was = g.mine, now = !out && g.id === to.id, members = g.members.filter((m) => !m.me); return { ...g, mine: now, canLeave: now, canJoin: out && g.n < g.max, canSwap: !out && !now, n: g.n - (was ? 1 : 0) + (now ? 1 : 0), members: now ? [...members, { ...ME, me: true }] : members }; }); };
+const sit = (pk, to) => { const set = GROUPS[pk].filter((g) => g.set === to.set); GROUPS[pk] = GROUPS[pk].map((g) => { if (!set.includes(g)) return g; const was = g.mine, now = g.id === to.id, members = g.members.filter((m) => !m.me); return { ...g, mine: now, canJoin: false, canSwap: !now, n: g.n - (was ? 1 : 0) + (now ? 1 : 0), members: now ? [...members, { ...ME, me: true }] : members }; }); };
 
 /* ---- ISP, study progress */
 const isp = {
@@ -257,7 +257,7 @@ export const mock = {
   tools: (pk) => wait(pk === '_90103_1' ? [{ id: 't1', name: 'Oefenplatform statistiek', text: 'Oefeningen met meteen de oplossing', url: '#' }] : [], 90),
   conversations: (pk) => wait(CONV[pk] || [], 90),
   groups: (pk) => wait(GROUPS[pk] || [], 90),
-  joinGroup: (pk, g) => { sit(pk, g); return wait(1, 400); }, leaveGroup: (pk, g) => { sit(pk, g, true); return wait(1, 400); },
+  joinGroup: (pk, g) => { sit(pk, g); return wait(1, 400); },
   canStart: (pk) => wait(pk === '_90101_1' || pk === '_90104_1', 60),
   startTopic: () => wait({ id: 'n' + Date.now() }, 400),
   people: (pk) => wait([{ ...ME, me: true, role: 'Student' }, ...(C.find((c) => c.pk === pk) || C[0]).staff.map((s) => ({ ...s, staff: true })), ...['Emma Declercq', 'Jonas Maes', 'Sofie Aerts', 'Tuur Mertens', 'Youssef El Amrani'].map(mate)], 60),

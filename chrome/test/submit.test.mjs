@@ -32,6 +32,10 @@ test('files go up first, then the draft, and only the last request hands in', as
   assert.deepEqual([log[0][2], log[0][3]], ['Één.pdf', 'tok']); assert.equal(log[3][2].status, undefined); assert.equal(log[3][2].studentSubmission.rawText, '<p>Dag</p><p>&lt;b&gt;tot</p>'); assert.equal(log[4][2].status, 'NEEDS_GRADING'); assert.equal(log[4][2].studentSubmissionFiles[0].id, 'f0');
   assert.deepEqual([r.sent, r.receipt, r.files.length], [true, 'R1', 2]); assert.deepEqual(steps[0], ['Één.pdf opladen', 25]); assert.equal(steps.at(-1)[0], 'Indienen');
 });
+test('with SafeAssign on, your work is checked but not given to its worldwide collection', async () => {
+  const c = content(); c.contentDetail[LINK].safeAssignOptions = { checkAttempts: true }; box({ c }); const s = await assignment('_1_1', '_5_1', '_9_1'); assert.equal(s.safe, true);
+  await handIn('_1_1', s, { files: [file('a.pdf')] }); assert.deepEqual(log.at(-1)[2].submissionParams, { 'mdb-sa': { globalReferenceDatabase: false } }); assert.equal(log.at(-2)[2].submissionParams, undefined);
+});
 test('what you had already started on Toledo is used, with its files', async () => {
   box({ at: [{ id: '_7_1', status: 'InProgress', studentSubmission: { rawText: '<p>Eerste<br>lijn</p>' }, studentSubmissionFiles: [{ id: 'oud', fileName: 'oud.pdf' }] }] });
   const s = await assignment('_1_1', '_5_1', '_9_1'); assert.equal(s.draft.text, 'Eerste\nlijn'); assert.deepEqual([s.left, s.why], [2, '']);

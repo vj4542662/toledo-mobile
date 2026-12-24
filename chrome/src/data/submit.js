@@ -26,7 +26,7 @@ export async function assignment(pk, id, col) {
   // text between the questions counts as a question too, hasAnswerableQuestions tells them apart. Without either we can't tell, so then we don't
   const asks = a.hasAnswerableQuestions != null ? !!a.hasAnswerableQuestions : a.questionCount != null ? a.questionCount > 0 : null;
   const why = !t || asks === null ? 'onbekend' : kind && !/assignment/i.test(kind) ? 'test' : asks ? 'vragen' : c.isGroupContent ? 'groep' : d.isPasswordRequired || d.isSecureBrowserRequiredToTake || d.isWebcamRequired ? 'beveiligd' : timed ? 'tijd' : draft && !draft.simple ? 'opmaak' : '';
-  return { col, why, sent, draft, tries, left: tries > 0 ? Math.max(0, tries - sent.length) : Infinity, files: d.allowFileSubmission !== false, text: d.allowTextSubmission !== false, noLate: !!d.isLateAttemptCreationDisallowed, max: Number(m && m.maxUploadSizeInBytes) || 0 };
+  return { col, why, sent, draft, tries, left: tries > 0 ? Math.max(0, tries - sent.length) : Infinity, files: d.allowFileSubmission !== false, text: d.allowTextSubmission !== false, noLate: !!d.isLateAttemptCreationDisallowed, safe: !!(o.safeAssignOptions && o.safeAssignOptions.checkAttempts), max: Number(m && m.maxUploadSizeInBytes) || 0 };
 }
 
 const made = new Set(); // the attempts we opened ourselves
@@ -59,7 +59,7 @@ export async function handIn(pk, s, { files = [], keep = [], text = '' }, step =
   const saved = (d && d.studentSubmissionFiles) || [];
   if (saved.length !== keep.length + up.length || d.submissionHasFilePartsWithErrors) throw not(`Toledo bewaarde ${saved.length} van je ${keep.length + up.length} bestanden.`);
   step('Indienen', 1); let bad = null;
-  try { await write('PATCH', at(pk, id) + '?autoSubmitted=false&saveBeforeSubmitAndPost=true', { status: 'NEEDS_GRADING', toolAttemptDetail: { [BOX]: { type: 'Test', scoreProviderHandle: BOX } }, studentSubmission: { rawText: html }, studentSubmissionFiles: saved }); } catch (e) { bad = e; }
+  try { await write('PATCH', at(pk, id) + '?autoSubmitted=false&saveBeforeSubmitAndPost=true', { status: 'NEEDS_GRADING', toolAttemptDetail: { [BOX]: { type: 'Test', scoreProviderHandle: BOX } }, studentSubmission: { rawText: html }, studentSubmissionFiles: saved, ...(s.safe ? { submissionParams: { 'mdb-sa': { globalReferenceDatabase: false } } } : {}) }); } catch (e) { bad = e; }
   // Toledo has the last word on whether it is in, also when its answer got lost on the way
   const after = await ask(`${ULTRA}${at(pk, id)}?expand=viewUrl`).catch(() => null);
   if (!after) throw new NetError('onzeker', { nl: 'We weten niet zeker of je inzending is aangekomen. Herlaad deze pagina en kijk of je ontvangstbewijs er staat.', unsure: true });

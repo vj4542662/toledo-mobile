@@ -28,7 +28,7 @@ C.forEach((c) => { c.lu = c.kind === 'vak' ? `ULTRA-B-KUL-${c.code}-2627` : `ULT
 const people = new Map([[ME.id, { id: '_1_1', name: ME.name, email: ME.email }]]); let pid = 100;
 const who = (n) => { for (const p of people.values()) if (p.name === n) return p; const p = { id: `_${++pid}_1`, name: n, email: n.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').trim().replace(/ +/g, '.') + '@kuleuven.be' }; people.set(p.id, p); return p; };
 const user = (n) => { const p = typeof n === 'string' ? who(n) : n, [g, ...f] = p.name.split(' '); return { id: p.id, givenName: g, familyName: f.join(' '), preferredDisplayName: 'GIVEN_NAME', emailAddress: p.email }; }; // it says which first name to use, not the name
-const MEID = '_1_1';
+const MEID = '_1_1', gid = (g) => `_90${g.id.slice(1)}_1`;
 
 /* ---- Blackboard: contents as a flat list with parents */
 const items = new Map(); let n = 5000;
@@ -115,6 +115,7 @@ function course(m, v, pk, p, q, body) {
     if (p === 'contents/indicators') return page([...items.values()].filter((x) => x.__pk === pk && x.__new).map((x) => ({ contentId: x.id, newData: true })));
     if (p === 'contents/INTERACTIVE') return { id: 'INTERACTIVE', permissions: { contentHandlerPermissionMap: { createDiscussion: pk === '_90103_1' } } };
     if (p === 'contents/INTERACTIVE/children') return page(boards[pk].map((d) => ({ id: d.cid, title: d.title, contentHandler: 'resource/x-bb-forumlink', contentDetail: { 'resource/x-bb-forumlink': { id: d.fid } }, modifiedDate: d.date, visibility: 'VISIBLE', genericReadOnlyData: {} })));
+    if (p === 'contents' && m === 'POST' && body.parentId === 'INTERACTIVE') { const d = { cid: `_${++mid}_1`, fid: `_${++mid}_1`, title: body.title, date: new Date().toISOString(), all: [] }; boards[pk].unshift(d); return { id: d.cid, title: d.title, contentDetailUrl: `/learn/api/v1/courses/${pk}/discussionboards/default/forums/${d.fid}` }; }
     if ((r = /^contents\/(ROOT|_\d+_1)\/children$/.exec(p))) return page(kidsOf(pk, r[1]));
     if ((r = /^contents\/(_\d+_1)$/.exec(p))) return items.get(r[1]) || null;
     if ((r = /^gradebook\/columns\/(_\d+_1)\/attempts$/.exec(p))) { const l = tried(pk, r[1]); if (m !== 'POST') return { lookup: { [MEID]: l.map(({ studentSubmissionFiles, ...x }) => x) } }; const x = { id: `_${++mid}_1`, status: 'IN_PROGRESS', creationDate: new Date().toISOString(), studentSubmissionFiles: [] }; l.push(x); return x; }
@@ -137,7 +138,7 @@ function course(m, v, pk, p, q, body) {
     if (p === 'conversations') { if (m === 'POST') { const x = { id: `_${++c0}_1`, participantIds: [MEID, ...body.participantIds], unreadCount: 0, totalCount: 1, updatedDate: new Date().toISOString(), canBeRepliedTo: true, all: body.messages.map((y) => ({ id: `_${c0}9_1`, sender: user({ id: MEID, name: ME.name, email: '' }), senderId: MEID, body: y.body, postDate: new Date().toISOString(), isRead: true })) }; convs[pk].unshift(x); return x; } return { ...page(convs[pk].map(({ all, ...x }) => ({ ...x, messages: all.slice(-1) }))), permissions: { create: pk !== '_90107_1' } }; }
     if (p === 'conversations/options') return { messageOption: 'msg_to_anyone', isMessagesReadOnly: false };
     if ((r = /^conversations\/(_\d+_1)\/messages$/.exec(p))) { const x = convs[pk].find((y) => y.id === r[1]); if (m === 'POST') { const y = { id: `_${++mid}_1`, sender: user({ id: MEID, name: ME.name, email: '' }), senderId: MEID, body: body.body, postDate: new Date().toISOString(), isRead: true }; x.all.push(y); return y; } x.unreadCount = 0; return page(x.all); }
-    if (p === 'groups') return page((GR[pk] || []).map((g) => ({ id: g.id, title: g.title, groupSetId: g.set ? 's' + g.set : null, isAvailable: true, isShowSignUp: !g.mine, maximumEnrollment: g.max, memberships: (g.members.length ? g.members : Array.from({ length: g.n }, (_, i) => ({ name: 'Student ' + i }))).map((x) => ({ userId: x.me ? MEID : who(x.name).id })), signUpSheet: g.canJoin || !g.mine ? { name: g.set, enrollmentStartDate: iso(T0 - 9 * 864e5), enrollmentEndDate: iso(g.until), isShowGroupMembers: true, allowMembersToChangeGroups: true } : null })));
+    if (p === 'groups') return page((GR[pk] || []).map((g) => ({ id: gid(g), title: g.title, groupSetId: g.set ? 's' + g.set : null, isAvailable: true, isShowSignUp: !g.mine, maximumEnrollment: g.max, memberships: (g.members.length ? g.members : Array.from({ length: g.n }, (_, i) => ({ name: 'Student ' + i }))).map((x) => ({ userId: x.me ? MEID : who(x.name).id })), signUpSheet: g.canJoin || !g.mine ? { name: g.set, enrollmentStartDate: iso(T0 - 9 * 864e5), enrollmentEndDate: iso(g.until), isShowGroupMembers: true, allowMembersToChangeGroups: true } : null })));
     if (p === 'groupsets') return page([...new Set((GR[pk] || []).map((g) => g.set))].map((s) => ({ id: 's' + s, title: s })));
     if (p === 'collabultra/sessions') return page([{ id: 's1', name: 'Vragenuur met de assistent', startTime: iso(T0 + 2 * 864e5), endTime: iso(T0 + 2 * 864e5 + 36e5), active: true }, { id: 's2', name: c.title + ' (vaste ruimte)', startTime: iso(T0 - 30 * 864e5), noEndDate: true, courseRoomEnabled: true, active: true }]);
     if (p === 'meetings') return page([0, 1, 2].map((i) => ({ id: 'mt' + i, title: `Les ${i + 1}`, start: iso(T0 - (i + 1) * WEEK) })));
@@ -145,6 +146,10 @@ function course(m, v, pk, p, q, body) {
   }
   if ((r = /^contents\/(_\d+_1)\/users\/_1_1\/reviewStatus$/.exec(p))) { const x = items.get(r[1]); if (m === 'PATCH') x.state = body.reviewed ? 'Completed' : 'None'; return { reviewed: x.state === 'Completed' }; }
   if (v === 'public/v1' && (r = /^contents\/(_\d+_1)$/.exec(p))) { const k = [...cols].find(([, x]) => x.cid === r[1]), g = k && book[pk].find((x) => x.k === k[0]); return { id: r[1], contentHandler: { id: 'resource/x-bb-asmt-test-link', gradeColumnId: k && k[0], instructions: g && g.text } }; }
+  if (v === 'public/v2' && m === 'PUT' && (r = /^groups\/(_\d+_1)\/users\/_1_1$/.exec(p))) {
+    if (state.groupFull) return { __status: 409, code: 'maximumEnrollmentsExceeded', message: 'full' };
+    const g = GR[pk].find((x) => gid(x) === r[1]); GR[pk].filter((x) => x.set === g.set).forEach((x) => { const was = x.mine; x.mine = x === g; x.members = x.members.filter((y) => !y.me).concat(x.mine ? [{ name: ME.name, me: true }] : []); x.n += (x.mine ? 1 : 0) - (was ? 1 : 0); }); return { userId: MEID, groupId: r[1] };
+  }
   if (p === 'gradebook/categories') return page([{ id: '_1_1', title: 'Test' }, { id: '_2_1', title: 'Assignment' }]);
   if (p === 'gradebook/columns') return page(book[pk].map((g) => colJson(g.k, g)));
   if ((r = /^gradebook\/columns\/(_\d+_1)$/.exec(p))) { const g = book[pk].find((x) => x.k === r[1]); return g ? colJson(g.k, g) : null; }
@@ -240,7 +245,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
   }
   if (host === 'toledo.kuleuven.be') { if (u.pathname.startsWith('/portal/api/')) { const r = portal(m, u.pathname.slice(12), u.searchParams, body); return r ? json(r) : json({}, 404); } return u.pathname.startsWith('/portal') ? html(old('portaal')) : html('<h1>Toledo</h1>'); }
   if (host === 'ultra.edu.kuleuven.cloud') {
-    if (u.pathname.startsWith('/learn/api/')) { if (out('ultra')) return json({ message: 'API request is not authenticated.' }, 401); if (m !== 'GET' && req.headers['x-blackboard-xsrf'] !== 'tok-123') return json({ message: 'xsrf' }, 403); const r = learn(m, u.pathname.slice(11), u.searchParams, body); return r ? json(r) : json({ status: 404, message: 'niet gevonden: ' + u.pathname }, 404); }
+    if (u.pathname.startsWith('/learn/api/')) { if (out('ultra')) return json({ message: 'API request is not authenticated.' }, 401); if (m !== 'GET' && req.headers['x-blackboard-xsrf'] !== 'tok-123') return json({ message: 'xsrf' }, 403); const r = learn(m, u.pathname.slice(11), u.searchParams, body); return r ? json(r, r.__status || 200) : json({ status: 404, message: 'niet gevonden: ' + u.pathname }, 404); }
     if (/^\/bbcswebdav\/.+\.html$/.test(u.pathname)) return go('https://eu-files.content.blackboard.com' + u.pathname); // a page of a teacher is kept on another site
     if (/^\/bbcswebdav\/.+\.mp4$/.test(u.pathname)) return go('https://learn-eu-central-1-prod-fleet01-xythos.content.blackboardcdn.com/5f7c/1?X-Blackboard-Signature=x'); // files are kept somewhere else
     if (u.pathname.startsWith('/bbcswebdav/')) return go('https://prod01-euc1-prod01-xythos.prod.files.blackboard.com/61d4/1?name=' + encodeURIComponent(u.pathname.split('/').pop())); // and are only given to a page that brings no cookies

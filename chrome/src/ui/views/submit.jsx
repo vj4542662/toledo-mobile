@@ -62,6 +62,7 @@ function Form({ c, x, s, due, onDone, id }) {
       </> : null}
       {s.text ? typing ? <label class="oi-w"><span>{s.files ? 'Tekst bij je inzending' : 'Je tekst'}</span><textarea rows={s.files ? 4 : 10} value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Typ of plak hier je tekst" />{text.trim() ? <small>{plural(words(text).length, 'woord', 'woorden')}</small> : null}</label> : <Btn kind="ghost" small icon={I.PenLine} onClick={() => setTyping(true)}>Tekst toevoegen</Btn> : null}
       {late ? <Note tone="warn" icon={I.TriangleAlert}>De deadline is voorbij. Indienen kan nog, maar je docent ziet dat het te laat is.</Note> : null}
+      {s.safe ? <p class="sub small">SafeAssign kijkt na het indienen na of er tekst in staat die ook elders te vinden is.</p> : null}
       <div class="go"><Btn kind="pri" icon={I.Send} disabled={!some} onClick={() => setAsk(true)}>Indienen</Btn><span class="sub small">{s.tries ? (s.tries === 1 ? 'Je kan één keer indienen.' : `Dit wordt poging ${n} van ${s.tries}.`) : 'Je kan zo vaak indienen als je wil.'}</span></div>
       {ask ? <Sure title="Deze opdracht indienen?" button={far ? 'Bezig met indienen' : 'Indienen'} onClose={() => setAsk(false)} run={send}>
         <p>Je docent ziet dit meteen. Je kan het daarna niet meer terugnemen{s.tries && s.left <= 1 ? ', en dit is je laatste poging' : ''}.</p>

@@ -44,7 +44,7 @@ function Start({ pk, onClose, done }) {
   return (
     <Modal title="Nieuwe discussie" onClose={() => !busy && onClose()} foot={<><Btn kind="ghost" onClick={onClose} disabled={busy}>Annuleren</Btn><Btn kind="pri" icon={I.Send} disabled={!ok} busy={busy} onClick={run}>Plaatsen</Btn></>}>
       <div class="form"><label><span>Titel</span><input value={t} maxLength={250} onInput={(e) => setT(e.currentTarget.value)} placeholder="Waar gaat het over?" /></label><label><span>Je vraag of bericht</span><textarea rows={6} value={v} onInput={(e) => setV(e.currentTarget.value)} /></label></div>
-      {err ? <Note tone="bad" icon={I.TriangleAlert}><b>Je discussie staat er nog niet.</b> {why(err)}</Note> : <p class="sub small">Iedereen in het vak kan dit lezen, ook de docent.</p>}
+      {err ? <Note tone="bad" icon={I.TriangleAlert}>{err.half ? null : <b>Je discussie staat er nog niet. </b>}{why(err)}</Note> : <p class="sub small">Iedereen in het vak kan dit lezen, ook de docent.</p>}
     </Modal>
   );
 }
@@ -65,7 +65,7 @@ export function Discussions({ c, pk, id }) {
   const made = async (r, t, v) => { if (r && r.id) { mutate('disc:' + pk, (l) => [{ id: r.id, fid: r.fid, root: r.root, title: t, by: me ? me.name : '', mine: true, date: now(), last: now(), unread: 0, n: 0, html: toHtml(v), canPost: true, msgs: [] }, ...(l || [])]); go(`/vak/${pk}/discussies/${r.id}`); } else reload(); toast('Je discussie staat erbij'); };
   if (loading) return <div class="tabp"><Skel n={5} h={74} /></div>;
   if (err) return <Oops title="De discussies laden niet" err={err} reload={reload} />;
-  const start = !may ? null : <Btn kind={list.length ? 'soft' : 'pri'} icon={I.Plus} class={list.length ? 'wide' : ''} {...(api.startTopic ? { onClick: () => setMake(true) } : { href: api.startUrl(pk), title: 'Een discussie starten gebeurt in het scherm van Toledo zelf' })}>Nieuwe discussie</Btn>;
+  const start = !may ? null : <Btn kind={list.length ? 'soft' : 'pri'} icon={I.Plus} class={list.length ? 'wide' : ''} onClick={() => setMake(true)}>Nieuwe discussie</Btn>;
   const form = make ? <Start pk={pk} onClose={() => setMake(false)} done={made} /> : null;
   if (!list.length) return <><Empty icon={I.MessagesSquare} title={say(c, 'Nog geen discussies in dit vak')} action={start}>{say(c, may ? 'In dit vak mag je er zelf een starten.' : 'De docent kan hier een plek maken om samen vragen te bespreken.')}</Empty>{form}</>;
   return (

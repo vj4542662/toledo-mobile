@@ -219,7 +219,20 @@ export const reply = (pk, fid, mid, me, html) => write('POST', `${forum(pk, fid)
 export const readTopic = (pk, d) => { const todo = []; const w = (l) => l.forEach((m) => { if (!m.read && !m.me) todo.push(m.id); w(m.replies); }); w(d.msgs); if (d.root && d.unread > todo.length) todo.push(d.root); return Promise.all(todo.map((id) => line(() => write('PATCH', `${forum(pk, d.fid)}/messages/${id}/states`, { readStateInd: true })))); };
 /** some courses let students start a topic themselves */
 export const canStart = async (pk) => { const x = await soft(get(`${V1}courses/${pk}/contents/INTERACTIVE`), {}), m = x && x.permissions && x.permissions.contentHandlerPermissionMap; return !!(m && m.createDiscussion); };
-export const post = (pk, d, me, html) => (d.root ? reply(pk, d.fid, d.root, me, html) : write('POST', `${forum(pk, d.fid)}/messages`, said(me, html, { forumId: d.fid, parentId: null })));
+export const post = (pk, d, me, html) => (d.root ? reply(pk, d.fid, d.root, me, html) : write('POST', `${forum(pk, d.fid)}/messages`, said(me, html, { forumId: d.fid, parentId: NONE })));
+/** starts a topic in the two steps of Toledo's own page: the discussion with its title, and then your question as its first message.
+    When only the first step got there, a next try goes on with that one, so there are never two */
+const FORUM = 'resource/x-bb-forumlink', NONE = '{unset id}', begun = new Map();
+export async function startTopic(pk, title, me, html) {
+  const key = `${pk} ${title}`; let d = begun.get(key);
+  if (!d) {
+    const up = await get(`${V1}courses/${pk}/contents/INTERACTIVE`), x = await write('POST', `${V1}courses/${pk}/contents`, { courseId: pk, parentId: up.id, contentHandler: FORUM, title, visibility: 'VISIBLE', isAvailable: true, launchInNewWindow: true, contentDetail: { [FORUM]: { title } } });
+    const fid = (y) => ((y && y.contentDetail && y.contentDetail[FORUM]) || {}).id || String((y && y.contentDetailUrl) || '').split('/').pop();
+    d = { id: x.id, fid: fid(x) || fid(await get(`${V1}courses/${pk}/contents/${x.id}`)) }; if (!d.fid) throw new NetError('geen forum'); begun.set(key, d);
+  }
+  const at = new Date().toISOString(), m = await write('POST', `${forum(pk, d.fid)}/messages`, { id: null, forumId: d.fid, parentId: NONE, subject: title, userId: me.id, postedName: me.name, body: { rawText: html, displayText: html }, postDate: at, editDate: at }).catch((e) => { e.half = true; e.nl = 'Je titel staat er al, je tekst nog niet. Klik nog eens op Plaatsen, dan komt hij erbij.'; throw e; });
+  begun.delete(key); return { id: d.id, fid: d.fid, root: (m && m.id) || '' };
+}
 
 /* ---- grades of tests and assignments */
 const WORD = { complete: 'Voltooid', completed: 'Voltooid', incomplete: 'Onvolledig', pass: 'Geslaagd', passed: 'Geslaagd', fail: 'Niet geslaagd', failed: 'Niet geslaagd' };
@@ -254,13 +267,17 @@ export const newConversation = (pk, ids, html, mail = true) => write('POST', `${
 export const say = (pk, id, html) => write('POST', `${V1}courses/${pk}/conversations/${id}/messages`, { body: { rawText: html, displayText: '' } });
 
 /* ---- groups */
+/** why Toledo doesn't let you in, by the name it gives it */
+const NO = { maximumEnrollmentsExceeded: 'Deze groep is net volzet. Kies een andere.', enrollmentEndDateViolation: 'De tijd om zelf een groep te kiezen is voorbij.', selfEnrollmentNotAllowed: 'Zelf een groep kiezen kan hier niet meer.', sourceGroupContainsAttempt: 'Je huidige groep diende al iets in. Daarom kan je niet meer wisselen.', targetGroupContainsAttempt: 'Deze groep diende al iets in. Daarom kan er niemand meer bij.', sourceGroupContainsGrade: 'Je huidige groep heeft al een cijfer. Daarom kan je niet meer wisselen.', targetGroupContainsGrade: 'Deze groep heeft al een cijfer. Daarom kan er niemand meer bij.' };
+/** puts you in a group. Were you in another one of the same set, then Toledo takes you out of that one itself */
+export const joinGroup = (pk, g, meId) => write('PUT', `${P2}courses/${pk}/groups/${g.id}/users/${meId}`, {}).catch((e) => { if (NO[e.code]) e.nl = NO[e.code]; throw e; });
 export async function groups(pk, meId) {
   const [l, sets] = await Promise.all([all(`${V1}courses/${pk}/groups?limit=1000&expand=memberships,signUpSheet&membershipAvailable=true`), soft(all(`${V1}courses/${pk}/groupsets?limit=1000&expand=signUpSheet`), [])]);
   const T = new Map(sets.map((s) => [s.id, s])), t = Date.now(), ok = l.filter((g) => g.isAvailable !== false), inSet = new Set(ok.filter((g) => (g.memberships || []).some((m) => m.userId === meId)).map((g) => g.groupSetId).filter(Boolean));
   const out = await Promise.all(ok.map(async (g) => {
     const s = g.signUpSheet || (T.get(g.groupSetId) || {}).signUpSheet, ids = (g.memberships || []).map((m) => m.userId), mine = ids.includes(meId), a = s ? ms(s.enrollmentStartDate) : 0, b = s ? ms(s.enrollmentEndDate) : 0, openNow = !!s && t >= a && (!b || t <= b) && g.isShowSignUp !== false;
     const show = mine || (s && s.isShowGroupMembers), members = show ? await Promise.all(ids.slice(0, 40).map(async (i) => ({ ...(await userOf(i)), me: i === meId }))) : [];
-    return { id: g.id, title: String(g.title || 'Groep').trim(), set: (T.get(g.groupSetId) || {}).title || (s && s.name) || '', text: text(g.description), mine, canJoin: !mine && openNow && !inSet.has(g.groupSetId), swap: !!s && !!s.allowMembersToChangeGroups, canSwap: !mine && openNow && inSet.has(g.groupSetId) && !!s.allowMembersToChangeGroups, canLeave: mine && openNow && !!s.allowMembersToChangeGroups, until: b, max: Number(g.maximumEnrollment) || 0, n: ids.length, members: members.filter((m) => m.name || m.me) };
+    return { id: g.id, title: String(g.title || 'Groep').trim(), set: (T.get(g.groupSetId) || {}).title || (s && s.name) || '', text: text(g.description), mine, canJoin: !mine && openNow && !inSet.has(g.groupSetId), swap: !!s && !!s.allowMembersToChangeGroups, canSwap: !mine && openNow && inSet.has(g.groupSetId) && !!s.allowMembersToChangeGroups, until: b, max: Number(g.maximumEnrollment) || 0, n: ids.length, members: members.filter((m) => m.name || m.me) };
   }));
   return out.filter((g) => g.mine || g.canJoin || (g.set && ok.some((x) => x.id === g.id && x.isShowSignUp)));
 }
