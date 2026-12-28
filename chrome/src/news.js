@@ -1,5 +1,6 @@
 /* What is new, newest first: [version, day, lines]. Shown in the settings, and told to installed versions that are older. */
 export const NEWS = [
+  ['0.22.4', '2026-12-28', ['Moet je je voor je mail telkens opnieuw aanmelden? Kies bij Instellingen, Mail openen in, voor de Outlook-app. Staat die nog niet op je computer, dan haal je ze daar meteen op. Opent er niets als je op Mail klikt, dan zie je nu waarom.']],
   ['0.22.3', '2026-12-28', ['Vraagt KU Loket, KURT of een andere dienst dat je je opnieuw aanmeldt? Op je startpagina en in je agenda doe je dat nu op de pagina zelf, zonder extra tabblad. Je komt vanzelf terug, en je lessen en examens zijn dan weer bijgewerkt.', 'Ontbreken je lessen of examens in je agenda, dan blijft dat er nu ook staan als je de pagina herlaadt.']],
   ['0.22.2', '2026-12-24', ['Weblectures uitschrijven lukt nu ook bij opnames die als bestand op Toledo staan, zoals in Digital Marketing. Daarvoor heb je de nieuwste map van de extensie nodig.']],
   ['0.22.1', '2026-12-24', ['Bij groepen waarvan de docent de leden verborgen houdt, stond dat er niemand in zat. Nu staat er dat Toledo dat niet toont.', 'Een datum die ver weg ligt, zoals 14 september volgend jaar, heeft nu het jaartal erbij.']],

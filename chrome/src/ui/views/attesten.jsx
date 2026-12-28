@@ -1,7 +1,7 @@
 /* Attesten: what KU Loket can mail you, in one click. */
 import { useState } from 'preact/hooks';
 import { Btn, Empty, I, Modal, Note, Seg, Skel } from '../kit.jsx';
-import { failed, Html, Oops, Page } from '../parts.jsx';
+import { failed, Html, mailLink, Oops, Page } from '../parts.jsx';
 import { api, prefs, savePref, useData, useS } from '../store.js';
 import { cx, now, relDay } from '../util.js';
 import { loketUrl } from './loket.jsx';
@@ -10,7 +10,7 @@ const text = (o) => [o.year, o.prog].filter(Boolean).join(', ');
 function Ask({ g, onClose }) {
   const [id, setId] = useState(g.opts[0].id), [en, setEn] = useState(false), [busy, setBusy] = useState(false), [done, setDone] = useState(false), o = g.opts.find((x) => x.id === id);
   const send = async () => { setBusy(true); try { await api.attest.send(o, en && o.en); savePref('last:attest', { ...prefs.get('last:attest'), [g.kind]: now() }); setDone(true); } catch (e) { failed(e, 'Aanvragen lukte niet.'); } setBusy(false); };
-  if (done) return <Modal title="Aangevraagd" onClose={onClose} width={460} foot={<><Btn kind="ghost" icon={I.Mail} href="https://outlook.office.com/mail/" newTab>Mail openen</Btn><Btn kind="pri" onClick={onClose}>Klaar</Btn></>}><Note icon={I.CircleCheck}><b>{g.title}</b> komt als pdf naar je studentenmail. Meestal is dat binnen vijf minuten. Zie je niets, kijk dan bij ongewenste e-mail.</Note></Modal>;
+  if (done) return <Modal title="Aangevraagd" onClose={onClose} width={460} foot={<><Btn kind="ghost" icon={I.Mail} {...mailLink()}>Mail openen</Btn><Btn kind="pri" onClick={onClose}>Klaar</Btn></>}><Note icon={I.CircleCheck}><b>{g.title}</b> komt als pdf naar je studentenmail. Meestal is dat binnen vijf minuten. Zie je niets, kijk dan bij ongewenste e-mail.</Note></Modal>;
   return (
     <Modal title={g.title} onClose={onClose} width={500} foot={<><Btn kind="ghost" onClick={onClose}>Annuleren</Btn><Btn kind="pri" icon={I.Mail} busy={busy} onClick={send}>Mail naar mij</Btn></>}>
       {g.info ? <Html html={g.info} class="sub at-i" /> : g.hint ? <p class="sub at-i">{g.hint}.</p> : null}

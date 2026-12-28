@@ -7,7 +7,7 @@ import { Cover } from './cover.jsx';
 import { Btn, Dot, Empty, I, IconBtn, KindIcon, Note, Tag, extKind } from './kit.jsx';
 import { Seen, Thumb } from './thumb.jsx';
 import { api, H, mutate, prefs, S, savePref, toast, useKept, useS } from './store.js';
-import { ago, clamp, cvars, cx, DAY, dayDiff, dayNum, dLong, durWords, filmName, fsize, hm, left, monthS, now, plural, recorded, relDay } from './util.js';
+import { ago, clamp, cvars, cx, DAY, dayDiff, dayNum, dLong, durWords, filmName, fsize, hm, isMac, left, monthS, now, plural, recorded, relDay } from './util.js';
 
 /** renders again now and then, so "over 12 min" stays right */
 export function useTick(ms = 3e4) { const [, t] = useReducer((n) => n + 1, 0); useEffect(() => { const i = setInterval(t, ms); return () => clearInterval(i); }, [ms]); }
@@ -222,6 +222,14 @@ export const kindWord = (x) => ({ folder: 'Map', module: 'Module', doc: 'Pagina'
 export const itemMeta = (x) => (x.kind === 'video' ? [(recorded(x.title) || {}).room, secOf(x.video) ? durWords(secOf(x.video)) : x.video.yt ? 'Video' : 'Weblecture'].filter(Boolean).join(' · ') : x.kind === 'file' ? [String(x.file.ext || '').toUpperCase(), fsize(x.file.size)].filter(Boolean).join(' · ') : x.due ? `Tegen ${relDay(x.due)}` : (x.kind === 'folder' || x.kind === 'module') && x.kids ? (x.kids.length ? plural(x.kids.length, 'onderdeel', 'onderdelen') : 'Leeg') : kindWord(x));
 
 /** your mail opens in the browser, or in the Outlook app when you chose that in Instellingen: there you stay signed in, while KU Leuven asks to sign in again on the web */
-export const mailLink = () => (S.mail === 'app' ? { href: 'ms-outlook://emails' } : { href: 'https://outlook.office.com/mail/', target: '_blank', rel: 'noopener' });
+/** where the Outlook app comes from: the Mac App Store, or Microsoft's own page on Windows */
+export const OUTLOOK = isMac ? 'https://apps.apple.com/app/microsoft-outlook/id985367838' : 'https://www.microsoft.com/microsoft-365/outlook/outlook-for-windows';
+// without the app Chrome does nothing at all and says nothing. With it, Chrome asks first or the app comes to the front: either way this page loses the keyboard.
+function noApp() {
+  const stop = () => { clearTimeout(t); removeEventListener('blur', stop); };
+  const t = setTimeout(() => { stop(); if (document.hasFocus()) toast('Opende er niets? Dan staat de Outlook-app niet op je computer.', { t: 'App ophalen', run: () => window.open(OUTLOOK, '_blank', 'noopener') }); }, 2500);
+  addEventListener('blur', stop);
+}
+export const mailLink = () => (S.mail === 'app' ? { href: 'ms-outlook://emails', onClick: noApp } : { href: 'https://outlook.office.com/mail/', target: '_blank', rel: 'noopener' });
 export const mailto = (list, subject) => { const to = list.map((p) => p.email).filter(Boolean), s = subject ? '&subject=' + encodeURIComponent(subject) : ''; return S.mail === 'app' ? `mailto:${to.map(encodeURIComponent).join(',')}${s.replace('&', '?')}` : `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to.join(';'))}${s}`; };
 export const Source = ({ href, children }) => <p class="src">Bron: <a href={href} target="_blank" rel="noopener">{children || 'KU Leuven'}</a></p>;

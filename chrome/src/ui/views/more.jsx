@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { APPS, LOKET, loketTo } from '../apps.js';
 import { Btn, Chip, Empty, Explain, I, KindIcon, Mark, Note, Opt, Seg, Skel, Switch, extKind } from '../kit.jsx';
-import { CourseTile, failed, Oops, Page } from '../parts.jsx';
+import { CourseTile, failed, Oops, OUTLOOK, Page } from '../parts.jsx';
 import { AppIcon, Face, useAppTo, useCourses, useMe } from '../shell.jsx';
 import { api, go, H, savePref, toast, useData, useS } from '../store.js';
 import { Versions } from '../update.jsx';
@@ -58,7 +58,7 @@ export function Settings({ part }) {
         <Opt t="Licht of donker" s="Automatisch volgt je computer"><Seg label="Weergave" value={st.theme || 'auto'} onChange={(v) => savePref('theme', v)} items={[{ id: 'auto', label: 'Automatisch' }, { id: 'light', label: 'Licht' }, { id: 'dark', label: 'Donker' }]} /></Opt>
         <Opt t="Smalle zijbalk" s="Alleen de icoontjes, zo is er meer plaats"><Switch label="Smalle zijbalk" on={st.mini} onChange={(v) => savePref('mini', v)} /></Opt>
         <Opt t="Je foto tonen" s="De foto van je studentenkaart, zoals ze in KU Loket staat. Alleen jij ziet ze hier."><Switch label="Je foto tonen" on={st.face !== false} onChange={(v) => savePref('face', v)} /></Opt>
-        <Opt t="Mail openen in" s={st.mail === 'app' ? 'De Outlook-app moet op je computer staan. Je blijft er aangemeld.' : 'KU Leuven laat je in de browser regelmatig opnieuw aanmelden. In de Outlook-app blijf je aangemeld.'}><Seg label="Mail openen in" value={st.mail || 'web'} onChange={(v) => savePref('mail', v)} items={[{ id: 'web', label: 'Browser' }, { id: 'app', label: 'Outlook-app' }]} /></Opt>
+        <Opt t="Mail openen in" s={st.mail === 'app' ? 'De Outlook-app moet op je computer staan. Meld je er één keer aan met je KU Leuven-adres.' : 'KU Leuven laat je in de browser regelmatig opnieuw aanmelden. In de Outlook-app hoeft dat veel minder.'}>{st.mail === 'app' ? <Btn small icon={I.Download} href={OUTLOOK} newTab>App ophalen</Btn> : null}<Seg label="Mail openen in" value={st.mail || 'web'} onChange={(v) => savePref('mail', v)} items={[{ id: 'web', label: 'Browser' }, { id: 'app', label: 'Outlook-app' }]} /></Opt>
         <Opt t="Meldingen die je verborg" s="Zoals een herinnering aan je ISP"><Btn small onClick={() => { savePref('gone', []); toast('Je ziet ze weer op de startpagina'); }}>Opnieuw tonen</Btn></Opt>
       </div></section>
       <section><div class="sec"><h2>De gewone Toledo</h2></div><div class="opts">
