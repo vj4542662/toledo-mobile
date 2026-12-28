@@ -80,6 +80,11 @@ export function signIn(path) {
   const pk = (/^\/vak\/(_\d+_\d+)/.exec(path) || [])[1], lu = (pk && luOf(pk)) || anyLu();
   location.replace(lu ? ultraLink(lu) + WANT + encodeURIComponent(path) : ULTRA + '/ultra/course?tmx=0');
 }
+const ALL = 'tmx-all';
+/** the other services let you in by themselves once you are signed in at KU Leuven itself, so on the portal one sign-in on this page is enough for
+    all of them. Not when that was just done and a service still asks: that one wants its own page (Sport may ask a question first) */
+export const oneIn = () => { try { return HERE === 'portal' && Date.now() - (Number(sessionStorage.getItem(ALL)) || 0) > 10 * 6e4; } catch { return false; } };
+export function signInAll(path) { try { sessionStorage.setItem(ALL, String(Date.now())); } catch { /* then the button stays the same */ } signIn(path); }
 /** state: { portal|ultra|loket: 'ok'|'auth'|'fail' }, for the check in Instellingen and the note on top of a page */
 export const state = {};
 export function watch(path, lost) {

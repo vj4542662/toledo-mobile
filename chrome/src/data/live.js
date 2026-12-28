@@ -131,8 +131,9 @@ function compose() {
   ev.filter((e) => e.kind === 'due').forEach((e) => { const pk = e.pk || N[e.lu] || '', same = [...dl.values()].find((d) => d.pk === pk && Math.abs(d.start - e.date) < 6e4 && (d.title === e.title || e.title.includes(d.title) || d.title.includes(e.title))); if (same) { if (!same.cid) same.cid = e.cid; } else if (pk || e.lu) dl.set(e.id, { ...give([{ id: 'due-' + e.id, kind: 'deadline', what: 'task', start: e.date, end: e.date, title: e.title, form: 'Deadline', pk: pk || e.lu, cid: e.cid }])[0], title: e.title }); });
   return [...out, ...dl.values(), ...seats(), ...sports()].sort((a, b) => a.start - b.start || a.end - b.end);
 }
-/** what is missing from the agenda, or older than it looks. An empty day must never mean that a service didn't answer. */
-const lacks = () => mutate('~lacks', [['les', 'ag-near'], ['examen', 'ex'], ['deadline', 'ag-bb']].filter(([, k]) => bad.has(k)).map(([what, k]) => ({ what, ...bad.get(k) })));
+/** what is missing from the agenda, or older than it looks. An empty day must never mean that a service didn't answer.
+    Kept next to the agenda itself: a page that opens with the agenda of a moment ago has to say it too. */
+const lacks = () => mutate('lacks', [['les', 'ag-near'], ['examen', 'ex'], ['deadline', 'ag-bb']].filter(([, k]) => bad.has(k)).map(([what, k]) => { const { err: { auth, status, at, nl }, ts } = bad.get(k); return { what, ts, err: { auth, status, at, nl } }; }));
 export async function agenda() {
   const t = Date.now(), a = addDays(monday(t), -7), b = addDays(a, 63), [y0, y1] = span();
   await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await withLoket(() => K.lessons(a, addDays(b, -1))) })), ok(myExams()), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));

@@ -84,7 +84,7 @@ export function Home() {
   const { data: agenda, loading: l1, err: e1, reload: r1 } = useAgenda();
   const { data: courses, loading: l2 } = useCourses();
   const { data: ups, loading: l3, err: e3, reload: r3 } = useUpdates();
-  const items = agenda || [], lacks = useKept('~lacks') || [], lack = (k) => lacks.find((x) => x.what === k && !x.ts), miss = lack('les'), noDue = lack('deadline');
+  const items = agenda || [], lacks = useKept('lacks') || [], lack = (k) => lacks.find((x) => x.what === k && !x.ts), miss = lack('les'), noDue = lack('deadline');
   const day = sod(t);
   // the second column is the next day with something in it, not an empty weekend
   const nx = items.find((x) => x.kind !== 'deadline' && x.start >= addDays(day, 1)), d2 = nx ? sod(nx.start) : addDays(day, 1), far = dayDiff(d2, t);
