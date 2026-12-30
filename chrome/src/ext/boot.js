@@ -9,13 +9,14 @@ import { user } from '../data/portal.js';
 import { me } from '../data/ultra.js';
 import { mount } from '../ui/app.jsx';
 import { go, keepFresh, S, set, setApi, setDisk, setNav, setPrefs, take, toast } from '../ui/store.js';
-import { PORTAL } from '../net.js';
+import { JOURNEY, PORTAL } from '../net.js';
 import { api, leave, url } from './api.js';
 import { data, flushDisk, forget, onOthers, openDisk, pref, prefs } from './disk.js';
 import { guest } from './guest.js';
 import { newer } from './version.js';
-import { homeOf, toPath, toUrl } from './routes.js';
-import { HERE, leaving, watch } from './session.js';
+import { back, homeOf, toPath, toUrl, WANT } from './routes.js';
+import { cameIn, HERE, leaving, watch } from './session.js';
+import { safe } from '../ui/util.js';
 
 const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* private mode */ } } };
 const DARK = 'tmx-dark'; // the look, readable at once: storage of the extension answers too late for the first paint
@@ -53,22 +54,28 @@ async function who() {
   if (late) { flushDisk(); location.reload(); } // the page was already there, with what the student before had
 }
 
+/** the link of a course may take you through KU Leuven's sign-in, so where you are going is kept here as well */
+const trip = (u) => { const [a, w] = u.split(WANT); if (w && a.startsWith(JOURNEY + '/')) { pref.set('want', { p: safe(w), ts: Date.now(), trip: true }); flushDisk(); } return u; };
+/** this page was opened by KU Leuven's sign-in, so you are signed in there now */
+const fromIdp = /^https:\/\/idp\.kuleuven\.be(\/|$)/.test(document.referrer) && (performance.getEntriesByType('navigation')[0] || {}).type === 'navigate';
+
 async function start(p0) {
   const app = takeOver();
   gone(); document.addEventListener('visibilitychange', gone); // not earlier: document.open() throws every listener away
   await openDisk();
   let p = p0;
   // the way through the sign-in page forgets where you were going
-  const want = pref.get('want'); if (want) pref.set('want', null);
-  if (want && Date.now() - want.ts < 6e5 && homeOf(want.p) === location.origin && (HERE === 'ultra' ? p === '/' : !location.hash)) { if (HERE === 'ultra') { location.replace(toUrl(want.p)); return; } p = want.p; }
-  if (homeOf(p) !== location.origin) { location.replace(url(p)); return; }
+  const want = pref.get('want'), to = back(want, p, { portal: HERE === 'portal', hash: location.hash }); if (want) pref.set('want', null);
+  if (fromIdp || (to && want.trip && HERE === 'ultra')) cameIn();
+  if (to) { if (HERE === 'ultra' || homeOf(to) !== location.origin) { flushDisk(); location.replace(toUrl(to)); return; } p = to; }
+  if (homeOf(p) !== location.origin) { location.replace(trip(url(p))); return; }
   history.replaceState(history.state, '', toUrl(p));
   const st = prefs(); try { localStorage.setItem(DARK, st.theme || 'auto'); } catch { /* only for the first paint */ }
   setApi(api); setDisk(data); setPrefs(pref); set({ theme: 'auto', ...st });
   setNav({
-    url, path: toPath,
+    url, path: toPath, out: trip,
     push(u, replace) {
-      const x = new URL(u, location.href), q = toPath(x.href); if (q === null) return false;
+      const x = new URL(u, location.href), q = toPath(x.href); if (q === null) { trip(x.href); return false; }
       if (x.origin !== location.origin || homeOf(q) !== location.origin) { pref.set('want', { p: q, ts: Date.now() }); flushDisk(); return false; }
       history[replace ? 'replaceState' : 'pushState'](null, '', toUrl(q)); return true;
     },

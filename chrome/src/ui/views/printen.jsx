@@ -84,7 +84,7 @@ function Code({ onClose, onDone }) {
   return <Modal title="Code inwisselen" onClose={onClose} width={420} foot={<><Btn kind="ghost" onClick={onClose}>Annuleren</Btn><Btn kind="pri" busy={busy} disabled={c.trim().length < 4} onClick={run}>Inwisselen</Btn></>}><div class="form"><label><span>De code op je printkaart</span><input value={c} onInput={(e) => setC(e.currentTarget.value)} spellcheck={false} autocomplete="off" /></label></div></Modal>;
 }
 
-const Lost = ({ q }) => <div class="prt-lost"><p>{why(q.err)}</p><Fix err={q.err} reload={q.reload} small /></div>;
+const Lost = ({ q }) => <div class="prt-lost"><p>{why(q.err, true)}</p><Fix err={q.err} reload={q.reload} small /></div>;
 function Waiting({ q, reload }) {
   const [ask, setAsk] = useState(''), [busy, setBusy] = useState(false);
   const drop = async (j) => { setBusy(true); try { await api.printer.drop(j); mutate('print:held', (l) => (l || []).filter((x) => x.id !== j.id)); toast('Verwijderd. Dit document wordt niet afgedrukt.'); reload(); } catch (e) { failed(e, 'Verwijderen lukte niet.'); } setBusy(false); setAsk(''); };

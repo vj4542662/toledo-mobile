@@ -32,30 +32,32 @@ export const Sec = ({ title, more, href, onMore, children, class: c }) => (
 
 /* ---- when something does not load: what is wrong and what you can do */
 const WHO = { portal: 'Toledo', ultra: 'Toledo', loket: 'KU Loket', valvas: 'Ad Valvas', zoeken: 'De zoekfunctie van Toledo', inschrijven: 'De inschrijflijst van Toledo', kurt: 'KURT', print: 'KU Leuven Print', sport: 'KU Leuven Sport' };
-/** another service that wants you to sign in again: its page, or '' when it is this site itself */
+/** another service that wants you to sign in again: its page, or '' when it is Toledo itself */
 const doorOf = (e) => (e && e.auth && api.door && api.door(e.at)) || '';
-/** one sign-in at KU Leuven, on this page, opens that service too */
-const here = (e) => !!doorOf(e) && !!api.oneIn && api.oneIn();
-export const why = (e) => (e && e.nl) || (doorOf(e) ? `${WHO[e.at]} vraagt dat je je opnieuw aanmeldt. ${here(e) ? 'Daarna kom je vanzelf terug op deze pagina.' : 'Doe dat in een nieuw tabblad en kom dan terug.'}` : e && e.auth ? 'Je bent afgemeld. Meld je opnieuw aan, je komt daarna terug op deze pagina.' : e && (e.status === 403 || e.status === 404) ? `${WHO[e.at] || 'Toledo'} geeft dit niet vrij voor jou.` : `${WHO[e && e.at] || 'Toledo'} antwoordt nu niet. Probeer het straks opnieuw.`);
+/** the page to sign in on in a tab, for when signing in from here was tried and didn't help */
+const tabOf = (e) => (api.oneIn && !api.oneIn(e && e.at) ? doorOf(e) : '');
+/** what is wrong. fix: the buttons of Fix are next to it */
+export const why = (e, fix) => (e && e.nl) || (e && e.auth ? `${WHO[e.at] || 'Toledo'} vraagt dat je je opnieuw aanmeldt. ${(fix ? tabOf(e) : doorOf(e)) ? 'Doe dat in een nieuw tabblad en kom dan terug.' : 'Daarna kom je vanzelf terug op deze pagina.'}`
+  : e && (e.status === 403 || e.status === 404) ? `${WHO[e.at] || 'Toledo'} geeft dit niet vrij voor jou.` : `${WHO[e && e.at] || 'Toledo'} antwoordt nu niet. Probeer het straks opnieuw.`);
 /** the buttons that belong to it. Signed in over there in another tab? Then this page tries again as soon as you are back. */
 export function Fix({ err, reload, small }) {
-  const door = doorOf(err);
+  const door = doorOf(err), tab = tabOf(err);
   useEffect(() => {
     if (!door || !reload) return undefined;
     const f = () => { if (document.visibilityState === 'visible') reload(); };
     document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
   }, [door, reload]);
-  if (err && err.auth && !door) return <Btn small={small} kind="pri" onClick={() => (api.signIn ? api.signIn() : location.reload())}>Opnieuw aanmelden</Btn>;
-  return <>{here(err) ? <Btn small={small} kind="pri" onClick={() => api.signInAll()}>Aanmelden</Btn> : door ? <Btn small={small} kind="pri" icon={I.ExternalLink} href={door} newTab>Aanmelden</Btn> : null}<Btn small={small} icon={I.RefreshCw} onClick={reload}>Opnieuw proberen</Btn></>;
+  if (err && err.auth && !tab) return <Btn small={small} kind="pri" onClick={() => (api.signIn ? api.signIn(err.at) : location.reload())}>Aanmelden</Btn>;
+  return <>{tab ? <Btn small={small} kind="pri" icon={I.ExternalLink} href={tab} newTab>Aanmelden</Btn> : null}{reload ? <Btn small={small} icon={I.RefreshCw} onClick={() => { if (tab) api.retry(err.at); reload(); }}>Opnieuw proberen</Btn> : null}</>;
 }
-export const Oops = ({ title, err, reload, icon = I.TriangleAlert }) => <Empty icon={icon} title={title} action={<div class="oops"><Fix err={err} reload={reload} /></div>}>{why(err)}</Empty>;
+export const Oops = ({ title, err, reload, icon = I.TriangleAlert }) => <Empty icon={icon} title={title} action={<div class="oops"><Fix err={err} reload={reload} /></div>}>{why(err, true)}</Empty>;
 const LACK = { les: 'Je lessen', examen: 'Je examens', deadline: 'Je deadlines en eigen items' };
 /** says when a part of the agenda is missing, or is an old copy because the service doesn't answer */
 export function Lacks({ reload, what }) {
   const l = (useKept('lacks') || []).filter((x) => !what || what.includes(x.what)), none = l.filter((x) => !x.ts), old = l.filter((x) => x.ts && now() - x.ts > DAY / 2), s = none.length ? none : old;
   if (!s.length) return null;
   const n = s.map((x, i) => (i ? LACK[x.what].toLowerCase() : LACK[x.what])).join(' en ');
-  return <Note tone="warn" icon={I.TriangleAlert} action={<Fix small err={s[0].err} reload={reload} />}><b>{none.length ? `${n} staan hier nu niet bij.` : `${n} zijn van ${relDay(s[0].ts)} om ${hm(s[0].ts)}.`}</b> {why(s[0].err)}</Note>;
+  return <Note tone="warn" icon={I.TriangleAlert} action={<Fix small err={s[0].err} reload={reload} />}><b>{none.length ? `${n} staan hier nu niet bij.` : `${n} zijn van ${relDay(s[0].ts)} om ${hm(s[0].ts)}.`}</b> {why(s[0].err, true)}</Note>;
 }
 /** says which courses are not in a list of all courses together, because they don't answer. what: "De berichten" */
 export function Missing({ what, miss, reload }) {

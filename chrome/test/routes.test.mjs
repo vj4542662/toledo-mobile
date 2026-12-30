@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { homeOf, original, toPath, toUrl } from '../src/ext/routes.js';
+import { back, homeOf, original, toPath, toUrl } from '../src/ext/routes.js';
 import { safe } from '../src/ui/util.js';
 
 const U = 'https://ultra.edu.kuleuven.cloud', P = 'https://toledo.kuleuven.be';
@@ -34,6 +34,19 @@ test('a course opens through the sign-in link when the session is old or its num
   const v = toUrl('/vak/ULTRA-B-KUL-D0X00A-2627/inhoud/_2_1', {});
   assert.equal(toPath(U + '/ultra/courses/_8_1/outline' + new URL(v).hash), '/vak/_8_1/inhoud/_2_1');
   assert.equal(toPath(U + '/ultra/courses/_1_1/outline' + new URL(toUrl('/berichten', x)).hash), '/berichten');
+});
+test('after signing in you are back where you were, also when what stood after # is lost', () => {
+  const now = Date.now(), t = (p, trip = true, ts = now) => ({ p, ts, trip }), ult = { portal: false, hash: '' }, por = { portal: true, hash: '' };
+  // from the portal, through Blackboard's sign-in, and back
+  assert.equal(back(t('/'), '/vak/_8_1/inhoud', ult), '/'); assert.equal(back(t('/agenda'), '/vak/_8_1/inhoud', ult), '/agenda');
+  // to a page on Blackboard; ~ is the course you arrive in
+  assert.equal(back(t('/berichten'), '/vak/_8_1/inhoud', ult), '/berichten'); assert.equal(back(t('/vak/~/cijfers'), '/vak/_8_1/inhoud', ult), '/vak/_8_1/cijfers'); assert.equal(back(t('/vak/~/inhoud'), '/vak/_8_1/inhoud', ult), ''); assert.equal(back(t('/vak/_8_1'), '/vak/_8_1/inhoud', ult), '');
+  // through the portal's own sign-in
+  assert.equal(back(t('/agenda'), '/', por), '/agenda'); assert.equal(back(t('/'), '/', por), ''); assert.equal(back(t('/vak/_1_1/inhoud'), '/', por), '/vak/_1_1/inhoud');
+  // you went somewhere else yourself, or it was long ago
+  assert.equal(back(t('/agenda'), '/vak/_8_1/cijfers', ult), ''); assert.equal(back(t('/agenda'), '/', { portal: true, hash: '#/home' }), ''); assert.equal(back(t('/agenda', true, now - 7e5), '/', por), ''); assert.equal(back(null, '/', por), '');
+  // an ordinary link to the other site only counts on that site, and never in a course you opened
+  assert.equal(back(t('/agenda', false), '/', por), '/agenda'); assert.equal(back(t('/berichten', false), '/', por), ''); assert.equal(back(t('/berichten', false), '/', ult), '/berichten'); assert.equal(back(t('/berichten', false), '/vak/_8_1/inhoud', ult), '');
 });
 test('off keeps you on the same page', () => {
   assert.equal(original('/vak/_1_1/cijfers'), U + '/ultra/courses/_1_1/grades');

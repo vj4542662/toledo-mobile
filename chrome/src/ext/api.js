@@ -28,7 +28,7 @@ import { go, S, toast } from '../ui/store.js';
 import { data, flushDisk, forget, pref } from './disk.js';
 import { original, toPath, toUrl } from './routes.js';
 import { bytes, needs } from '../transcribe/files.js';
-import { fresh, HERE, oneIn, signIn, signInAll, within } from './session.js';
+import { fresh, HERE, oneIn, retry, signIn, within } from './session.js';
 
 const say = async (m) => { let r; try { r = await chrome.runtime.sendMessage(m); } catch (e) { throw new NetError('extensie', { nl: 'De extensie is net bijgewerkt. Herlaad deze pagina.' }); } if (r && r.err) throw new NetError(r.err, { nl: r.nl }); return r; };
 export const url = (p) => toUrl(p, { lu: live.luOf, any: live.anyLu, fresh: () => HERE === 'ultra' || fresh() });
@@ -166,14 +166,11 @@ const TRY = [
 ];
 const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, ms: Date.now() - t, s: e.auth ? 'niet aangemeld' : e.status ? 'fout ' + e.status : String(e.message || e).slice(0, 60) }; } }));
 
-/** these were put together with the old copy of what KU Loket didn't give, so after signing in they have to be asked again at once */
-const outdated = () => ['agenda', 'exams'].forEach((k) => { const d = data.get(k); if (d) data.set(k, { v: d.v, ts: 0 }); });
-
 /* ---- new versions; what is known about them is in the setting "up", kept by up.js */
 const up = { look: () => say({ op: 'upLook' }), open: () => say({ op: 'upOpen' }) };
 
 export const api = {
-  ...live, kurt, printer, alma: AL, sport, attest, mine, ...own, loketFile: toLoket, download, player, video, videoFiles, check, embed: U.embedOf, signIn: () => { flushDisk(); signIn(S.path); }, oneIn, signInAll: () => { outdated(); flushDisk(); signInAll(S.path); }, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
+  ...live, kurt, printer, alma: AL, sport, attest, mine, ...own, loketFile: toLoket, download, player, video, videoFiles, check, embed: U.embedOf, signIn: (at) => signIn(S.path, at), oneIn, retry, door: (at) => DOOR[at] || '', transcript, transcripts, said, up,
   base: ULTRA + '/', toOwn: (u) => { const p = toPath(u); return p === null || (p === '/' && !u.startsWith(PORTAL)) ? u : url(p); }, isOwn: (u) => toPath(u) !== null && new URL(u).origin === location.origin,
   downloadVideo: async (v, q, name) => say({ op: 'save', url: await signed(q.url), name: name + '.mp4' }),
   speed: () => pref.get('speed') || (chip.gpu ? 30 : 5),

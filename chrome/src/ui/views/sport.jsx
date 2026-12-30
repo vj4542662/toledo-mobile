@@ -47,7 +47,7 @@ function Session({ x, own, card, fav, star, onClose }) {
         {own ? <Note tone="ok" icon={I.Check}>Je bent ingeschreven.</Note> : x.walk ? <Note icon={I.Info}>Je hoeft niet in te schrijven, kom gewoon langs.</Note>
           : stop && stop.card ? <Note tone="warn" icon={I.IdCard}><b>{stop.none ? 'Je hebt geen sportkaart.' : 'We zien niet of je een sportkaart hebt.'}</b> {stop.none ? 'Zonder kaart kan je je niet inschrijven.' : 'Schrijf je daarom in op de site zelf.'}</Note>
             : stop && stop.e.old ? <Note icon={I.Info}>Inschrijven gaat hier pas met de nieuwste map van de extensie. Op de site kies je {x.name} om {hm(x.start)} en klik je op Reserveer.</Note>
-              : stop ? <><Note tone="bad" icon={I.TriangleAlert}><b>Je bent nog niet ingeschreven.</b> {why(stop.e)}</Note>{stop.e.auth ? <Fix err={stop.e} small /> : null}</>
+              : stop ? <><Note tone="bad" icon={I.TriangleAlert}><b>Je bent nog niet ingeschreven.</b> {why(stop.e, true)}</Note>{stop.e.auth ? <Fix err={stop.e} small /> : null}</>
                 : x.course ? <Note icon={I.Info}>Deze sessie hoort bij een lessenreeks. Daarvoor schrijf je je in op de site.</Note> : x.free > 0 && !late && card === undefined ? <Note icon={I.IdCard}>Je hebt een sportkaart nodig. De eerste keer vraagt KU Leuven Sport of het je naam mag kennen.</Note> : null}
       </div>
     </Modal>
@@ -79,7 +79,7 @@ function Field({ f, day }) {
   const { data, err, reload } = useData(`~sport:${f.tag}:${day}`, () => api.sport.hoursOf(f.tag, day), 5 * 6e4), l = (data || []).filter((x) => x.end > now()), one = l[0];
   return (
     <section class="box spo-fd"><h3>{f.name}</h3><p class="sub small">{one ? [long(one), one.price ? `${eur(one.price)} voor studenten en personeel` : ''].filter(Boolean).join(' · ') : ' '}</p>
-      {err ? <div class="sub small"><p>{why(err)}</p><Fix err={err} reload={reload} small /></div> : !data ? <Skel n={1} h={76} /> : !l.length ? <p class="sub">Geen uren op deze dag.</p> : <div class="spo-hs">{l.map((x) => (x.n ? <a key={x.start} href={rentUrl(f.tag)} target="_blank" rel="noopener" title={`${plural(x.n, 'veld', 'velden')} vrij. Huren doe je op de site van KU Leuven Sport.`}><b>{hm(x.start)}</b><small>{x.n} vrij</small></a> : <span key={x.start} title="Bezet"><b>{hm(x.start)}</b><small>bezet</small></span>))}</div>}
+      {err ? <div class="sub small"><p>{why(err, true)}</p><Fix err={err} reload={reload} small /></div> : !data ? <Skel n={1} h={76} /> : !l.length ? <p class="sub">Geen uren op deze dag.</p> : <div class="spo-hs">{l.map((x) => (x.n ? <a key={x.start} href={rentUrl(f.tag)} target="_blank" rel="noopener" title={`${plural(x.n, 'veld', 'velden')} vrij. Huren doe je op de site van KU Leuven Sport.`}><b>{hm(x.start)}</b><small>{x.n} vrij</small></a> : <span key={x.start} title="Bezet"><b>{hm(x.start)}</b><small>bezet</small></span>))}</div>}
     </section>
   );
 }

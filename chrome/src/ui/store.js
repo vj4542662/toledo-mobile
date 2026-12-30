@@ -86,6 +86,6 @@ export function onLink(e) {
   const a = e.composedPath().find((n) => n.tagName === 'A' && n.href);
   if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
   const p = nav.path(a.href);
-  if (p == null) return;
+  if (p == null) { if (nav.out) nav.out(a.href); return; }
   if (nav.push(a.href)) { e.preventDefault(); set({ path: p, pal: false }); }
 }

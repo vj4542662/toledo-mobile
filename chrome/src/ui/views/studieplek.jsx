@@ -68,7 +68,7 @@ function Left({ list, cur, group, bk, setBk, mine }) {
   return (
     <aside class="kp-l scroll">
       <h4>Mijn reservaties</h4>
-      {mine.err ? <div class="kp-err"><p>{why(mine.err)}</p><Fix err={mine.err} reload={mine.reload} small /></div> : !mine.data ? <Skel n={1} h={50} /> : mine.data.length ? mine.data.map((b) => <Booked key={b.id} b={b} on={bk === b.id} onClick={() => setBk(bk === b.id ? '' : b.id)} />) : <p class="kp-hint">Je hebt nu niets gereserveerd.</p>}
+      {mine.err ? <div class="kp-err"><p>{why(mine.err, true)}</p><Fix err={mine.err} reload={mine.reload} small /></div> : !mine.data ? <Skel n={1} h={50} /> : mine.data.length ? mine.data.map((b) => <Booked key={b.id} b={b} on={bk === b.id} onClick={() => setBk(bk === b.id ? '' : b.id)} />) : <p class="kp-hint">Je hebt nu niets gereserveerd.</p>}
       {list.length > 9 ? <div class="kp-find"><Find value={q} onInput={setQ} placeholder="Zoek een bibliotheek" /></div> : null}
       {favs.length ? <><h4>Favorieten</h4>{favs.map(Row)}</> : null}
       {towns.map((t) => <div key={t}><h4>{t || 'Bibliotheken'}</h4>{main.filter((l) => l.city === t).map(Row)}</div>)}

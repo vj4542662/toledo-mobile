@@ -15,7 +15,7 @@ import { mutate, peek, refresh } from '../ui/store.js';
 import { addDays, monday } from '../ui/util.js';
 import { data as disk, pref } from '../ext/disk.js';
 import { toPath } from '../ext/routes.js';
-import { within, withLoket } from '../ext/session.js';
+import { within } from '../ext/session.js';
 
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 const going = new Map();
@@ -29,6 +29,8 @@ function part(k, ttl, fn) {
 const kept = (k) => { const d = disk.get(k); return d && d.v; };
 /** the last time this was asked nobody answered, so what you see is from before */
 export const old = (k) => bad.has(k);
+/** asks KU Loket for what is kept under k. When that is more than an hour old, signing in there may take a little more (see within) */
+const loket = (k) => { const d = disk.get(k); return within('loket', !d || Date.now() - d.ts > HOUR ? 'old' : ''); };
 const ok = (p) => p.then((v) => v, () => undefined);
 /** the answers that came; when nothing came at all, the reason */
 async function some(...l) { const r = await Promise.allSettled(l); if (r.every((x) => x.status === 'rejected')) throw (r.find((x) => x.reason && x.reason.auth) || r[0]).reason; return r.map((x) => (x.status === 'fulfilled' ? x.value : undefined)); }
@@ -38,9 +40,9 @@ const bbMe = () => part('bb-me', 12 * HOUR, U.me);
 const meId = async () => (await bbMe()).id;
 /** the photo of your student card, looked up now and then without anything waiting for it */
 let faced = false;
-function face() { if (faced) return; faced = true; const was = kept('photo'); part('photo', 30 * DAY, () => withLoket(K.photo)).then((img) => { if (img && img !== was) mutate('me', (m) => (m ? { ...m, img } : m)); }, () => { faced = false; }); }
+function face() { if (faced) return; faced = true; const was = kept('photo'); part('photo', 30 * DAY, () => within('loket')(K.photo)).then((img) => { if (img && img !== was) mutate('me', (m) => (m ? { ...m, img } : m)); }, () => { faced = false; }); }
 /** right after you put another one there */
-export async function newFace() { const img = await withLoket(K.photo); disk.set('photo', { v: img, ts: Date.now() }); mutate('me', (m) => (m ? { ...m, img } : m)); }
+export async function newFace() { const img = await within('loket', true)(K.photo); disk.set('photo', { v: img, ts: Date.now() }); mutate('me', (m) => (m ? { ...m, img } : m)); }
 export async function me() {
   const [p, u] = await some(part('pt-me', 10 * MIN, P.user), bbMe()), a = u || {}, b = p || {};
   face();
@@ -111,10 +113,10 @@ const give = (l) => { const C = inCourses(); return (l || []).map((x) => { const
 /** KU Loket's list of exams doesn't say when an exam ends, its timetable does */
 async function ends(l) {
   const t = (l || []).filter((x) => x.noEnd && x.start).map((x) => x.start); if (!t.length) return;
-  await ok(part('ex-end', 6 * HOUR, async () => (await withLoket(() => K.lessons(Math.min(...t), Math.max(...t)))).filter((x) => x.kind === 'examen' && !x.noEnd).map(({ start, end, code, title }) => ({ start, end, code, title }))));
+  await ok(part('ex-end', 6 * HOUR, async () => (await loket('ex-end')(() => K.lessons(Math.min(...t), Math.max(...t)))).filter((x) => x.kind === 'examen' && !x.noEnd).map(({ start, end, code, title }) => ({ start, end, code, title }))));
 }
 const whole = (l) => { const e = kept('ex-end') || []; return (l || []).map((x) => { const m = x.noEnd && e.find((y) => y.start === x.start && (y.code === x.code || y.title === x.title)); if (!m) return x; const { noEnd, ...r } = x; return { ...r, end: m.end }; }); };
-const myExams = async () => { const l = await part('ex', 10 * MIN, () => withLoket(K.exams)); await ends(l); return whole(l); };
+const myExams = async () => { const l = await part('ex', 10 * MIN, () => loket('ex')(K.exams)); await ends(l); return whole(l); };
 export const exams = async () => give(await myExams());
 const span = () => { const y = acYear(); return [new Date(y, 8, 14).getTime(), new Date(y + 1, 8, 20).getTime()]; };
 /** your study places and group rooms, as KURT gave them the last time */
@@ -134,15 +136,18 @@ function compose() {
 /** what is missing from the agenda, or older than it looks. An empty day must never mean that a service didn't answer.
     Kept next to the agenda itself: a page that opens with the agenda of a moment ago has to say it too. */
 const lacks = () => mutate('lacks', [['les', 'ag-near'], ['examen', 'ex'], ['deadline', 'ag-bb']].filter(([, k]) => bad.has(k)).map(([what, k]) => { const { err: { auth, status, at, nl }, ts } = bad.get(k); return { what, ts, err: { auth, status, at, nl } }; }));
+let told = false;
 export async function agenda() {
+  // what an earlier page said about an old copy waits until we know how it is now
+  if (!told) { told = true; mutate('lacks', (l) => (l || []).filter((x) => !x.ts)); }
   const t = Date.now(), a = addDays(monday(t), -7), b = addDays(a, 63), [y0, y1] = span();
-  await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await withLoket(() => K.lessons(a, addDays(b, -1))) })), ok(myExams()), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));
+  await some(part('ag-near', 5 * MIN, async () => ({ a, b, l: await loket('ag-near')(() => K.lessons(a, addDays(b, -1))) })), ok(myExams()), part('ag-bb', 3 * MIN, () => U.calendar(Math.min(y0, a), y1)), part('ev', 5 * MIN, P.events));
   lacks();
   ok(part('kurt:mine', 10 * MIN, () => within('kurt')(bookings))).then(redo); // KURT is slower to let you in, so nothing waits for it
   if (kept('sport:mijn')) ok(part('sport:mijn', 6 * HOUR, () => within('sport')(sportMine))).then(redo);
   setTimeout(async () => {
     const cal = kept('ag-bb') || [], pks = [...new Set(cal.filter((x) => x.kind === 'deadline' && x.start > t - 7 * DAY).map((x) => x.pk))].slice(0, 12);
-    await Promise.all([ok(part('ag-all', 6 * HOUR, () => withLoket(() => K.lessons(y0, y1)))), ...pks.map((pk) => ok(grades(pk, 10 * MIN)))]);
+    await Promise.all([ok(part('ag-all', 6 * HOUR, () => loket('ag-all')(() => K.lessons(y0, y1)))), ...pks.map((pk) => ok(grades(pk, 10 * MIN)))]);
     mutate('agenda', compose);
   }, 0);
   return compose();
@@ -158,7 +163,7 @@ export async function delItem(id) { await U.delItem(id); disk.set('ag-bb', { v: 
 /* ---- KU Loket */
 /** after a visit to a screen of KU Loket itself: what was kept may be out of date */
 export const renewLoket = () => ['ex', 'ex-end', 'ag-near', 'ag-all'].forEach((k) => { const d = disk.get(k); if (d) disk.set(k, { v: d.v, ts: 0 }); });
-export const isp = async () => { const v = await withLoket(K.isp); setTimeout(() => mutate('courses', (l) => (l ? dress(l) : l)), 100); return v; };
+export const isp = async () => { const v = await loket('isp')(K.isp); setTimeout(() => mutate('courses', (l) => (l ? dress(l) : l)), 100); return v; };
 export const series = () => within('loket', true)(K.series);
 export const seriesTimes = (ids) => within('loket', true)(() => K.seriesTimes(ids));
 export const saveSeries = (l) => within('loket', true)(() => K.saveSeries(l));

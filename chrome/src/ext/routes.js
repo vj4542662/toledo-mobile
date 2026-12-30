@@ -62,6 +62,15 @@ export function toPath(url) {
 /** the site a path of ours lives on */
 export const homeOf = (path) => (/^\/(vak|berichten|cijfers|groepen)(\/|$)/.test(path) ? ULTRA : PORTAL);
 
+/** Where you wanted to be, or '' when you are there. KU Leuven's sign-in forgets what stands after # (seen on 30/12/2026), and it ends on the start page of
+    the portal, or on Blackboard in the course whose link was used. want: {p, ts, trip}, trip when the way there may go through a sign-in; p: where you arrived */
+export function back(want, p, { portal, hash }) {
+  if (!want || !(Date.now() - want.ts < 6e5)) return '';
+  const land = want.trip && /^\/vak\/(_\d+_\d+)\/inhoud$/.exec(p); if (portal ? hash || p !== '/' : p !== '/' && !land) return '';
+  const to = (land ? want.p.replace('/vak/~/', `/vak/${land[1]}/`) : want.p).replace(/^\/vak\/[^/]+$/, '$&/inhoud');
+  return to === p || to.includes('/~/') || (!want.trip && homeOf(to) !== (portal ? PORTAL : ULTRA)) ? '' : to;
+}
+
 /** the original page that shows the same as one of our paths */
 export function original(path) {
   const [, a, b, c, d] = String(path || '/').split('/'), o = (p) => ULTRA + '/ultra/' + p;
