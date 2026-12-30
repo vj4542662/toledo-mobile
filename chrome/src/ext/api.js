@@ -23,7 +23,7 @@ import * as RE from '../data/reenrol.js';
 import * as SP from '../data/sport.js';
 import * as KU from '../data/kurt.js';
 import * as PR from '../data/print.js';
-import { ask, DOOR, KALTURA, LOKET, LOKET_IN, NetError, pool, PORTAL, ULTRA, VALVAS } from '../net.js';
+import { ask, DOOR, KALTURA, LOKET, LOKET_IN, NetError, pool, PORTAL, ULTRA } from '../net.js';
 import { go, S, toast } from '../ui/store.js';
 import { data, flushDisk, forget, pref } from './disk.js';
 import { original, toPath, toUrl } from './routes.js';
@@ -162,7 +162,7 @@ export function leave(p = S.path) {
 const TRY = [
   ['Toledo, startpagina', () => P.user()], ['Toledo, vakken', () => U.me()], ['Updates', () => P.events()],
   ['KU Loket', () => within('loket', true)(() => ask(LOKET_IN))],
-  ['Zoeken in je vakken', () => within('zoeken', true)(() => X.search('les', { size: 1 }))], ['Ad Valvas', () => within('valvas', true)(() => ask(VALVAS + '/student/messages', { as: 'html' }))], ['Inschrijven', () => live.enrolled()],
+  ['Zoeken in je vakken', () => within('zoeken', true)(() => X.search('les', { size: 1 }))], ['Ad Valvas', () => within('valvas', true)(() => X.adPage())], ['Inschrijven', () => live.enrolled()],
 ];
 const check = () => Promise.all(TRY.map(async ([n, f]) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, ms: Date.now() - t, s: e.auth ? 'niet aangemeld' : e.status ? 'fout ' + e.status : String(e.message || e).slice(0, 60) }; } }));
 

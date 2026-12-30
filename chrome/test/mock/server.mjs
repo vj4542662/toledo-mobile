@@ -231,6 +231,7 @@ const server = createServer({ key: readFileSync(dir + '/k.pem'), cert: readFileS
     if (u.pathname.includes('StudentFotoSet')) return state.nophoto ? send(404, 'text/plain', '') : send(200, 'image/png', FACE);
     if (u.pathname.endsWith('$metadata')) return send(200, 'application/xml', '<x/>');
   }
+  if (at === 'valvas' && out(at) && req.headers['sec-fetch-dest'] !== 'document') return req.socket.destroy(); // a script only hears that it failed (seen 30/12/2026)
   if (at && out(at) && m !== 'OPTIONS') return login(at === 'bbsearch' ? 'https://' + host + '/' : me);
   // KU Leuven Sport: its own page keeps the key, and signs in with a button that goes to KU Leuven
   if (host === 'usc.kuleuven.cloud') {

@@ -24,8 +24,10 @@ export async function search(q, { size = 20 } = {}) {
 }
 
 /* ---- Ad Valvas: the text of one message */
+/** one of its pages, the list without an id. When you are signed out there the question just fails, without an answer that says why (seen on 24/12 and 30/12/2026) */
+export const adPage = (id) => ask(`${VALVAS}/student/messages${id ? '/' + id : ''}`, { as: 'html' }).catch((e) => { if (!e.status && !e.nl && navigator.onLine !== false) e.auth = true; throw e; });
 export async function valvas(id) {
-  const d = doc(await ask(`${VALVAS}/student/messages/${id}`, { as: 'html' })), t = (s) => { const n = d.querySelector(s); return n ? str(n.value || n.getAttribute('value') || n.textContent) : ''; }, m = d.querySelector('#message');
+  const d = doc(await adPage(id)), t = (s) => { const n = d.querySelector(s); return n ? str(n.value || n.getAttribute('value') || n.textContent) : ''; }, m = d.querySelector('#message');
   return { from: t('#from'), to: t('#recipients'), date: when(t('#startDate')), text: m ? (m.tagName === 'TEXTAREA' ? m.textContent : m.innerHTML) : '' };
 }
 
